@@ -299,11 +299,12 @@ export default {
         'Keep or untick Stockfish, then click Install.',
         'Launch Ruru Chess from the Start menu or desktop.',
       ],
-      warnTitle: 'Seeing “Windows protected your PC”?',
-      warn: 'Windows SmartScreen warns on new independent apps that do not have a digital signature yet. If you downloaded the installer from ruruchess.com or our GitHub page, click “More info” → “Run anyway”. You can verify every file with the SHA-256 checksum above.',
+      warnTitle: 'Seeing a warning from your browser or Windows?',
+      warn: 'Your browser (e.g. Edge) may say the file “isn’t commonly downloaded”: click “Show more” → “Keep”, and confirm if asked. Windows SmartScreen also warns on new independent apps that do not have a digital signature yet. If you downloaded the installer from ruruchess.com or our GitHub page, click “More info” → “Run anyway”. You can verify every file with the SHA-256 checksum above.',
       modalTitle: 'Your download has started',
-      modalSub: 'Running Ruru-Chess-Setup.exe takes 2 quick steps:',
+      modalSub: 'Running Ruru-Chess-Setup.exe takes 3 quick steps:',
       modalSteps: [
+        'If your browser (e.g. Edge) says the file <b>“isn’t commonly downloaded”</b>, click <b>Show more → Keep</b> and confirm if asked.',
         'Open <b>Ruru-Chess-Setup.exe</b> from your Downloads folder.',
         'If you downloaded it from <b>ruruchess.com</b> or our <b>GitHub</b> page and Windows shows <b>“Windows protected your PC”</b> (normal for new open-source apps without a digital signature yet), click <b>More info → Run anyway</b>.',
       ],
@@ -349,7 +350,7 @@ export default {
         ],
         [
           'Why does Windows show a SmartScreen warning?',
-          'Windows warns about any new independent program that does not carry a digital signature yet. If you downloaded it from <b>ruruchess.com</b> or our <b>GitHub</b> page, click “More info” and then “Run anyway”. Obtaining free open-source signing is on our roadmap.',
+          'Windows warns about any new independent program that does not carry a digital signature yet. Your browser (e.g. Edge) may first say the file “isn’t commonly downloaded”: click “Show more” → “Keep”. If you downloaded it from <b>ruruchess.com</b> or our <b>GitHub</b> page, click “More info” and then “Run anyway”. Obtaining free open-source signing is on our roadmap.',
         ],
         [
           'Is there a Mac or Linux version?',
@@ -683,11 +684,12 @@ export default {
         'Κράτα ή ξετίκαρε το Stockfish και πάτα Εγκατάσταση.',
         'Άνοιξε το Ruru Chess από το μενού Έναρξη ή την επιφάνεια εργασίας.',
       ],
-      warnTitle: 'Βλέπεις «Τα Windows προστάτευσαν τον υπολογιστή σας»;',
-      warn: 'Το Windows SmartScreen προειδοποιεί για κάθε νέο ανεξάρτητο πρόγραμμα χωρίς ψηφιακή υπογραφή ακόμη. Αν το κατέβασες από το ruruchess.com ή από τη σελίδα μας στο GitHub, πάτα «Περισσότερες πληροφορίες» → «Εκτέλεση οπωσδήποτε». Μπορείς να ελέγξεις κάθε αρχείο με το SHA-256 πιο πάνω.',
+      warnTitle: 'Βλέπεις προειδοποίηση από τον browser ή τα Windows;',
+      warn: 'Ο browser (π.χ. Edge) μπορεί να γράψει ότι το αρχείο «δεν γίνεται συχνά λήψη»: πάτα «Εμφάνιση περισσοτέρων» → «Διατήρηση» και επιβεβαίωσε αν ξαναρωτήσει. Και το Windows SmartScreen προειδοποιεί για κάθε νέο ανεξάρτητο πρόγραμμα χωρίς ψηφιακή υπογραφή ακόμη. Αν το κατέβασες από το ruruchess.com ή από τη σελίδα μας στο GitHub, πάτα «Περισσότερες πληροφορίες» → «Εκτέλεση οπωσδήποτε». Μπορείς να ελέγξεις κάθε αρχείο με το SHA-256 πιο πάνω.',
       modalTitle: 'Η λήψη ξεκίνησε',
-      modalSub: 'Η εγκατάσταση του Ruru-Chess-Setup.exe γίνεται σε 2 απλά βήματα:',
+      modalSub: 'Η εγκατάσταση του Ruru-Chess-Setup.exe γίνεται σε 3 απλά βήματα:',
       modalSteps: [
+        'Αν ο browser (π.χ. Edge) γράψει ότι το αρχείο <b>«δεν γίνεται συχνά λήψη»</b>, πάτα <b>Εμφάνιση περισσοτέρων → Διατήρηση</b> και επιβεβαίωσε αν ξαναρωτήσει.',
         'Άνοιξε το <b>Ruru-Chess-Setup.exe</b> από τα Στοιχεία λήψης.',
         'Αν το κατέβασες από το <b>ruruchess.com</b> ή το <b>GitHub</b> μας και δεις <b>«Τα Windows προστάτευσαν τον υπολογιστή σας»</b> (φυσιολογικό για νέο ανοιχτού κώδικα πρόγραμμα χωρίς ψηφιακή υπογραφή ακόμη), πάτα <b>Περισσότερες πληροφορίες → Εκτέλεση οπωσδήποτε</b>.',
       ],
@@ -733,7 +735,7 @@ export default {
         ],
         [
           'Γιατί βγάζουν προειδοποίηση τα Windows στην εγκατάσταση;',
-          'Τα Windows προειδοποιούν για κάθε νέο ανεξάρτητο πρόγραμμα που δεν έχει ψηφιακή υπογραφή ακόμη. Αν το κατέβασες από το <b>ruruchess.com</b> ή από τη σελίδα μας στο <b>GitHub</b>, πάτα «Περισσότερες πληροφορίες» και μετά «Εκτέλεση οπωσδήποτε». Η δωρεάν open-source υπογραφή είναι στους επόμενους στόχους μας.',
+          'Τα Windows προειδοποιούν για κάθε νέο ανεξάρτητο πρόγραμμα που δεν έχει ψηφιακή υπογραφή ακόμη. Πρώτα ο browser (π.χ. Edge) μπορεί να γράψει ότι το αρχείο «δεν γίνεται συχνά λήψη»: πάτα «Εμφάνιση περισσοτέρων» → «Διατήρηση». Αν το κατέβασες από το <b>ruruchess.com</b> ή από τη σελίδα μας στο <b>GitHub</b>, πάτα «Περισσότερες πληροφορίες» και μετά «Εκτέλεση οπωσδήποτε». Η δωρεάν open-source υπογραφή είναι στους επόμενους στόχους μας.',
         ],
         [
           'Υπάρχει για Mac ή Linux;',

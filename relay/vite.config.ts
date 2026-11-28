@@ -10,6 +10,10 @@ export default defineConfig({
   base: '/',
   publicDir: here('../public'),
   plugins: [react()],
+  resolve: {
+    // το '../store.ts' των src/web/* (η σκακιέρα) → web/appStore.ts, χωρίς τη σύνδεση της εφαρμογής στο /api/events
+    alias: [{ find: /^\.\.\/store\.ts$/, replacement: here('./web/appStore.ts') }],
+  },
   build: {
     outDir: here('./dist'),
     emptyOutDir: true,
