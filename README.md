@@ -13,6 +13,8 @@
 
 [Download for Windows](https://github.com/RuruChess/ruru-chess/releases/latest) · [Website (English)](https://ruruchess.com/) · [Ιστοσελίδα (Ελληνικά)](https://ruruchess.com/el/) · [Shared Live Analysis](https://ruruchess.com/live-chess-analysis/)
 
+[Video Tour — Part 1 (YouTube)](https://youtu.be/YMHT8N0o0So) · [Live Analysis, Play a Friend & Teams — Part 2 (YouTube)](https://youtu.be/x8G3wYcd5SQ)
+
 </div>
 
 ---
@@ -33,9 +35,9 @@
 
 ## Download & Install
 
-- **Installer (`Ruru-Chess-Setup.exe`)** — standalone Windows installer (bundles Node.js and Electron, no admin rights required). During setup you choose whether to download Stockfish on first launch. No game database is bundled.
+- **Installer (`Ruru-Chess-Setup.exe`)** — standalone Windows installer (bundles Node.js and Electron, no admin rights required). During setup you choose whether to download Stockfish on first launch. No game database is bundled. From v3.2.1 on, installed copies can automatically download new releases (SHA-256 verified) and update with one click (configurable in Settings).
 - **Portable (`Ruru-Chess-Portable.zip`)** — unzip anywhere and run `Ruru.exe`.
-- **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for every release file.
+- **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for every release file (each release also links to its VirusTotal scan).
 
 ## Features & Guides
 
@@ -44,11 +46,11 @@
 - **[Open `.cbh`, `.cbv`, `.si4` & `.pgn` Files](https://ruruchess.com/open-cbh-cbv-files/):** Read `.pgn`, `.cbh` (with comments, variations, symbols, arrows), `.cbv`, and `.si4` files without modifying originals — even inside `.7z` or `.zip` archives — and export standard PGN anytime.
 - **[Offline Analysis & Stockfish GUI](https://ruruchess.com/stockfish-gui-windows/):** Multi-line UCI engine analysis (Stockfish, Lc0, Maia), second engine, threat display, evaluation bar, board arrows, full-game blunder check with accuracy & ACPL graph, opening reference tree, novelty finder, and optional 7-piece Syzygy endgame tablebases.
 - **[Opponent Preparation](https://ruruchess.com/chess-opponent-preparation/):** Combine local FIDE/OTB databases with public Lichess and Chess.com usernames you enter into one opponent dossier with White/Black scores, Elo chart, and an interactive opening repertoire tree.
-- **[Book to Database (PDF Importer)](https://ruruchess.com/pdf-chess-book-to-pgn/):** Import digital PDF chess books you own (plus basic Windows OCR for scanned pages) into playable databases with variations, commentary, and exercise training mode — 100% locally on your PC.
+- **[Book to Database (PDF Importer)](https://ruruchess.com/pdf-chess-book-to-pgn/):** Import digital PDF chess books you own (plus Windows OCR or an optional improved scanned-book reader downloaded locally inside the app) into playable databases with variations, commentary, and exercise training mode — 100% locally on your PC.
 - **Friends & Study Teams:** Optional account (no email or password, 16+) for a permanent friends list and study teams with roles, live presence, chat, direct PGN file sharing with one-click import, and one-click invites to play or analyze together.
 - **Watch Live & Play a Friend:** Follow live chess tournaments with real clocks, open any live game for Stockfish analysis or one-click Shared analysis, or challenge a friend by link in any browser.
 - **Training & Bots:** Adaptive Glicko-2 tactics trainer with spaced repetition, timed runs, streaks, cycles, and daily puzzle; 50 interactive strategy lessons; 36 endgame lessons & engine drills; and 10 human-like bots (plus optional Maia networks).
-- **Languages & Themes:** English and Greek UI, figurine / English / Greek notation, light & dark themes, multi-window or tabbed layout.
+- **Languages, Sounds & Themes:** English and Greek UI, figurine / English / Greek notation, custom real-chessboard **Ruru** sounds (plus upload your own audio files), light & dark themes, multi-window or tabbed layout, and a built-in Feedback button.
 
 ## Run from Source
 

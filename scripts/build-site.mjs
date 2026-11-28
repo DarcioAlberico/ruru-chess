@@ -87,6 +87,8 @@ const files = sumsRaw
       .filter(Boolean)
       .map((m) => ({ hash: m[1], name: m[2], mb: mb(m[2]), href: base ? base + m[2] : '#download' }))
   : [];
+const setupHash = files.find((f) => f.name === FULL)?.hash ?? null;
+const setupVt = setupHash ? `https://www.virustotal.com/gui/file/${setupHash}` : null;
 const builtAt = fromGitHub && ghRelease?.published_at
   ? new Date(ghRelease.published_at)
   : fs.existsSync(path.join(rel, FULL))
@@ -150,6 +152,7 @@ for (const [i, { lang, dir }] of LANGS.entries()) {
     links,
     files,
     fullName: FULL,
+    setupVt,
     kofi,
     email,
     year: new Date().getFullYear(),
@@ -161,6 +164,7 @@ for (const [i, { lang, dir }] of LANGS.entries()) {
       setupMB: mb(FULL),
       portableMB: mb('Ruru-Chess-Portable.zip'),
       portableUrl: links.portable,
+      setupVt: setupVt ?? '',
       date,
       issues: links.issues,
       repo: links.repo,

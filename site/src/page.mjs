@@ -30,12 +30,16 @@ function renderSectionGuides(lang, c, icon, section) {
       </div>`;
 }
 
+function fillVars(s, t, c) {
+  return String(s).replace(/\{(\w+)\}/g, (m, k) => {
+    if (k === 'contactEmail') return c.email ? fillVars(t.faq.email, t, c) : '';
+    if (k === 'vtLink') return c.setupVt ? fillVars(t.download.vtLink, t, c) : '';
+    return k in c.vars ? c.vars[k] : m;
+  });
+}
+
 export function render(lang, t, c, icon) {
-  const fill = (s) =>
-    String(s).replace(/\{(\w+)\}/g, (m, k) => {
-      if (k === 'contactEmail') return c.email ? fill(t.faq.email) : '';
-      return k in c.vars ? c.vars[k] : m;
-    });
+  const fill = (s) => fillVars(s, t, c);
 
   const r = c.root;
   const img = (name) => `${r}assets/img/${name}-${lang}.webp`;
@@ -494,7 +498,7 @@ ${c.preview ? `<div class="preview-bar">${t.preview}</div>` : ''}
         <span class="smartscreen-ic">${icon('info')}</span>
         <div>
           <h3>${d.warnTitle}</h3>
-          <p>${d.warn}</p>
+          <p>${fill(d.warn)}</p>
         </div>
       </div>
     </div>
@@ -593,7 +597,7 @@ ${c.preview ? `<div class="preview-bar">${t.preview}</div>` : ''}
     </div>
     <p class="dl-modal-sub">${d.modalSub}</p>
     <ol class="dl-modal-steps">${d.modalSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
-    <p class="dl-modal-note">${icon('shield-check')}<span>${d.modalNote}</span></p>
+    <p class="dl-modal-note">${icon('shield-check')}<span>${fill(d.modalNote)}</span></p>
     <div class="dl-modal-foot">
       <a class="small" href="#download" data-dl-close>${d.modalCheck}</a>
       <button type="button" class="btn btn-ink btn-sm" data-dl-close>${d.modalClose}</button>
@@ -1056,7 +1060,7 @@ ${THEME_INIT}
     </div>
     <p class="dl-modal-sub">${d.modalSub}</p>
     <ol class="dl-modal-steps">${d.modalSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
-    <p class="dl-modal-note">${icon('shield-check')}<span>${d.modalNote}</span></p>
+    <p class="dl-modal-note">${icon('shield-check')}<span>${fillVars(d.modalNote, t, c)}</span></p>
     <div class="dl-modal-foot">
       <a class="small" href="${homeHref}#download" data-dl-close>${d.modalCheck}</a>
       <button type="button" class="btn btn-ink btn-sm" data-dl-close>${d.modalClose}</button>
