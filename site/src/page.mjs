@@ -875,6 +875,7 @@ ${THEME_INIT}
               <a href="${homeHref}#download">${t.hero.checksums}</a>
               <span aria-hidden="true">·</span>
               <a href="${c.links.repo}"${ext(c.links.repo)}>${t.hero.source}</a>
+              ${page.demoUrl ? `<span aria-hidden="true">·</span>\n              <a href="${page.demoUrl}" rel="noopener" target="_blank">${t.hero.demo}</a>` : ''}
             </p>
           </div>
         </div>

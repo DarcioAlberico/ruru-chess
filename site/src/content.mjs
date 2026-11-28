@@ -147,7 +147,7 @@ export default {
       lead: 'Stop flipping back and forth between a PDF and a board. Open a chess book you own and Ruru reads the notation, variations, diagrams, and author notes straight onto an interactive board—completely offline on your computer.',
       points: [
         'Extracts main lines, variations, sub-variations and full text commentary',
-        'Reads board diagrams, plus basic support for scanned pages via Windows OCR (less reliable than digital PDFs)',
+        'Reads board diagrams, plus scanned pages via Windows OCR or an optional improved reader downloaded inside the app (less reliable than digital PDFs)',
         'Exercise books open in training mode, hiding the solution until you find it',
         'Everything runs locally—your book is never uploaded anywhere',
       ],
@@ -333,7 +333,7 @@ export default {
         ],
         [
           'Which PDF chess books can I convert into databases?',
-          'Any chess book in PDF that you own, for your personal study. Modern digital PDFs with selectable text give the cleanest results; scanned books are also supported via Windows OCR, though less reliably than digital PDFs. Everything happens locally on your PC and nothing is ever uploaded.',
+          'Any chess book in PDF that you own, for your personal study. Modern digital PDFs with selectable text give the cleanest results; scanned books are also supported via Windows OCR or an optional improved reader (free download inside the app), though less reliably than digital PDFs. Everything happens locally on your PC and nothing is ever uploaded.',
         ],
         [
           'How do Shared Analysis and Friends work?',
@@ -531,7 +531,7 @@ export default {
       lead: 'Τέλος το μπρος-πίσω ανάμεσα σε PDF και σκακιέρα. Άνοιξε ένα σκακιστικό βιβλίο που έχεις και το Ruru διαβάζει κινήσεις, βαριάντες, διαγράμματα και σχόλια του συγγραφέα απευθείας στη σκακιέρα — εντελώς τοπικά στον υπολογιστή σου.',
       points: [
         'Εξάγει κύριες γραμμές, βαριάντες, υποβαριάντες και όλα τα σχόλια κειμένου',
-        'Διαβάζει διαγράμματα, και υποστηρίζει σκαναρισμένες σελίδες με το OCR των Windows (λιγότερο αξιόπιστα από τα ψηφιακά PDF)',
+        'Διαβάζει διαγράμματα, και υποστηρίζει σκαναρισμένες σελίδες με το OCR των Windows ή προαιρετικό βελτιωμένο αναγνώστη (λήψη μέσα από την εφαρμογή, λιγότερο αξιόπιστα από τα ψηφιακά PDF)',
         'Τα βιβλία ασκήσεων ανοίγουν σε λειτουργία εκπαίδευσης, κρύβοντας τη λύση μέχρι να τη βρεις',
         'Όλα γίνονται τοπικά στο PC σου — το βιβλίο δεν ανεβαίνει πουθενά',
       ],
@@ -717,7 +717,7 @@ export default {
         ],
         [
           'Ποια σκακιστικά βιβλία PDF μπορώ να κάνω βάσεις;',
-          'Όποιο σκακιστικό βιβλίο σε PDF έχεις, για προσωπική χρήση. Τα σύγχρονα ψηφιακά PDF με πραγματικό κείμενο δίνουν τα καλύτερα αποτελέσματα· τα σκαναρισμένα υποστηρίζονται επίσης με το OCR των Windows, αλλά λιγότερο αξιόπιστα από τα ψηφιακά PDF. Όλα γίνονται τοπικά στον υπολογιστή σου και τίποτα δεν ανεβαίνει στο internet.',
+          'Όποιο σκακιστικό βιβλίο σε PDF έχεις, για προσωπική χρήση. Τα σύγχρονα ψηφιακά PDF με πραγματικό κείμενο δίνουν τα καλύτερα αποτελέσματα· τα σκαναρισμένα υποστηρίζονται επίσης με το OCR των Windows ή με προαιρετικό βελτιωμένο αναγνώστη (δωρεάν λήψη μέσα από την εφαρμογή), αλλά λιγότερο αξιόπιστα από τα ψηφιακά PDF. Όλα γίνονται τοπικά στον υπολογιστή σου και τίποτα δεν ανεβαίνει στο internet.',
         ],
         [
           'Πώς δουλεύουν η Κοινή Ανάλυση και οι Φίλοι;',

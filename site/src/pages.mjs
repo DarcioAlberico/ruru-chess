@@ -6,6 +6,7 @@ export default [
     slug: 'live-chess-analysis',
     img: 'share',
     homeSection: 'study',
+    demoUrl: 'https://youtu.be/x8G3wYcd5SQ',
     en: {
       navLabel: 'Shared Live Chess Analysis',
       title: 'Free Shared Live Chess Analysis with Voice, Camera & Video | Ruru Chess',
@@ -1017,8 +1018,8 @@ export default [
         },
         {
           tag: 'Diagrams & Scans',
-          title: 'Digital PDFs first + basic Windows OCR',
-          text: 'Works best on clean digital text-based PDFs. Basic support for scanned pages via built-in Windows OCR is also included, though scan accuracy varies with print quality.',
+          title: 'Digital PDFs first + optional scanned-book reader',
+          text: 'Works best on clean digital text-based PDFs. For scanned pages, Ruru includes Windows OCR plus an optional improved reader (free download inside the app), though scanned books remain less reliable than digital PDFs.',
         },
         {
           tag: 'Private & Offline',
@@ -1053,7 +1054,7 @@ export default [
         ],
         [
           'Does it work with scanned PDF chess books?',
-          'Digital text-based PDFs give much cleaner results. Basic support for scanned pages via Windows OCR is included, though results depend heavily on scan sharpness.',
+          'Digital text-based PDFs give much cleaner results. For scanned pages, Ruru supports built-in Windows OCR or an optional improved reader (free local download inside the app), though results remain less reliable than digital PDFs and depend on scan quality.',
         ],
         [
           'Can I edit and export the imported book to standard PGN?',
@@ -1119,8 +1120,8 @@ export default [
         },
         {
           tag: 'Ψηφιακά PDF & OCR',
-          title: 'Καλύτερο σε ψηφιακά PDF + βασικό Windows OCR',
-          text: 'Δουλεύει πολύ πιο καθαρά σε ψηφιακά PDF με κείμενο. Υπάρχει και βασική υποστήριξη για σκαναρισμένες σελίδες με το OCR των Windows, ανάλογα με την ποιότητα της σάρωσης.',
+          title: 'Ψηφιακά PDF + προαιρετικός αναγνώστης σκαναρισμένων',
+          text: 'Δουλεύει πολύ πιο καθαρά σε ψηφιακά PDF με κείμενο. Για σκαναρισμένες σελίδες υπάρχει το OCR των Windows ή προαιρετικός βελτιωμένος αναγνώστης (δωρεάν λήψη μέσα από την εφαρμογή), παραμένοντας λιγότερο αξιόπιστα από τα ψηφιακά PDF.',
         },
         {
           tag: 'Ιδιωτικότητα & Ελευθερία',
@@ -1155,7 +1156,7 @@ export default [
         ],
         [
           'Δουλεύει με σκαναρισμένα σκακιστικά βιβλία PDF;',
-          'Τα ψηφιακά PDF με κείμενο δίνουν πολύ πιο καθαρά αποτελέσματα. Υπάρχει και βασική υποστήριξη για σκαναρισμένα PDF μέσω Windows OCR, ανάλογα με την ποιότητα σάρωσης.',
+          'Τα ψηφιακά PDF με κείμενο δίνουν πολύ πιο καθαρά αποτελέσματα. Για σκαναρισμένες σελίδες υποστηρίζεται το OCR των Windows ή προαιρετικός βελτιωμένος αναγνώστης (δωρεάν τοπική λήψη μέσα από την εφαρμογή), αλλά λιγότερο αξιόπιστα από τα ψηφιακά PDF.',
         ],
         [
           'Μπορώ να διορθώσω και να εξάγω το βιβλίο σε στάνταρ PGN;',
