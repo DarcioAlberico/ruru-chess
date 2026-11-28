@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RELEASE_NOTES, findReleaseNote, latestReleaseVersion, shouldAutoShowReleaseNotes } from '../src/core/releaseNotes.ts';
+import { RELEASE_NOTES, findReleaseNote, latestReleaseVersion, notesSince, shouldAutoShowReleaseNotes } from '../src/core/releaseNotes.ts';
 
 describe('release notes data and auto-show logic', () => {
   it('has complete bilingual (el & en) user-facing notes for 3.2.1, 3.2.0, 3.1.0 and 3.0.0', () => {
@@ -35,6 +35,21 @@ describe('release notes data and auto-show logic', () => {
     expect(findReleaseNote('3.0.0').version).toBe('3.0.0');
     expect(findReleaseNote('3.1.0-rc1').version).toBe('3.1.0');
     expect(findReleaseNote('9.9.9').version).toBe(latestReleaseVersion());
+  });
+
+  it('after an update also lists the versions in between (newest first)', () => {
+    const v = (current: string, seen?: string | null) => notesSince(current, seen).map((r) => r.version);
+    // από την 3.1.0 στην 3.2.1: και η 3.2.0
+    expect(v('3.2.1', '3.1.0')).toEqual(['3.2.0']);
+    expect(v('3.2.1', '3.0.0')).toEqual(['3.2.0', '3.1.0']);
+    // από την 3.2.0: μόνο η τρέχουσα
+    expect(v('3.2.1', '3.2.0')).toEqual([]);
+    // άγνωστη προηγούμενη έκδοση: όσες της ίδιας σειράς
+    expect(v('3.2.1', undefined)).toEqual(['3.2.0']);
+    expect(v('3.2.1', null)).toEqual(['3.2.0']);
+    // ίδια ή νεότερη «προηγούμενη» (π.χ. επιστροφή σε παλιότερη): τίποτα
+    expect(v('3.2.1', '3.2.1')).toEqual([]);
+    expect(v('3.1.0', '3.2.0')).toEqual([]);
   });
 
   it('auto-shows once after an update and skips popups, already-seen, or brand-new guide runs', () => {

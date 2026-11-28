@@ -294,6 +294,18 @@
   color: var(--text-2);
 }
 
+/* μετά από αναβάθμιση: οι ενδιάμεσες εκδόσεις κάτω από την τρέχουσα */
+.rn-older-h {
+  display: grid;
+  gap: 6px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.rn-older-h .rn-headline {
+  font-size: 20px;
+}
+
 .rn-foot-bar {
   padding-top: 4px;
   text-align: center;

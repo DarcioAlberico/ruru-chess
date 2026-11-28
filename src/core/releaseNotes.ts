@@ -44,8 +44,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     date: { el: 'Νοέμβριος 2026', en: 'November 2026' },
     headline: { el: 'Ruru Chess 3.2.1 — Ενημερώσεις με ένα κλικ', en: 'Ruru Chess 3.2.1 — One-click updates' },
     subtitle: {
-      el: 'Οι νέες εκδόσεις κατεβαίνουν πλέον μόνες τους και μπαίνουν με ένα κλικ, χωρίς να ψάχνεις αρχεία στο GitHub. Αν έρχεσαι από την 3.1, πάτα «v3.2.0» παρακάτω για όσα έφερε η 3.2: σκαναρισμένα βιβλία, νέοι ήχοι και Feedback.',
-      en: 'New versions now download by themselves and install with one click, with no hunting for files on GitHub. If you are coming from 3.1, press “v3.2.0” below for everything 3.2 brought: scanned books, new sounds and Feedback.',
+      el: 'Οι νέες εκδόσεις κατεβαίνουν πλέον μόνες τους και μπαίνουν με ένα κλικ, χωρίς να ψάχνεις αρχεία στο GitHub. Αν έρχεσαι από την 3.1, θα βρεις παρακάτω και όσα έφερε η 3.2: σκαναρισμένα βιβλία, νέοι ήχοι και Feedback.',
+      en: 'New versions now download by themselves and install with one click, with no hunting for files on GitHub. If you are coming from 3.1, you will find below everything 3.2 brought: scanned books, new sounds and Feedback.',
     },
     highlights: [
       {
@@ -655,6 +655,24 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 
 /** Η νεότερη έκδοση που έχει καταχωρηθεί στις σημειώσεις εκδόσεων. */
 export const latestReleaseVersion = (): string => RELEASE_NOTES[0]?.version ?? '';
+
+/** a > b (μόνο οι τρεις αριθμοί) */
+function newerVersion(a: string, b: string): boolean {
+  const pa = a.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = b.split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
+  return false;
+}
+
+/**
+ * Μετά από αναβάθμιση: οι εκδόσεις ανάμεσα σε αυτή που είχε δει ο χρήστης (`seen`) και την τρέχουσα, νεότερη πρώτη,
+ * για να φανούν κάτω από την τρέχουσα (από την 3.1.0 στην 3.2.1: η 3.2.0). Χωρίς `seen`: όσες της ίδιας σειράς (3.2.x).
+ */
+export function notesSince(current: string, seen?: string | null): ReleaseNote[] {
+  const cur = current.split('-')[0];
+  const series = cur.split('.').slice(0, 2).join('.') + '.';
+  return RELEASE_NOTES.filter((r) => newerVersion(cur, r.version) && (seen ? newerVersion(r.version, seen.split('-')[0]) : r.version.startsWith(series)));
+}
 
 /** Βρίσκει την εγγραφή για συγκεκριμένη έκδοση (ή επιστρέφει τη νεότερη). */
 export function findReleaseNote(version?: string | null): ReleaseNote {
