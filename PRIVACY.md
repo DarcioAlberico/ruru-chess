@@ -1,6 +1,6 @@
 # Privacy policy — Ruru Chess
 
-Version 3.2.0 · 28 November 2026
+Version 3.2.1 · 28 November 2026
 
 ## Who is responsible
 
@@ -83,7 +83,7 @@ These requests go directly from your computer. Each service sees your IP address
 - Lichess, when you use it: live games, the sign-in you start yourself (its token is stored only on your computer), games of the usernames you type.
 - Chess.com, when you use it: public games of the usernames you type.
 - Lichess (FIDE player lookups), when you use it: the FIDE ID you search for when preparing for an opponent.
-- GitHub: the check for a new version, on by default (Settings), and the downloads of Stockfish, Lc0, Maia and puzzle collections. Stockfish downloads on first start if you leave it selected in the installer.
+- GitHub: the check for a new version, on by default (Settings), the download of a new version, which starts by itself unless you turn it off in Settings (installing it always waits for your click), and the downloads of Stockfish, Lc0, Maia and puzzle collections. Stockfish downloads on first start if you leave it selected in the installer.
 - database.lichess.org and storage.lczero.org: downloads you ask for.
 - lumbrasgigabase.com: opens in your browser when you press its download page button.
 - YouTube (Google), Twitch (Amazon) and Kick, only when you use the Video panel: nothing connects until you paste a video link yourself or, in a shared analysis, press “Watch” on a video shared by the host or by a participant allowed to edit (again for each new video). Videos load directly from youtube-nocookie.com, player.twitch.tv or player.kick.com under each service’s privacy policy (for YouTube: Google Privacy Policy at https://policies.google.com/privacy and YouTube Terms of Service at https://www.youtube.com/t/terms).
@@ -100,7 +100,7 @@ You can ask for access, correction, deletion, restriction or portability of your
 
 # Πολιτική απορρήτου — Ruru Chess
 
-Έκδοση 3.2.0 · 28 Νοεμβρίου 2026
+Έκδοση 3.2.1 · 28 Νοεμβρίου 2026
 
 ## Ποιος είναι υπεύθυνος
 
@@ -183,7 +183,7 @@ Evangelos Polymeras, Ελλάδα. Επικοινωνία και αναφορέ�
 - Lichess, όταν το χρησιμοποιείς: ζωντανές παρτίδες, η σύνδεση που ξεκινάς εσύ (το token μένει μόνο στον υπολογιστή σου), παρτίδες των ονομάτων χρήστη που γράφεις.
 - Chess.com, όταν το χρησιμοποιείς: δημόσιες παρτίδες των ονομάτων χρήστη που γράφεις.
 - Lichess (στοιχεία παικτών FIDE), όταν το χρησιμοποιείς: το FIDE ID που ψάχνεις στην προετοιμασία για αντίπαλο.
-- GitHub: ο έλεγχος νέας έκδοσης, ανοιχτός από την αρχή (Ρυθμίσεις), και οι λήψεις των Stockfish, Lc0, Maia και των συλλογών γρίφων. Το Stockfish κατεβαίνει στην πρώτη εκκίνηση, αν το αφήσεις επιλεγμένο στον εγκαταστάτη.
+- GitHub: ο έλεγχος νέας έκδοσης, ανοιχτός από την αρχή (Ρυθμίσεις), η λήψη της νέας έκδοσης, που ξεκινά μόνη της αν δεν την κλείσεις στις Ρυθμίσεις (η εγκατάσταση περιμένει πάντα το κλικ σου), και οι λήψεις των Stockfish, Lc0, Maia και των συλλογών γρίφων. Το Stockfish κατεβαίνει στην πρώτη εκκίνηση, αν το αφήσεις επιλεγμένο στον εγκαταστάτη.
 - database.lichess.org και storage.lczero.org: λήψεις που ζητάς εσύ.
 - lumbrasgigabase.com: ανοίγει στον browser σου όταν πατάς το κουμπί της σελίδας λήψης.
 - YouTube (Google), Twitch (Amazon) και Kick, μόνο όταν χρησιμοποιείς το πάνελ «Βίντεο»: δεν συνδέεται τίποτα πριν βάλεις εσύ σύνδεσμο βίντεο ή, σε κοινή ανάλυση, πριν πατήσεις «Προβολή» σε βίντεο που μοιράστηκε ο οικοδεσπότης ή συμμετέχων με άδεια επεξεργασίας (ξανά για κάθε νέο βίντεο). Τα βίντεο φορτώνουν απευθείας από το youtube-nocookie.com, το player.twitch.tv ή το player.kick.com, με την πολιτική απορρήτου της εκάστοτε υπηρεσίας (για το YouTube: Πολιτική απορρήτου της Google στο https://policies.google.com/privacy και Όροι χρήσης του YouTube στο https://www.youtube.com/t/terms).

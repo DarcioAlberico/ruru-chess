@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { RELEASE_NOTES, findReleaseNote, latestReleaseVersion, shouldAutoShowReleaseNotes } from '../src/core/releaseNotes.ts';
 
 describe('release notes data and auto-show logic', () => {
-  it('has complete bilingual (el & en) user-facing notes for 3.2.0, 3.1.0 and 3.0.0', () => {
-    expect(RELEASE_NOTES.length).toBeGreaterThanOrEqual(3);
-    expect(latestReleaseVersion()).toBe('3.2.0');
+  it('has complete bilingual (el & en) user-facing notes for 3.2.1, 3.2.0, 3.1.0 and 3.0.0', () => {
+    expect(RELEASE_NOTES.length).toBeGreaterThanOrEqual(4);
+    expect(latestReleaseVersion()).toBe('3.2.1');
     const seen = new Set<string>();
     for (const r of RELEASE_NOTES) {
       expect(seen.has(r.version)).toBe(false);
@@ -13,8 +13,10 @@ describe('release notes data and auto-show logic', () => {
       expect(r.headline.en.trim().length).toBeGreaterThan(0);
       expect(r.subtitle.el.trim().length).toBeGreaterThan(0);
       expect(r.subtitle.en.trim().length).toBeGreaterThan(0);
+      // οι μικρές εκδόσεις διορθώσεων (x.y.1, …) έχουν λιγότερες ενότητες
+      const patch = !r.version.endsWith('.0');
       expect(r.highlights.length).toBeGreaterThanOrEqual(2);
-      expect(r.sections.length).toBeGreaterThanOrEqual(3);
+      expect(r.sections.length).toBeGreaterThanOrEqual(patch ? 1 : 3);
       for (const h of r.highlights) {
         expect(h.title.el && h.title.en && h.desc.el && h.desc.en).toBeTruthy();
       }
@@ -26,6 +28,7 @@ describe('release notes data and auto-show logic', () => {
         }
       }
     }
+    expect(findReleaseNote('3.2.1').version).toBe('3.2.1');
     expect(findReleaseNote('3.2.0').version).toBe('3.2.0');
     expect(findReleaseNote('3.2.0').sections.flatMap((s) => s.items).filter((i) => i.fromUsers).length).toBe(8);
     expect(findReleaseNote('3.1.0').version).toBe('3.1.0');

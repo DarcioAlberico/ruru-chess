@@ -246,6 +246,8 @@ export interface Settings {
   myGames?: { lichess?: string; chesscom?: string } | null;
   /** έλεγχος για νέα έκδοση στην εκκίνηση (προεπιλογή: ναι) */
   updateCheck?: boolean;
+  /** η νέα έκδοση κατεβαίνει μόνη της στο παρασκήνιο· η εγκατάσταση θέλει πάντα ένα κλικ (προεπιλογή: ναι) */
+  autoUpdate?: boolean;
   bookPath?: string;
   ui?: Record<string, unknown>;
 }
@@ -264,6 +266,11 @@ export interface UpdateInfo {
   newer: boolean;
   url: string | null;
   checkedAt: number;
+  /** ο εγκαταστάτης της νέας έκδοσης (κουμπί «Ενημέρωση») */
+  setup?: { url: string; bytes: number; sha256: string } | null;
+  /** το zip της φορητής */
+  portable?: string | null;
+  installed?: boolean;
 }
 
 /** Ανοίγει τον διάλογο αρχείων των Windows. */

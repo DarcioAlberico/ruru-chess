@@ -91,7 +91,8 @@ Name: "{autoprograms}\Ruru Chess"; Filename: "{app}\Ruru.exe"; AppUserModelID: "
 Name: "{autodesktop}\Ruru Chess"; Filename: "{app}\Ruru.exe"; AppUserModelID: "com.ruruchess.ruru"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Ruru.exe"; Description: "{cm:LaunchProgram,Ruru Chess}"; Flags: nowait postinstall skipifsilent
+; χωρίς skipifsilent: η ενημέρωση με ένα κουμπί τρέχει τον εγκαταστάτη σιωπηλά (/SILENT) και η εφαρμογή ξανανοίγει στο τέλος
+Filename: "{app}\Ruru.exe"; Description: "{cm:LaunchProgram,Ruru Chess}"; Flags: nowait postinstall
 
 [UninstallDelete]
 ; οι βάσεις και οι ρυθμίσεις (Έγγραφα\Ruru ή Έγγραφα\KnightBase) μένουν

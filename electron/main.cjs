@@ -56,6 +56,10 @@ let serverProc = null;
 let ownsServer = false;
 let hostReq = null;
 let quitting = false;
+/** Ενημέρωση που περιμένει να κλείσει η εφαρμογή ({ file, flags }, από το runUpdate). */
+let pendingUpdate = null;
+/** Ο server έμεινε ανοιχτός για να τελειώσει μια εργασία (stopServer): τότε ο εγκαταστάτης όχι σιωπηλά. */
+let serverKept = false;
 
 /** Παρακολούθηση ασφαλούς κλεισίματος (αντί για DevTools CDP σε Edge). */
 const lastPrevent = new Map();
@@ -120,7 +124,35 @@ function handleServerMessage(msg) {
     if (isExternalSafe(msg.url)) void shell.openExternal(msg.url);
     return;
   }
+  if (msg.type === 'run-update') {
+    runUpdate(msg.url, msg.args);
+    return;
+  }
   createWindow(msg.url, msg);
+}
+
+/**
+ * Ενημέρωση με ένα κουμπί: ο εγκαταστάτης της νέας έκδοσης (τον κατέβασε και τον έλεγξε με SHA-256 ο server) ξεκινά
+ * μόνο αφού κλείσει η εφαρμογή (will-quit), για να αντικατασταθούν τα αρχεία της· στο τέλος την ανοίγει ξανά.
+ * Τα παράθυρα κλείνουν όπως με το ×, πρώτα των παρτίδων κ.λπ. και στο τέλος το κύριο: μια παρτίδα με αλλαγές ρωτά
+ * «Αποθήκευση;» και, αν ο χρήστης κρατήσει το παράθυρο, η εφαρμογή μένει ανοιχτή (με τον server) και η ενημέρωση
+ * μπαίνει όταν την κλείσει. (Το app.quit() εδώ θα σταματούσε τον server πριν από την ερώτηση.)
+ */
+function runUpdate(file, args) {
+  if (!/^Ruru-Chess-Setup-\d+\.\d+\.\d+\.exe$/.test(path.basename(file)) || !fs.existsSync(file)) return;
+  const flags = (Array.isArray(args) ? args : []).filter((a) => a === '/SILENT' || a === '/CLOSEAPPLICATIONS');
+  pendingUpdate = { file, flags };
+  const wins = BrowserWindow.getAllWindows();
+  const main = wins.find((w) => !w.webContents.getURL().includes('#open=')) || wins[0];
+  const others = wins.filter((w) => w !== main);
+  const closeMain = () => {
+    if (main && !main.isDestroyed() && others.every((w) => w.isDestroyed())) main.close();
+  };
+  for (const w of others) {
+    w.once('closed', closeMain);
+    w.close();
+  }
+  closeMain();
 }
 
 function connectWindowHost(baseUrl) {
@@ -266,6 +298,7 @@ async function stopServer() {
 
   if (busyJob) {
     // Τρέχει εισαγωγή/εργασία: δεν σκοτώνουμε τον server — τον αφήνουμε να τελειώσει και να κλείσει μόνος του (--idle)
+    serverKept = true;
     if (child.connected) child.disconnect();
     if (child.stdout) child.stdout.unref();
     if (child.stderr) child.stderr.unref();
@@ -443,6 +476,23 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   quitting = true;
   void stopServer().finally(() => app.quit());
+});
+
+// Ενημέρωση με ένα κουμπί (runUpdate): τα παράθυρα έκλεισαν και ο server σταμάτησε, άρα τώρα ο εγκαταστάτης. Σιωπηλά
+// μόνο αν σταματήσαμε εμείς τον server· αλλιώς (εργασία σε εξέλιξη ή server άλλης εκκίνησης) με τα παράθυρά του, που
+// ζητούν να κλείσει ό,τι κρατά ακόμη αρχεία. Αν τα Windows δεν τον αφήσουν να ξεκινήσει έτσι, ανοίγει κανονικά.
+app.on('will-quit', (event) => {
+  const upd = pendingUpdate;
+  pendingUpdate = null;
+  if (!upd || !fs.existsSync(upd.file)) return;
+  event.preventDefault();
+  const silent = ownsServer && !serverKept;
+  const child = spawn(upd.file, silent ? upd.flags : [], { detached: true, stdio: 'ignore' });
+  child.once('spawn', () => {
+    child.unref();
+    app.quit();
+  });
+  child.once('error', () => void shell.openPath(upd.file).finally(() => app.quit()));
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

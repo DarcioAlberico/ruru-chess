@@ -40,6 +40,65 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '3.2.1',
+    date: { el: 'Νοέμβριος 2026', en: 'November 2026' },
+    headline: { el: 'Ruru Chess 3.2.1 — Ενημερώσεις με ένα κλικ', en: 'Ruru Chess 3.2.1 — One-click updates' },
+    subtitle: {
+      el: 'Οι νέες εκδόσεις κατεβαίνουν πλέον μόνες τους και μπαίνουν με ένα κλικ, χωρίς να ψάχνεις αρχεία στο GitHub. Αν έρχεσαι από την 3.1, πάτα «v3.2.0» παρακάτω για όσα έφερε η 3.2: σκαναρισμένα βιβλία, νέοι ήχοι και Feedback.',
+      en: 'New versions now download by themselves and install with one click, with no hunting for files on GitHub. If you are coming from 3.1, press “v3.2.0” below for everything 3.2 brought: scanned books, new sounds and Feedback.',
+    },
+    highlights: [
+      {
+        icon: 'app',
+        title: { el: 'Ενημέρωση με ένα κλικ', en: 'One-click update' },
+        desc: {
+          el: 'Όταν βγαίνει νέα έκδοση, κατεβαίνει μόνη της στο παρασκήνιο. Πατάς «Εγκατάσταση τώρα» όποτε θέλεις: το Ruru κλείνει και ανοίγει ξανά ενημερωμένο.',
+          en: 'When a new version comes out, it downloads by itself in the background. Press “Install now” whenever you like: Ruru closes and reopens updated.',
+        },
+      },
+      {
+        icon: 'app',
+        title: { el: 'Εσύ αποφασίζεις', en: 'You decide' },
+        desc: {
+          el: 'Η εγκατάσταση γίνεται μόνο με το κλικ σου, ποτέ στη μέση μιας παρτίδας. Αν δεν θέλεις αυτόματη λήψη (περίπου 130 MB), κλείσ’ την στις Ρυθμίσεις.',
+          en: 'Installing only happens with your click, never in the middle of a game. If you don’t want automatic downloads (about 130 MB), turn them off in Settings.',
+        },
+      },
+    ],
+    sections: [
+      {
+        category: 'app',
+        title: { el: 'Εφαρμογή', en: 'App' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: 'Ενημέρωση με ένα κλικ', en: 'One-click update' },
+            desc: {
+              el: 'Η νέα έκδοση κατεβαίνει από τη σελίδα εκδόσεων του Ruru στο GitHub και ελέγχεται ότι είναι το σωστό αρχείο πριν μπει. Χωρίς αυτόματη λήψη, το κουμπί «Ενημέρωση» κατεβάζει και εγκαθιστά με ένα κλικ.',
+              en: 'The new version is downloaded from Ruru’s releases page on GitHub and checked to be the right file before it is installed. Without automatic downloads, the “Update” button downloads and installs with one click.',
+            },
+          },
+          {
+            kind: 'improved',
+            title: { el: 'Φορητή έκδοση: λήψη κατευθείαν', en: 'Portable version: direct download' },
+            desc: {
+              el: 'Στη φορητή έκδοση το κουμπί της νέας έκδοσης κατεβάζει κατευθείαν το νέο zip, χωρίς τη σελίδα του GitHub.',
+              en: 'In the portable version, the new-version button downloads the new zip directly, without the GitHub page.',
+            },
+          },
+          {
+            kind: 'fix',
+            title: { el: 'Η ρύθμιση «Έλεγχος για νέα έκδοση» κρατιέται', en: 'The “Check for a new version” setting is kept' },
+            desc: {
+              el: 'Αν την έκλεινες στις Ρυθμίσεις, ξανάνοιγε μόνη της. Τώρα αποθηκεύεται.',
+              en: 'If you turned it off in Settings, it switched itself back on. Now it is saved.',
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '3.2.0',
     date: { el: 'Νοέμβριος 2026', en: 'November 2026' },
     headline: { el: 'Ruru Chess 3.2 — Σκαναρισμένα βιβλία, νέοι ήχοι & Feedback', en: 'Ruru Chess 3.2 — Scanned Books, New Sounds & Feedback' },

@@ -3179,6 +3179,19 @@ button.support:hover:not(:disabled) {
   flex: 1;
 }
 
+.update-banner .update-status,
+.update-banner .update-error {
+  flex: 0 1 auto;
+}
+
+.update-status {
+  color: var(--muted);
+}
+
+.update-error {
+  color: var(--danger-text);
+}
+
 /* ------------------------------------------- βιβλιοθήκη: αναζήτηση, φίλτρα, ετικέτες */
 
 .db-main {

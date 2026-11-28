@@ -53,7 +53,7 @@ registerDownloads(router, lib);
 registerLc0(router, lib, analysis);
 registerBooks(router, lib);
 registerScanPack(router);
-registerAbout(router);
+registerAbout(router, () => [...lib.jobs.values()].some((j) => j.status === 'running'));
 registerWatch(router, lib);
 registerMyGames(router, lib);
 registerPrep(router, lib);

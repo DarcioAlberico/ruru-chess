@@ -1383,7 +1383,7 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
   // Ρυθμίσεις, αρχεία, διάλογοι
 
   r.get('/api/settings', () => lib.settings);
-  const SETTINGS_KEYS = ['language', 'boardTheme', 'pieceSet', 'showCoordinates', 'animationMs', 'onlineLookups', 'watchLive', 'myGames', 'defaultEngine', 'ui', 'bookPath'];
+  const SETTINGS_KEYS = ['language', 'boardTheme', 'pieceSet', 'showCoordinates', 'animationMs', 'onlineLookups', 'watchLive', 'myGames', 'updateCheck', 'autoUpdate', 'defaultEngine', 'ui', 'bookPath'];
   const settingsPatch = (body: Record<string, unknown> | null | undefined) => {
     const patch: Record<string, unknown> = {};
     for (const k of SETTINGS_KEYS) if (body && k in body) patch[k] = body[k];

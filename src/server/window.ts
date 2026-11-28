@@ -17,7 +17,7 @@ export interface AppWindowRequest {
 }
 
 /** Ό,τι στέλνεται στο Electron: νέο παράθυρο, ή εξωτερικός σύνδεσμος για τον browser του χρήστη. */
-export type HostMessage = AppWindowRequest | { type: 'open-link'; url: string };
+export type HostMessage = AppWindowRequest | { type: 'open-link'; url: string } | { type: 'run-update'; url: string; args: string[] };
 
 type WindowDelegate = (msg: HostMessage) => boolean;
 let windowDelegate: WindowDelegate | null = null;
@@ -61,4 +61,18 @@ export function openExternal(url: string): void {
   }
   if (windowDelegate?.(msg)) return;
   spawn('explorer.exe', [url], { detached: true, stdio: 'ignore' }).unref();
+}
+
+/**
+ * Ο εγκαταστάτης μιας νέας έκδοσης (ήδη ελεγμένος με SHA-256). Στο Electron τον ξεκινά το Electron, που μετά κλείνει
+ * την εφαρμογή για να αντικατασταθούν τα αρχεία της. Χωρίς Electron ξεκινά από εδώ και κλείνει ό,τι τρέχει ο ίδιος.
+ */
+export function runInstaller(file: string, args: string[]): void {
+  const msg: HostMessage = { type: 'run-update', url: file, args };
+  if (process.env.RURU_ELECTRON === '1' && process.connected && typeof process.send === 'function') {
+    process.send(msg);
+    return;
+  }
+  if (windowDelegate?.(msg)) return;
+  spawn(file, args, { detached: true, stdio: 'ignore' }).unref();
 }

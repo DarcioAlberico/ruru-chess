@@ -23,7 +23,7 @@ const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQ
 
 // (το βιβλίο Polyglot, `bookPath`, επιλέγεται στην καρτέλα «Βιβλίο» του δέντρου: αν ήταν και εδώ, ένα ανοιχτό παράθυρο
 // Ρυθμίσεων θα έγραφε την παλιά τιμή πάνω από την καινούργια)
-const DRAFT_KEYS = ['language', 'boardTheme', 'pieceSet', 'showCoordinates', 'animationMs', 'onlineLookups', 'watchLive', 'myGames', 'updateCheck', 'ui'] as const;
+const DRAFT_KEYS = ['language', 'boardTheme', 'pieceSet', 'showCoordinates', 'animationMs', 'onlineLookups', 'watchLive', 'myGames', 'updateCheck', 'autoUpdate', 'ui'] as const;
 type Draft = Pick<Settings, (typeof DRAFT_KEYS)[number]>;
 const pickDraft = (s: Settings): Draft => JSON.parse(JSON.stringify(Object.fromEntries(DRAFT_KEYS.map((k) => [k, s[k]])))) as Draft;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -207,6 +207,12 @@ export function SettingsWindow() {
             <label className="check">
               <input type="checkbox" checked={draft.updateCheck !== false} onChange={(e) => set({ updateCheck: e.target.checked })} />
               {L('Έλεγχος για νέα έκδοση στην εκκίνηση (ρωτά μόνο το GitHub)', 'Check for a new version at startup (asks GitHub only)')}
+            </label>
+          )}
+          {appInfo?.links.releases && (
+            <label className="check">
+              <input type="checkbox" disabled={draft.updateCheck === false} checked={draft.updateCheck !== false && draft.autoUpdate !== false} onChange={(e) => set({ autoUpdate: e.target.checked })} />
+              {L('Η νέα έκδοση κατεβαίνει μόνη της (~130 MB)· την εγκαθιστάς με ένα κλικ όποτε θέλεις', 'New versions download by themselves (~130 MB); install with one click whenever you like')}
             </label>
           )}
           <label className="check">
