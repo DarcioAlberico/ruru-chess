@@ -966,6 +966,7 @@ export default [
     img: 'book',
     insetImg: 'bookpage.webp',
     homeSection: 'books',
+    demoUrl: 'https://youtu.be/92ygwaQ056g',
     en: {
       navLabel: 'PDF Chess Book to PGN',
       title: 'Convert PDF Chess Books to Playable PGN & Databases — Free | Ruru Chess',
