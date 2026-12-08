@@ -40,6 +40,258 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '4.0.0',
+    date: { el: 'Δεκέμβριος 2026', en: 'December 2026' },
+    headline: {
+      el: 'Ruru Chess 4.0: OTB Τουρνουά, Πλήρης Ανάλυση με Προπονητή & macOS / Linux',
+      en: 'Ruru Chess 4.0: OTB Tournaments, Full Game Review with Coach & macOS / Linux',
+    },
+    subtitle: {
+      el: 'Βρες τουρνουά OTB με εξατομικευμένα παράβολα και προσφορές, ανέλυσε ολόκληρες παρτίδες με τον Ruru Coach, μελέτησε βιβλία EPUB δίπλα στη σκακιέρα, απόλαυσε πιο ομαλή σκακιέρα με νέα θέματα (και το Χριστουγεννιάτικο) και τρέξε το Ruru και σε macOS & Linux.',
+      en: 'Find OTB tournaments with personalised entry fees and offers, review full games with Ruru Coach, study EPUB books side by side with the board, enjoy a smoother GPU-accelerated board with new themes (including Christmas), and run Ruru on macOS & Linux too.',
+    },
+    devNote: [
+      {
+        el: 'Γεια σε όλους! Πέρασε λίγος καιρός. Την προηγούμενη εβδομάδα έβγαλα πολλές ενημερώσεις στη σειρά, οπότε ήθελα να σας δώσω λίγο χρόνο να χαλαρώσετε και να χαρείτε την εφαρμογή. Κάπως έτσι θα συνεχίσουμε λογικά και από εδώ και πέρα, όσο δεν υπάρχουν επείγοντα bugs που πρέπει να φτιαχτούν άμεσα.',
+        en: 'Hello everyone! It’s been a little while. Last week I pushed several updates in a row, so I wanted to give you some time to relax and enjoy the app. That’s likely the pace I’ll keep going forward as long as there are no urgent bugs that need fixing.',
+      },
+      {
+        el: 'Σε αυτή την έκδοση 4.0, το Ruru Chess είναι πλέον διαθέσιμο και για macOS και Linux χάρη στο μεγάλο ενδιαφέρον που δείξατε, μαζί με αρκετές διορθώσεις και βελτιώσεις (ειδικά στα εργαλεία των Βιβλίων, που σας προτείνω πραγματικά να δοκιμάσετε). Βελτιώθηκε επίσης πολύ η Πλήρης Ανάλυση (που πλέον βρίσκεται δίπλα στην Αναφορά στο πάνελ ανάλυσης) για να αναλύετε τις παρτίδες σας τοπικά με καθαρές εξηγήσεις, γιατί ξέρω ότι πολλοί δεν θέλετε απλώς να διαβάζετε ξερές κινήσεις μηχανής. Έδωσα επίσης μεγάλη προσοχή στην εμφάνιση: στις Ρυθμίσεις θα βρείτε νέα, καθαρά θέματα, νέα ξύλινη σκακιέρα, καθώς και ένα προαιρετικό Χριστουγεννιάτικο θέμα. Μπορείτε επίσης να ενεργοποιήσετε απαλό χιόνι από τις Ρυθμίσεις (και να το ανοιγοκλείνετε όποτε θέλετε από τη νιφάδα πάνω δεξιά όσο είναι ενεργό). Πέρα από αυτά, προστέθηκε η νέα καρτέλα «OTB Τουρνουά» για να βρίσκουν οι παίκτες τα κατάλληλα τουρνουά με φίλτρα για παράβολα, εκπτώσεις ξενοδοχείου, early-bird, τίτλους, ημερομηνίες, χώρες και πολλά ακόμη. Προς το παρόν καλύπτει κυρίως ευρωπαϊκές χώρες, αλλά με τον καιρό θα επεκτείνεται.',
+        en: 'In this 4.0 release, Ruru Chess is now available for macOS and Linux in response to all the interest you’ve shown, along with plenty of bug fixes and improvements (especially in the Books tools, which I really recommend trying). I also upgraded Full Analysis (now right next to Reference in the analysis panel) so you can review your games locally with clear explanations instead of just reading raw engine lines. On the visual side, I gave the UI a lot of care: you’ll find several new clean themes in Settings, a new default wood board, plus an optional Christmas theme. You can also turn on gentle falling snow from Settings (and toggle it anytime from the snowflake icon near the top right while it’s active). On top of all that, there is a brand-new OTB Tournaments tab to help OTB players find the right events by entry fees, hotel discounts, early-bird deadlines, titles, dates, countries, and more. Right now it mainly covers European countries, and it will keep expanding over time.',
+      },
+      {
+        el: 'Αν θέλετε να στηρίξετε το Ruru Chess, ο καλύτερος τρόπος να βοηθήσετε αυτή τη στιγμή είναι ένα αστεράκι στο GitHub και μια εγγραφή στο κανάλι μας στο YouTube (όπου ανεβάζω σύντομα βίντεο-οδηγούς για το πώς δουλεύουν όλα). Κάθε αστεράκι, εγγραφή και κοινοποίηση βοηθάει πραγματικά να φτάσει το Ruru σε περισσότερους σκακιστές!',
+        en: 'If you’d like to support Ruru Chess, the best way to help right now is to star the repository on GitHub and subscribe to our YouTube channel (where I post short video guides showing how everything works). Every star, sub, and share genuinely helps reach more chess players!',
+      },
+    ],
+    highlights: [
+      {
+        icon: 'prep',
+        title: { el: 'OTB Τουρνουά & Scouting', en: 'OTB Tournaments & Scouting' },
+        desc: {
+          el: 'Ζωντανός κατάλογος τουρνουά με το δικό σου παράβολο, φίλτρο «Προσφορές για μένα» (διαμονή, εκπτώσεις, έπαθλα γυναικών), εξαγωγή ημερολογίου .ics και τοπικό scouting από .xlsx του Chess-Results.',
+          en: 'Live tournament catalog with your personal entry fee, “Offers for me” filter (free stay, hotel discounts, women’s prizes), .ics calendar export, and local scouting from Chess-Results .xlsx files.',
+        },
+      },
+      {
+        icon: 'training',
+        title: { el: 'Πλήρης Ανάλυση & Ruru Coach', en: 'Full Game Review & Ruru Coach' },
+        desc: {
+          el: 'Παράλληλη ανάλυση παρτίδας δύο περασμάτων με γράφημα αξιολόγησης, κάρτα Ruru Coach, «Ιστορία παρτίδας», σήματα ποιότητας στη σκακιέρα και εξάσκηση στα δικά σου λάθη.',
+          en: 'Two-pass parallel game review with live evaluation graph, Ruru Coach card, Game Story summary, board quality badges, and practice from your own mistakes.',
+        },
+      },
+      {
+        icon: 'app',
+        title: { el: 'macOS & Linux', en: 'macOS & Linux' },
+        desc: {
+          el: 'Το Ruru Chess βγαίνει πλέον πέρα από τα Windows: εγγενές πακέτο macOS (.dmg) με ενσωματωμένο Node 24 και πλήρης υποστήριξη Linux (φάκελοι XDG, Stockfish, Lc0, εγγενείς διάλογοι).',
+          en: 'Ruru Chess now goes beyond Windows: native macOS package (.dmg) with bundled Node 24, plus full Linux support (XDG folders, Stockfish, Lc0, native file dialogs).',
+        },
+      },
+      {
+        icon: 'db',
+        title: { el: 'Μελέτη EPUB & καλύτερο OCR', en: 'Study EPUB books & sharper OCR' },
+        desc: {
+          el: 'Άνοιξε βιβλία EPUB (χωρίς DRM) απευθείας δίπλα στη σκακιέρα, μαζί με νέο τοπικό ταξινομητή συμβόλων κομματιών (ONNX) και πολύ καλύτερη ανάγνωση σκαναρισμένων βιβλίων.',
+          en: 'Open DRM-free EPUB books directly next to the board, alongside a new local ONNX figurine classifier and much better scanned-book reading.',
+        },
+      },
+    ],
+    sections: [
+      {
+        category: 'prep',
+        title: { el: 'OTB Τουρνουά', en: 'OTB Tournaments' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: 'Νέα καρτέλα «OTB Τουρνουά»', en: 'New “OTB Tournaments” tab' },
+            desc: {
+              el: 'Ζωντανός κατάλογος σκακιστικών τουρνουά OTB με αναζήτηση χωρίς τόνους, επιλογέα χωρών και ηπείρων, φίλτρα μήνα/ημερομηνίας, ρυθμού χρόνου, FIDE rated, μέγιστου παραβόλου, ελάχιστων επάθλων, 1ου επάθλου, νόρμας, κατηγοριών Elo/ηλικίας, σύντομων τουρνουά (έως 3 μέρες) και μετατροπή σε 79 νομίσματα. Τα ολοκληρωμένα και ήδη ξεκινήσαντα τουρνουά κρύβονται έξυπνα από προεπιλογή, ενώ τα εν εξελίξει έχουν δική τους σήμανση.',
+              en: 'Live OTB chess tournament catalog with accent-insensitive search, country and region picker, filters for month or date, time control, FIDE rated, max entry fee, minimum prizes, 1st prize, norms, rating and age categories, short events (up to 3 days), and conversion across 79 currencies. Finished and already-started events are hidden cleanly by default, while ongoing events are clearly marked.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Τοπικό προφίλ, παράβολο για μένα & «Προσφορές για μένα»', en: 'Local profile, personal entry fee & “Offers for me”' },
+            desc: {
+              el: 'Βάλε τοπικά το Elo, τον τίτλο FIDE, την ηλικία και το φύλο σου (μένουν μόνο στον υπολογιστή σου): κάθε κάρτα υπολογίζει αυτόματα το δικό σου παράβολο (με early-bird προθεσμίες), τα τμήματα και τα έπαθλα που σου ταιριάζουν (εξαιρώντας τμήματα άλλης ηλικίας/φύλου, blitz/rapid παράλληλα ή κλειστά νόρμας), καθώς και φίλτρο/ταξινόμηση «Προσφορές για μένα» (δωρεάν συμμετοχή, δωρεάν διαμονή με όρια θέσεων, εκπτώσεις ξενοδοχείου και έπαθλα γυναικών).',
+              en: 'Set your Elo, FIDE title, age, and gender locally (nothing leaves your device): each card automatically calculates your personal entry fee (including early-bird deadlines), matching sections and prizes (excluding unrelated age, women-only, side blitz/rapid, or closed norm sections), plus an “Offers for me” filter and sort (free entry, free accommodation with limited-spot notes, hotel discounts, and women’s prizes).',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Αγαπημένα, ημερολόγιο (.ics) & προκηρύξεις', en: 'Favourites, calendar export (.ics) & brochures' },
+            desc: {
+              el: 'Κράτησε αγαπημένα τουρνουά, εξήγαγε αρχείο ημερολογίου .ics με υπενθύμιση προθεσμίας, άνοιξε γρήγορα την προκήρυξη, μετάφραση Google, χάρτη ή Chess-Results, και δες το πρωτότυπο απόσπασμα της προκήρυξης μέσα στην κάρτα του τουρνουά.',
+              en: 'Bookmark favourite tournaments, export .ics calendar files with deadline reminders, jump straight to the brochure, Google Translate, map, or Chess-Results, and read the original brochure excerpt inside the tournament details.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Τοπικό Scouting από Chess-Results (.xlsx)', en: 'Local Chess-Results (.xlsx) scouting' },
+            desc: {
+              el: 'Φόρτωσε τοπικά το αρχείο λίστας εκκίνησης (.xlsx) από το Chess-Results για να δεις αμέσως στατιστικά τουρνουά (κατανομή Elo, τίτλων, μέσο όρο) και να προετοιμαστείς εναντίον αντιπάλων χωρίς να ανεβαίνουν δεδομένα πουθενά.',
+              en: 'Load a Chess-Results starting list (.xlsx) locally to see instant field statistics (Elo distribution, titles, averages) and scout opponents with zero data leaving your computer.',
+            },
+          },
+        ],
+      },
+      {
+        category: 'training',
+        title: { el: 'Πλήρης Ανάλυση & Ruru Coach', en: 'Full Game Review & Ruru Coach' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: 'Νέο πάνελ Πλήρους Ανάλυσης με παράλληλη μηχανή 2 περασμάτων', en: 'New Full Analysis panel with two-pass parallel engine' },
+            desc: {
+              el: 'Η Πλήρης Ανάλυση μεταφέρθηκε σε δικό της πάνελ δίπλα στην «Αναφορά» και τρέχει έως και 4× πιο γρήγορα με παράλληλες διεργασίες μηχανής και 2ο βαθύτερο πέρασμα στις κρίσιμες κινήσεις. Διαλέγεις Γρήγορη, Ισορροπημένη ή Βαθιά ανάλυση (και πλευρά), με άμεση διακοπή (Stop) και καθαρή σημειογραφία.',
+              en: 'Full Analysis now lives in its own panel right next to Reference and runs up to 4× faster using a parallel engine pool with a deeper second pass on key moments. Choose Fast, Balanced, or Deep presets (and side), with instant Stop and clean notation.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Ζωντανός Ruru Coach (100% τοπικά, επαληθευμένα σχόλια)', en: 'Live Ruru Coach (100% local, verified comments)' },
+            desc: {
+              el: 'Νέα προβολή «Προπονητής» που σε ακολουθεί σε κάθε κίνηση της παρτίδας με καθαρές εξηγήσεις σε Ελληνικά και Αγγλικά βασισμένες σε στοιχεία που ελέγχονται πάνω στη σκακιέρα (ματ, πιρούνι, κάρφωμα, σουβλάκι, εκτεθειμένο κομμάτι, ανοιχτή στήλη, 7η γραμμή, περασμένο πιόνι, χαμένες απειλές κ.ά.), μαζί με «Επόμενη κρίσιμη» και «Δες τη γραμμή / + Βαριάντα».',
+              en: 'New Coach view that follows every main-line move with clear Greek and English explanations verified directly on the board (mate, fork, pin, skewer, hanging piece, open file, 7th rank, passed pawn, ignored threats, and more), alongside “Next critical” and “Show line / + Variation”.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Σύνοψη, Ιστορία Παρτίδας, ζωντανό γράφημα & Εξάσκηση στα λάθη μου', en: 'Summary, Game Story, live eval graph & Mistake practice' },
+            desc: {
+              el: 'Προβολή «Σύνοψη» με ακρίβεια ανά φάση (άνοιγμα, μέσο, φινάλε), ACPL, μετρητές συμβόλων με κλικ, «Ιστορία της παρτίδας» (ανατροπές, χαμένο πλεονέκτημα, κρίσιμο λάθος), κάρτα Ruru, ζωντανό γράφημα αξιολόγησης με διαχωριστικά φάσεων και κουμπί «Εξάσκηση στα λάθη μου».',
+              en: 'Summary view with per-phase accuracy (opening, middlegame, endgame), ACPL, clickable move-class counters, a Game Story recap (turnarounds, lost advantage, costliest error), Ruru summary card, a live evaluation graph with phase dividers, and one-click “Practise my mistakes”.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Νέα σήματα στη σκακιέρα, βέλη ανάλυσης & χρωματιστές κινήσεις', en: 'Board quality badges, analysis arrows & coloured moves' },
+            desc: {
+              el: 'Διακριτά εικονίδια κλάσης πάνω στη σκακιέρα (!!, !, ★, βιβλίο, ?!, ?, ??, χαμένη νίκη, και το νέο τιρκουάζ □ για τη μόνη κίνηση) μαζί με βέλη ανάλυσης (πράσινο καλύτερη κίνηση, πορτοκαλί απειλή, τιρκουάζ καλή κίνηση) που ανοιγοκλείνουν από το μενού «Προβολή». Στη σημειογραφία οι κινήσεις έχουν διακριτό χρωματισμό ευανάγνωστο σε όλα τα θέματα.',
+              en: 'Distinct move-class tiles on the board (!!, !, ★, book, ?!, ?, ??, missed win, and the new teal □ only-move badge) plus analysis arrows (green best move, orange threat, teal good move), both toggleable from View. Notation moves feature readable tinted badges across light, dark, and patterned themes.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Χρόνοι ρολογιού & αξιολογήσεις στη σημειογραφία', en: 'Clock times & evaluations in notation' },
+            desc: {
+              el: 'Εμφάνισε ή κρύψε τους χρόνους ρολογιού ([%clk]) και τις αξιολογήσεις ([%eval]) από το μενού «Προβολή», τις Ρυθμίσεις ή το κουμπί ρολογιού (το γράφημα και τα tooltips συνεχίζουν να δουλεύουν κανονικά), ή αφαίρεσέ τους οριστικά από την παρτίδα με Undo.',
+              en: 'Show or hide clock times ([%clk]) and evaluations ([%eval]) from View, Settings, or the clock button (tooltips and the eval graph keep working), or strip them cleanly from the game with Undo.',
+            },
+          },
+        ],
+      },
+      {
+        category: 'db',
+        title: { el: 'Βιβλία & Βάσεις', en: 'Books & Databases' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: 'Μελέτη βιβλίων EPUB δίπλα στη σκακιέρα', en: 'Study EPUB books next to the board' },
+            desc: {
+              el: 'Τα βιβλία EPUB (χωρίς DRM) ανοίγουν πλέον απευθείας στο πάνελ μελέτης δίπλα στη σκακιέρα: μετατρέπονται 100% τοπικά σε σελιδοποιημένο PDF με disk cache, ώστε να έχεις γρήγορο ξανάνοιγμα, σελιδοδείκτες, διαγράμματα και Απόκομμα όπως στα PDF.',
+              en: 'DRM-free EPUB books now open directly in the side-by-side study panel: they are converted 100% locally into a cached paginated PDF so you get fast reopening, bookmarks, diagram clicks, and Snip just like PDFs.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Νέος τοπικός ταξινομητής συμβόλων κομματιών (ONNX) & ελληνικά γράμματα', en: 'New local ONNX figurine classifier & Greek piece letters' },
+            desc: {
+              el: 'Ενσωματωμένο τοπικό μοντέλο ONNX αναγνωρίζει σύμβολα κομματιών από εικόνες και γραμματοσειρές χωρίς Unicode. Υποστηρίζονται επίσης ελληνικά γράμματα κομματιών (Ρ, Β, Π, Α, Ι) στα βιβλία, καθώς και πλήρες FEN (ροκέ, en passant, αριθμός κίνησης) για το «Από τη θέση της σκακιέρας».',
+              en: 'A bundled local ONNX model identifies piece figurines from scans and non-Unicode fonts. Greek piece letters (Ρ, Β, Π, Α, Ι) are now parsed in books, and “From current board position” preserves full FEN (castling, en passant, move number).',
+            },
+          },
+          {
+            kind: 'improved',
+            title: { el: 'Μεγάλο άλμα στο OCR σκαναρισμένων βιβλίων & στο Απόκομμα (Snip)', en: 'Major scanned-book OCR & Snip upgrades' },
+            desc: {
+              el: 'Πολύ καλύτερη ανίχνευση έντονων κινήσεων, διπλών/τετραπλών στηλών, κεφαλίδων παρτίδων και πλέγματος διαγραμμάτων, διόρθωση λαθών OCR, επανένωση παρτίδων που σπάνε από διαγράμματα, αυτόματη εναλλακτική από εικόνα στο Snip όταν το κείμενο του PDF έχει αδιάβαστα figurines, και πιο καθαρό κουμπί λήψης του πακέτου σκαναρισμένων.',
+              en: 'Sharper detection of bold mainlines, multi-column spreads, game headers, and diagram grids, stronger OCR move recovery, rejoining of games split by diagrams, automatic image fallback in Snip when PDF text has unreadable figurines, and a clearer download CTA for the scanned-book reader pack.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Χειροκίνητος συγχρονισμός «Οι παρτίδες μου»', en: 'Manual sync for “My Games”' },
+            desc: {
+              el: 'Νέο κουμπί «Συγχρονισμός Lichess / Chess.com» στη Βιβλιοθήκη, μέσα στη βάση «Οι παρτίδες μου» και στις Ρυθμίσεις (έως 1 φορά το λεπτό, με αντίστροφη μέτρηση), που ανανεώνει αμέσως όλα τα ανοιχτά παράθυρα.',
+              en: 'New “Sync Lichess / Chess.com” button in the Library card, inside “My Games”, and in Settings (up to once per minute, with countdown), refreshing every open window automatically.',
+            },
+          },
+        ],
+      },
+      {
+        category: 'app',
+        title: { el: 'macOS & Linux', en: 'macOS & Linux' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: 'Επίσημη υποστήριξη macOS (Apple Silicon & Intel)', en: 'Official macOS support (Apple Silicon & Intel)' },
+            desc: {
+              el: 'Εγγενές πακέτο Ruru Chess.app / .dmg με ενσωματωμένο Node 24, λήψη Stockfish με ένα κλικ, χρήση εγκατεστημένου Lc0 (Homebrew / σύστημα), εγγενές μενού (Cmd+W, Cmd+M, Dock), εγγενείς διάλογους αρχείων και Finder, και σωστό .dmg στις ειδοποιήσεις ενημέρωσης.',
+              en: 'Native Ruru Chess.app / .dmg package with bundled Node 24, one-click Stockfish download, system Lc0 support (Homebrew / PATH), native macOS menu (Cmd+W, Cmd+M, Dock), native file dialogs and Finder reveal, and per-platform update downloads.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Υποστήριξη Linux', en: 'Linux support' },
+            desc: {
+              el: 'Πλήρης συμβατότητα με φακέλους XDG (και ελληνικά ονόματα φακέλων), λήψη Stockfish για Linux, χρήση εγκατεστημένου Lc0, διάλογοι αρχείων μέσω Electron / zenity / kdialog, εκτελέσιμο 7za και καθαρό μήνυμα για σκαναρισμένα PDF εκτός Windows.',
+              en: 'Full support for XDG folders (including localized folder names), Linux Stockfish downloads, system Lc0 discovery, native file dialogs via Electron / zenity / kdialog, executable 7za, and clear non-Windows messages for scanned PDFs.',
+            },
+          },
+        ],
+      },
+      {
+        category: 'app',
+        title: { el: 'Εμφάνιση, Ταχύτητα & Διορθώσεις', en: 'Appearance, Speed & Fixes' },
+        items: [
+          {
+            kind: 'new',
+            title: { el: '5 νέα pattern θέματα & νέα προεπιλεγμένη ξύλινη σκακιέρα', en: '5 new pattern themes & new default wood board' },
+            desc: {
+              el: 'Πέντε κλασικά pattern θέματα (Velvet, Baroque, Chesterfield, Tartan, Argyle) που καλύπτουν ομοιόμορφα όλες τις καρτέλες και υπο-οθόνες, νέα προεπιλεγμένη ξύλινη σκακιέρα με ισορροπημένο φωτισμό, καθαρότερες συντεταγμένες και προαιρετικό ξύλινο κάδρο (η παλιά μετονομάστηκε σε «Παλιό Ruru»), και ζωντανός συγχρονισμός ρυθμίσεων ανάμεσα στα παράθυρα.',
+              en: 'Five classic pattern themes (Velvet, Baroque, Chesterfield, Tartan, Argyle) applied consistently across all tabs and views, a new default textured wood board with balanced brightness, sharper coordinates, and optional wood frame (the previous default is now “Old Ruru”), plus live settings sync across open windows.',
+            },
+          },
+          {
+            kind: 'new',
+            title: { el: 'Προαιρετικό Χριστουγεννιάτικο θέμα (Χειμωνιάτικη Νύχτα)', en: 'Optional Christmas theme (Winter Night)' },
+            desc: {
+              el: 'Χειροποίητο χειμωνιάτικο φόντο, ελατένιο γιορτινό κάδρο στη σκακιέρα και απαλό χιόνι σε ελαφρύ WebP + μονό canvas για ομαλή απόδοση, με κουμπί νιφάδας πάνω δεξιά για παύση ή επανέναρξη του χιονιού όποτε θέλεις.',
+              en: 'Handcrafted winter night backdrop, evergreen board garland frame, and gentle falling snow rendered with lightweight WebP and a single canvas for smooth performance, plus a top-right snowflake button to pause or resume snow anytime.',
+            },
+          },
+          {
+            kind: 'improved',
+            title: { el: 'Πολύ πιο ομαλή σκακιέρα (GPU) & ταχύτερη Βιβλιοθήκη', en: 'Silky-smooth GPU board & faster Library' },
+            desc: {
+              el: 'Οι κινήσεις και το σύρσιμο κομματιών τρέχουν πλέον με hardware-accelerated GPU animations (Web Animations API) και μηδενικά άσκοπα re-renders σε drag/hover. Η Βιβλιοθήκη ανοίγει πολύ πιο γρήγορα ακόμη και με 100+ βάσεις, και κόπηκαν οι περιττές επανασχεδιάσεις σε Βελτίωση, Σκακιέρα και OTB.',
+              en: 'Piece slides and dragging now run on hardware-accelerated GPU animations (Web Animations API) with zero unnecessary re-renders on drag or hover. The Library renders smoothly even with 100+ databases, and wasted re-renders in Improve, Board, and OTB were eliminated.',
+            },
+          },
+          {
+            kind: 'improved',
+            title: { el: 'Πιο ασφαλείς μηχανές & πιο σταθερό Watch Live', en: 'Safer engine installs & steadier Watch Live' },
+            desc: {
+              el: 'Γρήγορος έλεγχος μηχανής πριν την εγκατάσταση (αν κρασάρει ασύμβατη έκδοση, η παλιά μένει ανέπαφη), άμεση ανίχνευση κρασαρίσματος (SIGILL) και εμφάνιση του build του Stockfish (π.χ. BMI2 / AVX2) στις Ρυθμίσεις. Στο Watch Live προστέθηκε watchdog αδράνειας, πιο έξυπνες επανασυνδέσεις χωρίς να μηδενίζεται η παρτίδα και κουμπί «Ανανέωση».',
+              en: 'Pre-install search checks ensure incompatible engine builds never overwrite a working engine, crashes (SIGILL) fail fast with clear errors, and Settings displays the Stockfish build (e.g. BMI2 / AVX2). Watch Live gains an idle watchdog, healthier reconnects that never wipe the live line, and a manual Refresh button.',
+            },
+          },
+          {
+            kind: 'fix',
+            title: { el: 'Πλοήγηση με ↑ / ↓, μαθήματα φινάλε, εξωτερικοί σύνδεσμοι & OTB', en: 'Up/Down notation navigation, endgame lessons, external links & OTB fixes' },
+            desc: {
+              el: 'Τα βελάκια ↑ και ↓ κινούνται πλέον οπτικά ακριβώς στην από πάνω ή από κάτω κίνηση της σημειογραφίας (σε κύρια γραμμή και βαριάντες, ενώ αρχή/τέλος παρτίδας μένουν στα Home / End). Στα μαθήματα φινάλε το κείμενο έχει πλέον σταθερό ύψος δίπλα στη σκακιέρα ώστε το «Επόμενο» να μην μετακινείται. Διορθώθηκαν εξωτερικοί σύνδεσμοι με «&» στα Windows (χάρτες, Google Translate, FIDE Calendar) και σταμάτησε η συνεχής ανανέωση του OTB σε παλιό κατάλογο.',
+              en: 'The Up and Down arrows now move visually straight to the move directly above or below in the notation (across mainline rows and variations, while Home / End jump to start and end of game). Endgame lessons now keep a fixed box height beside the board so “Next” never jumps around. Fixed external URLs containing “&” on Windows (Maps, Google Translate, FIDE Calendar) and stopped the OTB auto-refresh loop on stale catalogs.',
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '3.3.0',
     date: { el: 'Νοέμβριος 2026', en: 'November 2026' },
     headline: { el: 'Ruru Chess 3.3 — Η νέα καρτέλα «Βιβλία»', en: 'Ruru Chess 3.3 — The new Books tab' },

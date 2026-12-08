@@ -296,74 +296,101 @@ function EndgameLessonView({ lesson, index, total, active, onBack, onNext, onPre
             </button>
             <span className="faint tnum">{L(`Μάθημα ${index + 1} από ${total} · ${tr(lesson.part)}`, `Lesson ${index + 1} of ${total} · ${tr(lesson.part)}`)}</span>
           </div>
-          <h1 className="gl-title">{tr(lesson.title)}</h1>
-          <div className={`eg-goal is-${lesson.goal}`}>
-            <Target className="ic ic-sm" aria-hidden />
-            {goalText(lesson)}
-          </div>
-
-          {node.isRoot && (
-            <div className="gl-intro">
-              {lesson.intro && <p>{tr(lesson.intro)}</p>}
-              <p className="muted">
-                {toMove}{' '}
-                {L(
-                  'Πάτα «Επόμενο» ή → για να δεις την επόμενη κίνηση με την εξήγησή της, ή «Αυτόματα» για να παίζονται μόνες τους. Πάτα οποιαδήποτε κίνηση στη λίστα για να πας εκεί· οι βαριάντες δείχνουν τι γίνεται με άλλες κινήσεις.',
-                  'Press “Next” or → to see the next move with its explanation, or “Auto” to play them by themselves. Click any move in the list to go there; the variations show what happens after other moves.',
-                )}
-              </p>
+          {/* το κείμενο κυλά μέσα στο πλαίσιο· τα κουμπιά μένουν κάτω, στην ίδια θέση σε κάθε κίνηση */}
+          <div className="gl-scroll">
+            <h1 className="gl-title">{tr(lesson.title)}</h1>
+            <div className={`eg-goal is-${lesson.goal}`}>
+              <Target className="ic ic-sm" aria-hidden />
+              {goalText(lesson)}
             </div>
-          )}
 
-          {!node.isRoot && (
-            <div className={`gl-move${inVariation ? ' is-var' : ''}`}>
-              <div className="gl-move-h">
-                <b>{label(node)}</b>
-                {inVariation && <span className="tag">{L('βαριάντα', 'variation')}</span>}
+            {node.isRoot && (
+              <div className="gl-intro">
+                {lesson.intro && <p>{tr(lesson.intro)}</p>}
+                <p className="muted">
+                  {toMove}{' '}
+                  {L(
+                    'Πάτα «Επόμενο» ή → για να δεις την επόμενη κίνηση με την εξήγησή της, ή «Αυτόματα» για να παίζονται μόνες τους. Πάτα οποιαδήποτε κίνηση στη λίστα για να πας εκεί· οι βαριάντες δείχνουν τι γίνεται με άλλες κινήσεις.',
+                    'Press “Next” or → to see the next move with its explanation, or “Auto” to play them by themselves. Click any move in the list to go there; the variations show what happens after other moves.',
+                  )}
+                </p>
               </div>
-              {node.comment ? (
-                <div className="gl-note">
-                  <BookOpen className="ic ic-sm" aria-hidden /> {node.comment}
-                </div>
-              ) : null}
-              {alts.length > 0 && (
-                <div className="gl-vars">
-                  <div className="faint gl-vars-h">
-                    {L('Άλλες κινήσεις σε αυτό το σημείο (πάτα μια κίνηση για να τη δεις· ↓ άλλη βαριάντα, ↑ πίσω):', 'Other moves at this point (click a move to see it; ↓ another variation, ↑ back):')}
-                  </div>
-                  {alts.map((a) => (
-                    <div key={a.id} className="gl-var">
-                      <PgnLine first={a} current={node} onPick={(n) => ctrl.goTo(n)} style={style} />
-                    </div>
-                  ))}
-                </div>
-              )}
-              {inVariation && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={backToLine}>
-                  <ArrowLeft className="ic" aria-hidden />
-                  {L('Πίσω στη γραμμή του μαθήματος (Esc)', 'Back to the lesson line (Esc)')}
-                </button>
-              )}
-            </div>
-          )}
+            )}
 
-          {atEnd && (
-            <div className="gl-summary">
-              <div className="section-label">{L('Τι κρατάς', 'Key ideas')}</div>
-              <p>{tr(lesson.summary)}</p>
-              <div className="gl-actions">
-                {onNext && (
-                  <button type="button" className="btn btn-primary" onClick={onNext}>
-                    <Play className="ic" aria-hidden />
-                    {L('Επόμενο μάθημα', 'Next lesson')}
+            {!node.isRoot && (
+              <div className={`gl-move${inVariation ? ' is-var' : ''}`}>
+                <div className="gl-move-h">
+                  <b>{label(node)}</b>
+                  {inVariation && <span className="tag">{L('βαριάντα', 'variation')}</span>}
+                </div>
+                {node.comment ? (
+                  <div className="gl-note">
+                    <BookOpen className="ic ic-sm" aria-hidden /> {node.comment}
+                  </div>
+                ) : null}
+                {alts.length > 0 && (
+                  <div className="gl-vars">
+                    <div className="faint gl-vars-h">
+                      {L('Άλλες κινήσεις σε αυτό το σημείο (πάτα μια κίνηση για να τη δεις· ↓ άλλη βαριάντα, ↑ πίσω):', 'Other moves at this point (click a move to see it; ↓ another variation, ↑ back):')}
+                    </div>
+                    {alts.map((a) => (
+                      <div key={a.id} className="gl-var">
+                        <PgnLine first={a} current={node} onPick={(n) => ctrl.goTo(n)} style={style} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {inVariation && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={backToLine}>
+                    <ArrowLeft className="ic" aria-hidden />
+                    {L('Πίσω στη γραμμή του μαθήματος (Esc)', 'Back to the lesson line (Esc)')}
                   </button>
                 )}
-                <button type="button" className="btn btn-ghost" onClick={toStart}>
-                  {L('Ξανά από την αρχή', 'Again from the start')}
-                </button>
               </div>
+            )}
+
+            {atEnd && (
+              <div className="gl-summary">
+                <div className="section-label">{L('Τι κρατάς', 'Key ideas')}</div>
+                <p>{tr(lesson.summary)}</p>
+                <div className="gl-actions">
+                  {onNext && (
+                    <button type="button" className="btn btn-primary" onClick={onNext}>
+                      <Play className="ic" aria-hidden />
+                      {L('Επόμενο μάθημα', 'Next lesson')}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-ghost" onClick={toStart}>
+                    {L('Ξανά από την αρχή', 'Again from the start')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="gl-notation">
+              <Notation ctrl={ctrl} style={style} />
             </div>
-          )}
+
+            <p className="faint gl-credit">
+              {src && 'article' in src ? (
+                <>
+                  {L('Με βάση το άρθρο ', 'Based on the article ')}
+                  <button type="button" className="link-btn" onClick={() => void openLink(src.url)}>
+                    {`«${src.article}»`}
+                  </button>
+                  {L(' της Wikipedia, σε μετάφραση και προσαρμογή· άδεια ', ' of Wikipedia, adapted; licence ')}
+                  <button type="button" className="link-btn" onClick={() => void openLink('https://creativecommons.org/licenses/by-sa/4.0/')}>
+                    CC BY-SA 4.0
+                  </button>
+                  .
+                </>
+              ) : src ? (
+                L(`Με βάση το «${src.book}» του ${src.author} (${src.year}, κοινό κτήμα), σε δική μας μετάφραση και προσαρμογή.`, `Based on “${src.book}” by ${src.author} (${src.year}, public domain), adapted.`)
+              ) : (
+                L('Μάθημα του Ruru.', 'A Ruru lesson.')
+              )}
+            </p>
+          </div>
 
           <div className="gl-nav">
             <button type="button" className="btn btn-ghost btn-icon" onClick={toStart} aria-label={L('Αρχή', 'Start')} title={L('Αρχή (Home)', 'Start (Home)')}>
@@ -393,30 +420,6 @@ function EndgameLessonView({ lesson, index, total, active, onBack, onNext, onPre
               <FlipVertical2 className="ic" aria-hidden />
             </button>
           </div>
-
-          <div className="gl-notation">
-            <Notation ctrl={ctrl} style={style} />
-          </div>
-
-          <p className="faint gl-credit">
-            {src && 'article' in src ? (
-              <>
-                {L('Με βάση το άρθρο ', 'Based on the article ')}
-                <button type="button" className="link-btn" onClick={() => void openLink(src.url)}>
-                  {`«${src.article}»`}
-                </button>
-                {L(' της Wikipedia, σε μετάφραση και προσαρμογή· άδεια ', ' of Wikipedia, adapted; licence ')}
-                <button type="button" className="link-btn" onClick={() => void openLink('https://creativecommons.org/licenses/by-sa/4.0/')}>
-                  CC BY-SA 4.0
-                </button>
-                .
-              </>
-            ) : src ? (
-              L(`Με βάση το «${src.book}» του ${src.author} (${src.year}, κοινό κτήμα), σε δική μας μετάφραση και προσαρμογή.`, `Based on “${src.book}” by ${src.author} (${src.year}, public domain), adapted.`)
-            ) : (
-              L('Μάθημα του Ruru.', 'A Ruru lesson.')
-            )}
-          </p>
         </aside>
       </div>
     </div>

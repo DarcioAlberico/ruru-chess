@@ -14,6 +14,16 @@ export interface Shape {
 
 let nextNodeId = 1;
 
+/** Τι σβήνει ο «Καθαρισμός» (τα σχόλια περιλαμβάνουν και χρόνους / αξιολογήσεις). */
+export interface StripOptions {
+  variations?: boolean;
+  comments?: boolean;
+  nags?: boolean;
+  shapes?: boolean;
+  clocks?: boolean;
+  evals?: boolean;
+}
+
 export class GameNode {
   id = nextNodeId++;
   parent: GameNode | null = null;
@@ -235,8 +245,8 @@ export class Game {
     this.headers.FEN = this.startFen;
   }
 
-  /** Αφαιρεί βαριάντες, σχόλια ή σύμβολα από όλη την παρτίδα. */
-  strip(opts: { variations?: boolean; comments?: boolean; nags?: boolean; shapes?: boolean }): void {
+  /** Αφαιρεί βαριάντες, σχόλια, σύμβολα, γραφικά, χρόνους ([%clk]) ή αξιολογήσεις ([%eval]) από όλη την παρτίδα. */
+  strip(opts: StripOptions): void {
     const walk = (n: GameNode) => {
       if (opts.variations) n.children = n.children.slice(0, 1);
       if (opts.comments) {
@@ -248,6 +258,8 @@ export class Game {
       }
       if (opts.nags) n.nags = [];
       if (opts.shapes) n.shapes = [];
+      if (opts.clocks) n.clock = '';
+      if (opts.evals) n.evalText = '';
       for (const c of n.children) walk(c);
     };
     walk(this.root);

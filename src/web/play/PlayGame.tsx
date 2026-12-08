@@ -1,8 +1,7 @@
 /**
  * Η παρτίδα με bot ή με φίλο στην ίδια σκακιέρα, από την αρχική θέση ή από θέση με στόχο (κέρδισε ή κράτα
  * ισοπαλία): σκακιέρα με μπάρες παικτών και ρολόγια, λίστα κινήσεων, πάρε πίσω, ισοπαλία, εγκατάλειψη,
- * βοήθειες και (στις θέσεις με στόχο) έλεγχος κάθε κίνησης από τη μηχανή. Από το RealChessBase (Λάζαρος
- * Μπατσής, GPL-3.0), προσαρμοσμένο στο Ruru.
+ * βοήθειες και (στις θέσεις με στόχο) έλεγχος κάθε κίνησης από τη μηχανή.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CircleCheck, CircleX, Copy, Flag, FlipVertical2, Handshake, Lightbulb, RotateCcw } from 'lucide-react';

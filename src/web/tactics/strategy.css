@@ -57,6 +57,8 @@
   display: flex;
   gap: 16px;
   padding: 16px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 192px;
 }
 .sl-diag {
   flex: none;
@@ -414,11 +416,8 @@
     grid-template-columns: var(--B);
     padding: 16px;
   }
+  /* (και εδώ σταθερό ύψος, ένα παράθυρο: με ύψος από το κείμενο το «Επόμενο» ανεβοκατέβαινε σε κάθε κίνηση) */
   .kb-card.sl-side {
-    height: auto;
-    overflow: visible;
-  }
-  .sl-body {
-    overflow: visible;
+    height: max(360px, calc(100cqh - 32px));
   }
 }

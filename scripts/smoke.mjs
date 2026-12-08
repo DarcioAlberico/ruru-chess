@@ -1,5 +1,6 @@
 // Smoke test πριν από κάθε έκδοση: `npm run smoke`.
-// Ξεκινά δικό του server σε ελεύθερη θύρα με προσωρινό «σπίτι» (USERPROFILE / APPDATA / LOCALAPPDATA),
+// Ξεκινά δικό του server σε ελεύθερη θύρα με προσωρινό «σπίτι» (USERPROFILE / APPDATA / LOCALAPPDATA στα
+// Windows, HOME / XDG_DATA_HOME / XDG_CONFIG_HOME σε Linux / macOS),
 // άρα δεν αγγίζει τον server του χρήστη (4747), τις βάσεις του ή τις ρυθμίσεις του, και ελέγχει
 // μέσω του API τις βασικές λειτουργίες: εισαγωγή PGN, λίστα, παρτίδα, αποθήκευση, αναζήτηση παίκτη
 // και θέσης, δέντρο, διπλές, αντιγραφή, εξαγωγή, βάση νεότερης μορφής, ανάγνωση βάσης κατά την
@@ -141,6 +142,9 @@ async function startServer() {
     HOME: home,
     APPDATA: path.join(home, 'AppData', 'Roaming'),
     LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    // Linux: τοπικά δεδομένα και user-dirs.dirs μόνο μέσα στο προσωρινό «σπίτι» (στα Windows / macOS αγνοούνται)
+    XDG_DATA_HOME: path.join(home, '.local', 'share'),
+    XDG_CONFIG_HOME: path.join(home, '.config'),
   };
   server = spawn(process.execPath, [path.join(root, 'src', 'server', 'main.ts')], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = '';

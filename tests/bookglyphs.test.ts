@@ -4,8 +4,8 @@
  * και το «Game 1» ξεκινά παρτίδα με τους παίκτες της.
  */
 import { describe, expect, it } from 'vitest';
-import { pageLines, toParagraphs } from '../src/server/books/pdf.ts';
-import { normalizeBookText, parseBook, type BookParagraph } from '../src/core/bookparse.ts';
+import { fontRoles, pageLines, toParagraphs } from '../src/server/books/pdf.ts';
+import { DIGITAL_FIG_BASE, normalizeBookText, parseBook, type BookParagraph } from '../src/core/bookparse.ts';
 
 const item = (str: string, x: number, y: number, w = 110) => ({ str, x, y, w, size: 9, font: 'f1' });
 
@@ -75,5 +75,104 @@ describe('σύμβολα κομματιών χωρίς γράμματα', () => 
     const sans: string[] = [];
     for (let n = g.root; n.children.length; n = n.children[0]) sans.push(n.children[0].san);
     expect(sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Qe2', 'Nf6', 'O-O', 'Be7', 'Re1', 'b6', 'Kh1', 'd6']);
+  });
+
+  it('ψηφιακό PDF με piece font (Latin-1 ©, ® και PUA): χαρτογράφηση σε DIGITAL_FIG_BASE, ενώ © 2024 στην πρόζα μένει ανέπαφο', () => {
+    // Γραμμές σε ψηφιακό PDF: F1=πρόζα, F2=κύρια γραμμή (κινήσεις), F3=παλιά figurine γραμματοσειρά (©=N, ®=B, \uF051=Q)
+    type Spec = [string, string, number?];
+    const mkLine = (y: number, parts: Spec[], size = 10) => {
+      let x = 50;
+      const segs = parts.map(([text, font, gap]) => {
+        if (gap !== undefined) x += gap;
+        const w = Math.max(6, text.length * 5);
+        const seg = { text, font, x, end: x + w };
+        x += w;
+        return seg;
+      });
+      return { page: 1, x: 50, y, size, segs };
+    };
+    const N = '\u00A9'; // ©
+    const B = '\u00AE'; // ®
+    const Q = '\uF051'; // PUA
+    const lines = [
+      mkLine(720, [['Game 1', 'F1']], 13),
+      mkLine(696, [['© 2024 Synthetic Chess Notes. All rights reserved for study tests.', 'F1']]),
+      mkLine(672, [
+        ['1.e4 e5 2.', 'F2'],
+        [N, 'F3', 3],
+        ['f3', 'F2', 3],
+        [N, 'F3', 4],
+        ['c6 3.', 'F2', 3],
+        [B, 'F3', 3],
+        ['b5 a6 4.', 'F2', 3],
+        [B, 'F3', 3],
+        ['a4', 'F2', 3],
+        [N, 'F3', 4],
+        ['f6 5.O-O', 'F2', 3],
+        [B, 'F3', 4],
+        ['e7 6.d3 b5', 'F2', 3],
+      ]),
+      mkLine(658, [
+        ['7.', 'F2'],
+        [B, 'F3', 3],
+        ['b3 d6 8.c3', 'F2', 3],
+        ['8 ...', 'F2', 4],
+        [N, 'F3', 4],
+        ['a5 9.', 'F2', 3],
+        [B, 'F3', 3],
+        ['c2 c5 10.d4', 'F2', 3],
+        [Q, 'F3', 4],
+        ['c7 11.', 'F2', 3],
+        [N, 'F3', 3],
+        ['bd2', 'F2', 3],
+        [N, 'F3', 4],
+        ['c6 12.', 'F2', 3],
+        [Q, 'F3', 3],
+        ['e2', 'F2', 3],
+        ['²', 'F3', 1],
+        ['O-O', 'F2', 5],
+      ]),
+      mkLine(634, [
+        ['The knight on ', 'F1'],
+        [N, 'F3', 2],
+        ['c6 is active, and the copyright mark © 2024 stays untouched in normal prose.', 'F1', 3],
+      ]),
+    ];
+
+    const roles = fontRoles(lines as never);
+    expect(roles.F1).toBe('prose');
+    expect(roles.F2).toBe('main');
+    expect(roles.F3).toBe('piece');
+
+    const paras = toParagraphs(lines as never, roles);
+    const allText = paras.map((p) => p.text).join('\n');
+    // Η πρόζα με «© 2024» μένει ανέπαφη
+    expect(allText).toContain('© 2024 Synthetic Chess Notes.');
+    expect(allText).toContain('copyright mark © 2024 stays untouched');
+    // Τα σύμβολα κομματιών του piece font χαρτογραφήθηκαν σε DIGITAL_FIG_BASE (U+F100..U+F1FF) κολλητά στο τετράγωνο
+    const f0 = String.fromCharCode(DIGITAL_FIG_BASE);
+    const f1 = String.fromCharCode(DIGITAL_FIG_BASE + 1);
+    const f2 = String.fromCharCode(DIGITAL_FIG_BASE + 2);
+    expect(allText).toContain(`2. ${f0}f3 ${f0}c6`);
+    expect(allText).toContain(`3. ${f1}b5 a6`);
+    expect(allText).toContain(`8 ... ${f0}a5`);
+    expect(allText).toContain(`10.d4 ${f2}c7`);
+    expect(allText).toContain(`12. ${f2}e2² O-O`);
+    expect(allText).toContain(`The knight on ${f0}c6 is active`);
+
+    // Ο αναλυτής μαθαίνει όλα τα κομμάτια από τη νομιμότητα και τοποθετεί όλες τις κινήσεις
+    const res = parseBook(paras, { title: 'Figurine Test', author: '' });
+    expect(res.games).toHaveLength(1);
+    expect(res.stats.unplaced).toBe(0);
+    const sans: string[] = [];
+    for (let n = res.games[0].root; n.children.length; n = n.children[0]) sans.push(n.children[0].san);
+    expect(sans).toEqual([
+      'e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'd3', 'b5',
+      'Bb3', 'd6', 'c3', 'Na5', 'Bc2', 'c5', 'd4', 'Qc7', 'Nbd2', 'Nc6', 'Qe2', 'O-O',
+    ]);
+    const pgn = res.pgn.replace(/\s+/g, ' ');
+    expect(pgn).toContain('12. Qe2 $14 O-O');
+    expect(pgn).toContain('The knight on Nc6 is active');
+    expect(pgn).toContain('© 2024 stays untouched');
   });
 });

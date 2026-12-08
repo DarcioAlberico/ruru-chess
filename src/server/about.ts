@@ -8,7 +8,9 @@
  * Ενημέρωση με ένα κουμπί (από την 3.2.1): η εγκατεστημένη εφαρμογή κατεβάζει το `Ruru-Chess-Setup.exe` της νέας
  * έκδοσης (μόνη της στο παρασκήνιο, εκτός αν ο χρήστης το έκλεισε στις Ρυθμίσεις), το ελέγχει με το SHA-256 που δίνει
  * το GitHub και, με το «Εγκατάσταση τώρα», το τρέχει σιωπηλά (`/SILENT`)· η εφαρμογή κλείνει και ο εγκαταστάτης την
- * ανοίγει ξανά στο τέλος. Η φορητή κατεβάζει κατευθείαν το `Ruru-Chess-Portable.zip` στον browser.
+ * ανοίγει ξανά στο τέλος. Η φορητή κατεβάζει κατευθείαν το `Ruru-Chess-Portable.zip` στον browser. Στο macOS / Linux δεν
+ * υπάρχει εγκαταστάτης: το «Λήψη» δίνει το πακέτο της πλατφόρμας (`Ruru-Chess-macOS-<arch>.dmg`, `Ruru-Chess-Linux-<arch>.AppImage`),
+ * ποτέ το zip των Windows.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -60,7 +62,7 @@ export interface UpdateInfo {
   checkedAt: number;
   /** ο εγκαταστάτης της έκδοσης (για το κουμπί «Ενημέρωση» της εγκατεστημένης εφαρμογής) */
   setup?: PackSource | null;
-  /** το zip της φορητής (λήψη κατευθείαν στον browser) */
+  /** το πακέτο χωρίς εγκαταστάτη της πλατφόρμας: zip (Windows), .dmg (macOS), AppImage (Linux)· λήψη κατευθείαν στον browser */
   portable?: string | null;
   /** εγκατεστημένη με τον εγκαταστάτη (υπάρχει ο απεγκαταστάτης δίπλα στο Ruru.exe), όχι φορητή */
   installed?: boolean;
@@ -79,18 +81,35 @@ interface ReleaseAsset {
   browser_download_url?: string;
 }
 
+/** Το πακέτο χωρίς εγκαταστάτη ανά λειτουργικό (ίδια ονόματα με τα scripts/make-release*.mjs), ή null αν δεν υπάρχει. */
+function portableName(platform: string, arch: string): string | null {
+  if (platform === 'win32') return 'Ruru-Chess-Portable.zip';
+  if (arch !== 'arm64' && arch !== 'x64') return null;
+  if (platform === 'darwin') return `Ruru-Chess-macOS-${arch}.dmg`;
+  if (platform === 'linux') return `Ruru-Chess-Linux-${arch}.AppImage`;
+  return null;
+}
+
 /**
- * Ο εγκαταστάτης (με μέγεθος και SHA-256) και το zip της φορητής, μόνο αν η διεύθυνσή τους αρχίζει από `prefix`.
- * Ο εγκαταστάτης μόνο για εκδόσεις «X.Y.Z» (ετικέτα vX.Y.Z): από αυτές βγαίνει το όνομα του αρχείου που τρέχει το Electron.
+ * Ο εγκαταστάτης (με μέγεθος και SHA-256, μόνο στα Windows) και το πακέτο χωρίς εγκαταστάτη της πλατφόρμας, μόνο αν η
+ * διεύθυνσή τους αρχίζει από `prefix`. Ο εγκαταστάτης μόνο για εκδόσεις «X.Y.Z» (ετικέτα vX.Y.Z): από αυτές βγαίνει το
+ * όνομα του αρχείου που τρέχει το Electron.
  */
-export function releaseFiles(assets: unknown, prefix: string, version: string | null): { setup: PackSource | null; portable: string | null } {
+export function releaseFiles(
+  assets: unknown,
+  prefix: string,
+  version: string | null,
+  platform: string = process.platform,
+  arch: string = process.arch,
+): { setup: PackSource | null; portable: string | null } {
   const list = (Array.isArray(assets) ? assets : []) as ReleaseAsset[];
   const find = (name: string) => list.find((a) => a.name === name && typeof a.browser_download_url === 'string' && a.browser_download_url.startsWith(prefix));
-  const s = /^\d+\.\d+\.\d+$/.test(version ?? '') ? find(SETUP_NAME) : undefined;
+  const s = platform === 'win32' && /^\d+\.\d+\.\d+$/.test(version ?? '') ? find(SETUP_NAME) : undefined;
   const sha = /^sha256:([a-f0-9]{64})$/i.exec(s?.digest ?? '')?.[1];
+  const portable = portableName(platform, arch);
   return {
     setup: s && sha && s.size ? { url: s.browser_download_url!, bytes: s.size, sha256: sha.toLowerCase() } : null,
-    portable: find('Ruru-Chess-Portable.zip')?.browser_download_url ?? null,
+    portable: portable ? (find(portable)?.browser_download_url ?? null) : null,
   };
 }
 

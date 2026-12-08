@@ -26,8 +26,8 @@ export function storeStudyDb(f: { name: string; size: number }, dbId: string | n
   }
 }
 
-/** Το `Event` των εγγραφών: «<όνομα PDF> · σ. 45». */
-export const bookEvent = (fileName: string, page: number) => `${fileName.replace(/\.pdf$/i, '')} · ${L('σ.', 'p.')} ${page}`;
+/** Το `Event` των εγγραφών: «<όνομα βιβλίου> · σ. 45». */
+export const bookEvent = (fileName: string, page: number) => `${fileName.replace(/\.(pdf|epub)$/i, '')} · ${L('σ.', 'p.')} ${page}`;
 
 /** Κενό `Event` (ή «?»): συμπληρώνεται με το `event`. */
 export function withEvent(headers: Record<string, string>, event: string): Record<string, string> {

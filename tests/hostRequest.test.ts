@@ -1,0 +1,225 @@
+/**
+ * Διάλογοι και «Εμφάνιση στον φάκελο» μέσω του Electron (window.ts + /api/window/host): με IPC όταν το Electron ξεκίνησε
+ * τον server, αλλιώς μέσω της ροής /api/window/host και απάντησης στο POST /api/window/host/reply, μόνο αν ο host δήλωσε
+ * ότι τα υποστηρίζει (ένα παλιό Electron δεν απαντά: τότε ο διάλογος του λειτουργικού). Αν κοπεί το κανάλι, [] (ποτέ
+ * κρέμασμα). Τοπικός server στο 127.0.0.1 (θύρα 0) με τον ίδιο router και φύλακα με την εφαρμογή· ψεύτικο IPC.
+ */
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Router } from '../src/server/http.ts';
+import { registerWindowHost } from '../src/server/api.ts';
+import { askHost, resolveHostReply, setWindowDelegate, showItem, type FileDialogRequest, type HostMessage } from '../src/server/window.ts';
+
+delete process.env.RURU_ELECTRON;
+
+const REQ: Omit<FileDialogRequest, 'id'> = { type: 'file-dialog', mode: 'open', multi: true, filters: [{ name: 'PGN (*.pgn)', extensions: ['pgn'] }], defaultPath: '/home/u/Σκάκι' };
+
+describe('μέσω delegate (χωρίς HTTP)', () => {
+  let detach: (() => void) | null = null;
+  afterEach(() => {
+    detach?.();
+    detach = null;
+  });
+
+  it('χωρίς host: null / false (ο διάλογος του λειτουργικού)', () => {
+    expect(askHost(REQ)).toBeNull();
+    expect(showItem('/home/u/a.pgn')).toBe(false);
+  });
+
+  it('host χωρίς δηλωμένες δυνατότητες (παλιό Electron): null / false, και δεν του στέλνεται τίποτα', () => {
+    const got: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (got.push(m), true));
+    expect(askHost(REQ)).toBeNull();
+    expect(showItem('/home/u/a.pgn')).toBe(false);
+    expect(got).toEqual([]);
+  });
+
+  it('host με δυνατότητες: ο διάλογος πάει σε αυτόν και η απάντηση λύνει το αίτημα (μία φορά)', async () => {
+    const got: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (got.push(m), true), ['file-dialog', 'show-item']);
+    const answer = askHost(REQ)!;
+    expect(answer).toBeInstanceOf(Promise);
+    const sent = got[0] as FileDialogRequest;
+    expect(sent).toEqual({ ...REQ, id: expect.any(String) });
+    // άκυρες απαντήσεις: τίποτα (το αίτημα περιμένει ακόμη)
+    expect(resolveHostReply('άγνωστο', ['/x'])).toBe(false);
+    expect(resolveHostReply(sent.id, '/x')).toBe(false);
+    expect(resolveHostReply(sent.id, [1])).toBe(false);
+    expect(resolveHostReply(sent.id, ['/home/u/Σκάκι/α β.pgn', '/home/u/Σκάκι/-rf.pgn'])).toBe(true);
+    await expect(answer).resolves.toEqual(['/home/u/Σκάκι/α β.pgn', '/home/u/Σκάκι/-rf.pgn']);
+    expect(resolveHostReply(sent.id, [])).toBe(false);
+    // «Εμφάνιση στον φάκελο»
+    expect(showItem('/home/u/Σκάκι/α β.pgn')).toBe(true);
+    expect(got[1]).toEqual({ type: 'show-item', path: '/home/u/Σκάκι/α β.pgn' });
+  });
+
+  it('αποσύνδεση του host: ό,τι περίμενε από αυτόν λύνεται σε [] (όχι όμως του νέου host)', async () => {
+    const old = setWindowDelegate(() => true, ['file-dialog']);
+    const fromOld = askHost(REQ)!;
+    const sent: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (sent.push(m), true), ['file-dialog']);
+    const fromNew = askHost(REQ)!;
+    old();
+    await expect(fromOld).resolves.toEqual([]);
+    expect(resolveHostReply((sent[0] as FileDialogRequest).id, ['/a.pgn'])).toBe(true);
+    await expect(fromNew).resolves.toEqual(['/a.pgn']);
+  });
+
+  it('η ροή του host έκλεισε μόλις τώρα (delegate → false): null, χωρίς εκκρεμότητα', () => {
+    const sent: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (sent.push(m), false), ['file-dialog', 'show-item']);
+    expect(askHost(REQ)).toBeNull();
+    expect(resolveHostReply((sent[0] as FileDialogRequest).id, [])).toBe(false);
+    expect(showItem('/a.pgn')).toBe(false);
+  });
+});
+
+describe('μέσω IPC (το Electron ξεκίνησε τον server)', () => {
+  const saved = { send: process.send, connected: Object.getOwnPropertyDescriptor(process, 'connected') };
+  const sent: unknown[] = [];
+  /** οι listeners που πρόσθεσε το askHost (καλούνται απευθείας: όχι process.emit, που θα έφτανε και στο κανάλι του vitest) */
+  const added = (event: 'message' | 'disconnect', before: Function[]) => process.listeners(event).filter((l) => !before.includes(l)) as Array<(m?: unknown) => void>;
+
+  beforeAll(() => {
+    process.env.RURU_ELECTRON = '1';
+    // μόνο τα δικά μας μηνύματα κρατιούνται· ό,τι άλλο (το κανάλι του ίδιου του vitest) περνά κανονικά
+    const ours = (m: unknown) => ['file-dialog', 'show-item'].includes((m as { type?: string } | null)?.type ?? '');
+    process.send = vi.fn((m: unknown, ...rest: unknown[]) => (ours(m) ? (sent.push(m), true) : (saved.send as (...a: unknown[]) => boolean).call(process, m, ...rest))) as unknown as typeof process.send;
+    Object.defineProperty(process, 'connected', { value: true, configurable: true, writable: true });
+  });
+  afterAll(() => {
+    delete process.env.RURU_ELECTRON;
+    process.send = saved.send;
+    if (saved.connected) Object.defineProperty(process, 'connected', saved.connected);
+    else delete (process as { connected?: boolean }).connected;
+  });
+
+  it('απάντηση {type: host-reply, id, paths}: λύνει μόνο το δικό της αίτημα και καθαρίζει τους listeners', async () => {
+    const msgBefore = process.listeners('message');
+    const discBefore = process.listeners('disconnect');
+    const answer = askHost(REQ)!;
+    const req = sent.at(-1) as FileDialogRequest;
+    expect(req).toEqual({ ...REQ, id: expect.any(String) });
+    const [onMessage] = added('message', msgBefore);
+    onMessage({ type: 'host-reply', id: 'άλλο', paths: ['/x'] });
+    onMessage({ type: 'print-pdf-done', id: req.id, ok: true });
+    onMessage({ type: 'host-reply', id: req.id, paths: ['/home/u/Σκάκι/α β.pgn'] });
+    await expect(answer).resolves.toEqual(['/home/u/Σκάκι/α β.pgn']);
+    expect(process.listeners('message')).toEqual(msgBefore);
+    expect(process.listeners('disconnect')).toEqual(discBefore);
+  });
+
+  it('άκυρα paths: []· αποσύνδεση του Electron: [] (ποτέ κρέμασμα)', async () => {
+    const msgBefore = process.listeners('message');
+    const discBefore = process.listeners('disconnect');
+    const bad = askHost(REQ)!;
+    added('message', msgBefore)[0]({ type: 'host-reply', id: (sent.at(-1) as FileDialogRequest).id, paths: 'C:\\Windows' });
+    await expect(bad).resolves.toEqual([]);
+
+    const gone = askHost(REQ)!;
+    added('disconnect', discBefore)[0]();
+    await expect(gone).resolves.toEqual([]);
+    expect(process.listeners('message')).toEqual(msgBefore);
+    expect(process.listeners('disconnect')).toEqual(discBefore);
+  });
+
+  it('«Εμφάνιση στον φάκελο» με IPC', () => {
+    expect(showItem('/home/u/a.pgn')).toBe(true);
+    expect(sent.at(-1)).toEqual({ type: 'show-item', path: '/home/u/a.pgn' });
+  });
+});
+
+describe('μέσω HTTP: /api/window/host και /api/window/host/reply', () => {
+  let server: http.Server;
+  let base = '';
+
+  beforeAll(async () => {
+    const r = new Router();
+    registerWindowHost(r);
+    server = await r.listen(0, '127.0.0.1');
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => {
+    server.closeAllConnections();
+    return new Promise<void>((done) => void server.close(() => done()));
+  });
+
+  /** Ένα «Electron» συνδεδεμένο στη ροή: τα μηνύματα που παίρνει, ένα-ένα. */
+  function connectHost(headers: Record<string, string>): Promise<{ status: number; next: () => Promise<HostMessage>; close: () => void }> {
+    return new Promise((resolve, reject) => {
+      const queue: HostMessage[] = [];
+      const waiting: Array<(m: HostMessage) => void> = [];
+      let buf = '';
+      const req = http.get(`${base}/api/window/host`, { agent: false, headers }, (res) => {
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          buf += chunk;
+          let i;
+          while ((i = buf.indexOf('\n')) !== -1) {
+            const m = JSON.parse(buf.slice(0, i)) as HostMessage;
+            buf = buf.slice(i + 1);
+            const w = waiting.shift();
+            if (w) w(m);
+            else queue.push(m);
+          }
+        });
+        res.on('error', () => {});
+        resolve({
+          status: res.statusCode!,
+          next: () => new Promise((r) => (queue.length ? r(queue.shift()!) : waiting.push(r))),
+          close: () => req.destroy(),
+        });
+      });
+      req.on('error', (e) => (e.message === 'socket hang up' ? undefined : reject(e)));
+    });
+  }
+
+  /** Όπως το Electron (postHostReply): fetch του Node, με τον ίδιο φύλακα (guard.ts) του server. */
+  const reply = (body: unknown, headers: Record<string, string> = { 'X-KnightBase': 'electron' }) =>
+    fetch(`${base}/api/window/host/reply`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.status);
+
+  it('ροή χωρίς X-KnightBase: 403', async () => {
+    const host = await connectHost({});
+    expect(host.status).toBe(403);
+    host.close();
+  });
+
+  it('Electron με δυνατότητες: ο διάλογος πάει από τη ροή, η απάντηση έρχεται στο /reply (403 χωρίς header, 400 για άκυρη)', async () => {
+    const host = await connectHost({ 'X-KnightBase': 'electron', 'X-Ruru-Host-Caps': 'file-dialog, show-item' });
+    expect(host.status).toBe(200);
+    const answer = askHost(REQ)!;
+    expect(answer).not.toBeNull();
+    const msg = (await host.next()) as FileDialogRequest;
+    expect(msg).toEqual({ ...REQ, id: expect.any(String) });
+
+    expect(await reply({ id: msg.id, paths: ['/x'] }, {})).toBe(403);
+    expect(await reply({ id: msg.id, paths: ['/x'] }, { 'X-KnightBase': 'quit' })).toBe(403);
+    expect(await reply({ id: 'άγνωστο', paths: ['/x'] })).toBe(400);
+    expect(await reply({ id: msg.id, paths: '/x' })).toBe(400);
+    expect(await reply({ id: msg.id, paths: ['/home/u/Σκάκι/α β.pgn'] })).toBe(200);
+    await expect(answer).resolves.toEqual(['/home/u/Σκάκι/α β.pgn']);
+    expect(await reply({ id: msg.id, paths: [] })).toBe(400);
+
+    expect(showItem('/home/u/Σκάκι/α β.pgn')).toBe(true);
+    expect(await host.next()).toEqual({ type: 'show-item', path: '/home/u/Σκάκι/α β.pgn' });
+    host.close();
+  });
+
+  it('παλιό Electron (χωρίς X-Ruru-Host-Caps): null / false, ο διάλογος του λειτουργικού', async () => {
+    const host = await connectHost({ 'X-KnightBase': 'electron' });
+    expect(host.status).toBe(200);
+    expect(askHost(REQ)).toBeNull();
+    expect(showItem('/home/u/a.pgn')).toBe(false);
+    host.close();
+  });
+
+  it('η ροή κόβεται ενώ ο διάλογος είναι ανοιχτός: το αίτημα λύνεται σε []', async () => {
+    const host = await connectHost({ 'X-KnightBase': 'electron', 'X-Ruru-Host-Caps': 'file-dialog' });
+    const answer = askHost(REQ)!;
+    const msg = (await host.next()) as FileDialogRequest;
+    host.close();
+    await expect(answer).resolves.toEqual([]);
+    expect(await reply({ id: msg.id, paths: ['/x'] })).toBe(400);
+  });
+});

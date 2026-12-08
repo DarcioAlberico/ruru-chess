@@ -1,0 +1,120 @@
+name: Build macOS & Linux Releases
+
+# Χτίζει τα πακέτα macOS (.dmg για arm64 και x64) και Linux (.AppImage και .deb για x64 και arm64)
+# σε κάθε tag v* ή με το χέρι. Το .github/workflows/release.yml μένει ανέπαφο για το Windows SignPath pipeline.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            os: macos-latest
+          - arch: x64
+            os: macos-15-intel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build macOS .app and .dmg
+        run: node scripts/make-release-mac.mjs --arch "${{ matrix.arch }}"
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+
+      - name: Verify macOS outputs
+        run: |
+          set -euo pipefail
+          test -f "release/ruru-mac/Ruru-Chess-macOS-${{ matrix.arch }}.dmg"
+          cat release/ruru-mac/SHA256SUMS.txt
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ruru-chess-macos-${{ matrix.arch }}
+          path: |
+            release/ruru-mac/Ruru-Chess-macOS-${{ matrix.arch }}.dmg
+            release/ruru-mac/SHA256SUMS.txt
+          retention-days: 30
+
+  linux:
+    name: Build Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build Linux .AppImage and .deb
+        run: node scripts/make-release-linux.mjs --arch "${{ matrix.arch }}"
+
+      - name: Verify Linux outputs
+        run: |
+          set -euo pipefail
+          test -x "release/ruru-linux/Ruru-Chess-Linux-${{ matrix.arch }}.AppImage"
+          test -f "release/ruru-linux/Ruru-Chess-Linux-${{ matrix.arch }}.deb"
+          (cd release/ruru-linux && sha256sum -c SHA256SUMS.txt)
+          cat release/ruru-linux/SHA256SUMS.txt
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ruru-chess-linux-${{ matrix.arch }}
+          path: |
+            release/ruru-linux/Ruru-Chess-Linux-${{ matrix.arch }}.AppImage
+            release/ruru-linux/Ruru-Chess-Linux-${{ matrix.arch }}.deb
+            release/ruru-linux/SHA256SUMS.txt
+          retention-days: 30

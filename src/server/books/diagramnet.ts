@@ -19,8 +19,12 @@ export function findDiagramNet(): string | null {
   return fs.existsSync(entry) ? entry : null;
 }
 
-/** Απόκομμα για το πακέτο· `grid`: οι 9 κάθετες και οι 9 οριζόντιες γραμμές του πλέγματος, σε pixel του αποκόμματος. */
-export type NetCrop = Gray & { grid?: { xs: number[]; ys: number[] } };
+/**
+ * Απόκομμα για το πακέτο· `grid`: οι 9 κάθετες και οι 9 οριζόντιες γραμμές του πλέγματος, σε pixel του αποκόμματος.
+ * `occ`: (προαιρετικό) ποια από τα 64 τετράγωνα έχουν κομμάτι στη σειρά της εικόνας· όταν δίνεται μαζί με `grid`,
+ * δοκιμάζεται και το δοσμένο πλέγμα και επιλέγεται η πιο πιστή θέση.
+ */
+export type NetCrop = Gray & { grid?: { xs: number[]; ys: number[] }; occ?: boolean[] };
 
 export interface NetBoard {
   /** πρώτο πεδίο του FEN, από την πλευρά των λευκών */
@@ -61,7 +65,7 @@ export class DiagramNet {
     const id = this.next++;
     return new Promise((resolve) => {
       this.waiting.set(id, (r) => resolve(r.ok && r.placement ? { placement: r.placement, confidence: r.confidence ?? 0 } : null));
-      this.p.send({ id, w: img.w, h: img.h, px: img.px, grid: img.grid }, (e) => {
+      this.p.send({ id, w: img.w, h: img.h, px: img.px, grid: img.grid, occ: img.occ }, (e) => {
         if (!e) return;
         this.waiting.delete(id);
         resolve(null);

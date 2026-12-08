@@ -1,0 +1,20 @@
+// Τύποι του scripts/mac-release-lib.mjs για τα tests (tests/macRelease.test.ts).
+export const APP_NAME: string;
+export const BUNDLE_ID: string;
+export const MIN_MACOS: string;
+export const ARCHS: string[];
+export function dmgName(arch: string): string;
+export function nodeTarball(version: string, arch: string): string;
+export function sha256From(sums: string, file: string): string | null;
+export function pngSize(buf: Buffer): { width: number; height: number } | null;
+export function icoPngFrames(buf: Buffer): Array<{ width: number; height: number; png: Buffer }>;
+export const ICONSET: Array<{ name: string; px: number }>;
+export function planIconset(sources: Array<{ width: number; file: string }>): Array<{ name: string; px: number; from: string; resize: boolean }>;
+export function patchInfoPlist(xml: string, values: Record<string, string>): string;
+export function mainPlistValues(version: string): Record<string, string>;
+export function helperPlistValues(helperDir: string): Record<string, string>;
+export const BANNED: RegExp[];
+export function findBanned(files: string[]): string[];
+export function walkFiles(dir: string): string[];
+export function readmeText(lang: 'el' | 'en', shown: string, arch: string): string;
+export function thirdPartyNotices(root: string, pkg: { dependencies?: Record<string, string> }, electronDist: string): string;

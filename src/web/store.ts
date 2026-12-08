@@ -72,6 +72,7 @@ export type Tab =
   | { id: string; kind: 'share'; title: string }
   | { id: string; kind: 'watch'; title: string }
   | { id: string; kind: 'prep'; title: string }
+  | { id: string; kind: 'otb'; title: string }
   | { id: string; kind: 'notes'; title: string };
 
 /** Η Βελτίωση (Τακτικά, Φινάλε, Στρατηγικά): μόνιμη καρτέλα του κύριου παραθύρου, δίπλα στις Βάσεις. */
@@ -95,11 +96,14 @@ export const WATCH_TAB: Tab = { id: 'watch', kind: 'watch', title: 'Watch Live' 
 /** «Προετοιμασία για αντίπαλο» (παρτίδες ενός παίκτη από Lichess, Chess.com και τις βάσεις): μόνιμη καρτέλα, δίπλα στο Watch Live. */
 export const PREP_TAB: Tab = { id: 'prep', kind: 'prep', title: 'Prepare for opponent' };
 
-/** «Εκδόσεις / Patch Notes» (σημειώσεις εκδόσεων τύπου LoL): μόνιμη καρτέλα, δίπλα στην Προετοιμασία. */
+/** «Τουρνουά OTB» (κατάλογος προκηρύξεων OTB & τοπική ανάλυση .xlsx): μόνιμη καρτέλα, αριστερά των Εκδόσεων. */
+export const OTB_TAB: Tab = { id: 'otb', kind: 'otb', title: 'OTB Tournaments' };
+
+/** «Εκδόσεις / Patch Notes» (σημειώσεις εκδόσεων τύπου LoL): μόνιμη καρτέλα, δίπλα στα Τουρνουά OTB. */
 export const NOTES_TAB: Tab = { id: 'notes', kind: 'notes', title: 'Patch Notes' };
 
 /** Οι μόνιμες καρτέλες του κύριου παραθύρου (δεν κλείνουν). */
-export const FIXED_TABS = ['library', 'tactics', 'bots', 'books', 'friend', 'share', 'watch', 'prep', 'notes'];
+export const FIXED_TABS = ['library', 'tactics', 'bots', 'books', 'friend', 'share', 'watch', 'prep', 'otb', 'notes'];
 
 export interface Toast {
   id: number;
@@ -149,7 +153,7 @@ export function newTabId(prefix: string): string {
 }
 
 export const useApp = create<AppState>((set, get) => ({
-  tabs: OPEN_KEY ? [] : [{ id: 'library', kind: 'library', title: 'Βάσεις' }, TACTICS_TAB, BOTS_TAB, BOOKS_TAB, FRIEND_TAB, SHARE_TAB, WATCH_TAB, PREP_TAB, NOTES_TAB],
+  tabs: OPEN_KEY ? [] : [{ id: 'library', kind: 'library', title: 'Βάσεις' }, TACTICS_TAB, BOTS_TAB, BOOKS_TAB, FRIEND_TAB, SHARE_TAB, WATCH_TAB, PREP_TAB, OTB_TAB, NOTES_TAB],
   active: OPEN_KEY ? '' : 'library',
   closeRequest: null,
   settings: null,
@@ -256,6 +260,9 @@ onServerEvent('db', (d: { id: string }) => {
 // ρυθμίσεις: η αποθήκευση και η «Εφαρμογή» από το παράθυρο ρυθμίσεων φτάνουν σε όλα τα παράθυρα
 onServerEvent('settings', (s: Settings) => {
   setLanguage(s.language);
+  // Αποφυγή διπλού re-render 500ms μετά από τοπικό setUiLater όταν ο server επιστρέφει ακριβώς το ίδιο settings JSON
+  const cur = useApp.getState().settings;
+  if (cur && JSON.stringify(cur) === JSON.stringify(s)) return;
   useApp.setState({ settings: s });
 });
 

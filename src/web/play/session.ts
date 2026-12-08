@@ -1,6 +1,6 @@
 /**
  * Παιχνίδι με bot: ρυθμίσεις, η κίνηση του bot (βιβλίο από τη βάση αναφοράς ή μηχανή με προσωπικότητα),
- * βοήθειες και αποτέλεσμα. Από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0), προσαρμοσμένο στο Ruru.
+ * βοήθειες και αποτέλεσμα.
  */
 import { Position, START_FEN } from '../../core/chess.ts';
 import { api, type PvLine, type TreeMoveInfo } from '../api.ts';

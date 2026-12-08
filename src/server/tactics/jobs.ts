@@ -9,7 +9,7 @@ import { VERSION } from '../about.ts';
 
 export const USER_AGENT = `RuruChess/${VERSION} (local chess app)`;
 /** Ελάχιστος ελεύθερος χώρος που αφήνει πάντα μια εισαγωγή (απόφαση χρήστη: 5 GB). */
-export const MIN_FREE_BYTES = Number(process.env.REALCHESSBASE_MIN_FREE_GB ?? 5) * 1024 ** 3;
+export const MIN_FREE_BYTES = Number(process.env.RURU_MIN_FREE_GB ?? 5) * 1024 ** 3;
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled';
 

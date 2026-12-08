@@ -26,6 +26,26 @@ export interface PpPack {
   det: string;
   rec: string;
   dict: string;
+  /** προαιρετικό τοπικό μοντέλο ONNX ταξινόμησης συμβόλων κομματιών (N/B/R/Q/K/OTHER) */
+  fig?: string;
+}
+
+/** Εύρεση του τοπικού μοντέλου figurines.onnx: env KNIGHTBASE_FIG_MODEL -> ppocr.json.fig -> προεπιλεγμένο figurines.onnx. */
+export function resolveFigModel(dir?: string, fromManifest?: string): string | undefined {
+  const env = process.env.KNIGHTBASE_FIG_MODEL?.trim();
+  if (env) {
+    if (env === 'off' || env === '0') return undefined;
+    const p = path.resolve(env);
+    return fs.existsSync(p) ? p : undefined;
+  }
+  const mf = fromManifest?.trim();
+  if (mf) {
+    if (mf === 'off' || mf === '0') return undefined;
+    const p = dir ? path.resolve(dir, mf) : path.resolve(mf);
+    if (fs.existsSync(p)) return p;
+  }
+  const bundled = fileURLToPath(new URL('./figurines.onnx', import.meta.url));
+  return fs.existsSync(bundled) ? bundled : undefined;
 }
 
 /** Το πακέτο, αν είναι εγκατεστημένο (όλα τα αρχεία του υπάρχουν). */
@@ -34,7 +54,8 @@ export function findPpocr(): PpPack | null {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(dir, 'ppocr.json'), 'utf8')) as Partial<PpPack>;
     if (!m.runtime || !m.det || !m.rec || !m.dict) return null;
-    const pack = { dir, runtime: path.resolve(dir, m.runtime), det: path.resolve(dir, m.det), rec: path.resolve(dir, m.rec), dict: path.resolve(dir, m.dict) };
+    const fig = resolveFigModel(dir, m.fig);
+    const pack: PpPack = { dir, runtime: path.resolve(dir, m.runtime), det: path.resolve(dir, m.det), rec: path.resolve(dir, m.rec), dict: path.resolve(dir, m.dict), ...(fig ? { fig } : {}) };
     return [pack.runtime, pack.det, pack.rec, pack.dict].every((f) => fs.existsSync(f)) ? pack : null;
   } catch {
     return null;
@@ -76,7 +97,7 @@ export class PpOcr {
     });
     this.p.on('error', (e) => fail(new Error(`Ο αναγνώστης δεν ξεκίνησε: ${e.message}`)));
     this.p.on('exit', () => fail(new Error('Ο αναγνώστης σταμάτησε')));
-    this.ready = this.send({ init: { runtime: pack.runtime, det: pack.det, rec: pack.rec, dict: pack.dict, threads, detSide } }).then((r) => {
+    this.ready = this.send({ init: { runtime: pack.runtime, det: pack.det, rec: pack.rec, dict: pack.dict, ...(pack.fig ? { fig: pack.fig } : {}), threads, detSide } }).then((r) => {
       if (r.error) throw new Error(`Ο αναγνώστης δεν φόρτωσε τα μοντέλα: ${r.error}`);
     });
     // (χωρίς αυτό, ένα σφάλμα φόρτωσης που δεν το περιμένει κανείς ακόμη θα έριχνε τον server)

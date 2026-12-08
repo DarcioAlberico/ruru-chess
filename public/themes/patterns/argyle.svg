@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <defs>
+    <!-- Exact 144x144 seamless emerald argyle diamond plaid with dotted gold stitch & 4-point stars -->
+    <g id="star" fill="#ebd09a">
+      <path d="M0-6.5 L1.5-1.5 L6.5 0 L1.5 1.5 L0 6.5 L-1.5 1.5 L-6.5 0 L-1.5-1.5 Z"/>
+    </g>
+  </defs>
+  <!-- Base mid forest green -->
+  <rect width="144" height="144" fill="#234f36"/>
+  <!-- Diagonal overlapping translucent bands (exact 45-degree seamless tiling on 144x144) -->
+  <g fill="#193d29" opacity="0.65">
+    <polygon points="0,0 36,0 144,108 144,144 108,144 0,36"/>
+    <polygon points="108,0 144,0 144,36"/>
+    <polygon points="0,108 36,144 0,144"/>
+  </g>
+  <g fill="#316648" opacity="0.52">
+    <polygon points="36,0 72,0 144,72 144,108"/>
+    <polygon points="0,36 108,144 72,144 0,72"/>
+  </g>
+  <g fill="#193d29" opacity="0.55">
+    <polygon points="144,0 108,0 0,108 0,144 36,144 144,36"/>
+    <polygon points="36,0 0,0 0,36"/>
+    <polygon points="144,108 108,144 144,144"/>
+  </g>
+  <g fill="#356f4e" opacity="0.42">
+    <polygon points="108,0 72,0 0,72 0,108"/>
+    <polygon points="144,36 36,144 72,144 144,72"/>
+  </g>
+  <!-- Darkest diamonds at (0,0), (72,72) etc. -->
+  <g fill="#163825" opacity="0.45">
+    <polygon points="72,36 108,72 72,108 36,72"/>
+    <polygon points="0,0 36,0 0,36"/>
+    <polygon points="144,0 144,36 108,0"/>
+    <polygon points="0,144 0,108 36,144"/>
+    <polygon points="144,144 108,144 144,108"/>
+  </g>
+  <!-- Crisp dotted champagne-gold argyle stitch lines -->
+  <g stroke="#d8c08e" stroke-opacity="0.38" stroke-width="1" stroke-dasharray="2 3" fill="none">
+    <line x1="0" y1="0" x2="144" y2="144"/>
+    <line x1="144" y1="0" x2="0" y2="144"/>
+    <line x1="72" y1="0" x2="144" y2="72"/>
+    <line x1="0" y1="72" x2="72" y2="144"/>
+    <line x1="72" y1="0" x2="0" y2="72"/>
+    <line x1="144" y1="72" x2="72" y2="144"/>
+  </g>
+  <!-- 4-point stars at every tile corner & center (exact seamless wrap!) -->
+  <use href="#star" x="72" y="72"/>
+  <use href="#star" x="0" y="0"/>
+  <use href="#star" x="144" y="0"/>
+  <use href="#star" x="0" y="144"/>
+  <use href="#star" x="144" y="144"/>
+</svg>

@@ -95,8 +95,8 @@ export function render(lang, t, c, icon) {
       alternateName: ['Ruru', 'Ruru Chess Database'],
       description: t.description,
       keywords: t.schemaKeywords,
-      operatingSystem: 'Windows 10, Windows 11',
-      softwareRequirements: 'Windows 10 or Windows 11 (64-bit)',
+      operatingSystem: 'Windows 10, Windows 11, macOS 12+, Linux',
+      softwareRequirements: 'Windows 10/11 (64-bit), macOS 12+ (Apple Silicon / Intel), or Linux (x64 / arm64)',
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Chess',
       softwareVersion: c.rev,
@@ -458,6 +458,7 @@ ${c.preview ? `<div class="preview-bar">${t.preview}</div>` : ''}
           <a class="btn btn-cobalt btn-lg" href="${c.links.full}" data-dl-guide>${icon('download')}<span>${d.btn}</span></a>
           <p class="dl-meta mono">${fill(d.fileInfo)}</p>
           <p class="dl-sub">${fill(d.portable)}</p>
+          ${d.otherPlatforms ? `<p class="dl-sub">${fill(d.otherPlatforms)}</p>` : ''}
           <p class="dl-links">
             <a href="${c.links.release}"${ext(c.links.release)}>${d.whatsNew}</a>
             <span aria-hidden="true">·</span>

@@ -20,12 +20,31 @@ export const V = 32;
 const SURE = 0.85;
 /** πόσο μοιάζουν δύο γλύφοι του ίδιου συμβόλου (RMS της θολωμένης εικόνας V×V, 0–1): σύμβολα ≤ 0,13, γράμματα ≥ 0,24 */
 const TAU = 0.15;
-/** ο χαρακτήρας της πρώτης ομάδας συμβόλων· η ομάδα k γράφεται U+E000 + k (ως U+E0FE) */
+/** ο χαρακτήρας της πρώτης ομάδας συμβόλων· U+E000–U+E09F ανώνυμες ομάδες, U+E0A0–U+E0EF ομάδες με οπτικό hint */
 export const FIG_BASE = 0xe000;
+/** μέγιστος αριθμός ανώνυμων ομάδων (U+E000–U+E09F) */
+export const FIG_UNHINTED_MAX = 0xa0;
+/** βάση ομάδων με οπτικό hint (U+E0A0–U+E0EF: 5 κομμάτια × 16 θέσεις για N, B, R, Q, K) */
+export const FIG_HINT_BASE = 0xa0;
+/** θέσεις ομάδων ανά κομμάτι στο U+E0A0–U+E0EF */
+export const FIG_HINT_SLOTS = 16;
+/** βάση μοναχικών συμβόλων με οπτικό hint (U+E0FA–U+E0FE για N, B, R, Q, K) */
+export const FIG_LONE_HINT_BASE = 0xfa;
+/** σειρά κλάσεων του τοπικού ταξινομητή ONNX */
+export const FIG_CLASSES = ['N', 'B', 'R', 'Q', 'K', 'OTHER'] as const;
 /** σύμβολο που δεν μοιάζει με καμία ομάδα (άγνωστο κομμάτι) */
 export const FIG_LONE = String.fromCharCode(FIG_BASE + 0xff);
 const FIG_SRC = '[\ue000-\ue0ff]';
 export const FIG_RE = new RegExp(FIG_SRC);
+
+/** Αποκωδικοποίηση οπτικού hint από χαρακτήρα PUA (U+E0A0–U+E0EF ή U+E0FA–U+E0FE), ή null αν δεν έχει. */
+export function figHint(ch: string): 'N' | 'B' | 'R' | 'Q' | 'K' | null {
+  if (ch.length !== 1) return null;
+  const off = ch.charCodeAt(0) - FIG_BASE;
+  if (off >= FIG_HINT_BASE && off < FIG_HINT_BASE + 5 * FIG_HINT_SLOTS) return FIG_CLASSES[(off - FIG_HINT_BASE) >> 4] as 'N' | 'B' | 'R' | 'Q' | 'K';
+  if (off >= FIG_LONE_HINT_BASE && off < FIG_LONE_HINT_BASE + 5) return FIG_CLASSES[off - FIG_LONE_HINT_BASE] as 'N' | 'B' | 'R' | 'Q' | 'K';
+  return null;
+}
 
 export interface RecChar {
   ch: string;
@@ -76,6 +95,10 @@ export interface Cand {
   glyph: number;
   span: number;
   vec: Uint8Array;
+  /** καθαρή εικόνα 32×32 (πριν το 3×3 blur) για τον τοπικό ταξινομητή ONNX· σβήνεται πριν το IPC */
+  raw?: Uint8Array;
+  /** πιθανότητες softmax από τον ταξινομητή ONNX με σειρά [N, B, R, Q, K, OTHER] */
+  probs?: Float32Array | number[];
   /** οι χαρακτήρες του μοντέλου πάνω του (χωρίς τελείες) και η μεγαλύτερη σιγουριά τους */
   ch: string;
   p: number;
@@ -324,15 +347,19 @@ export function assignChars(chars: RecChar[], cx: Float32Array, glyphs: Glyph[],
   return assign;
 }
 
-/** Η εικόνα του γλύφου σε τετράγωνο V×V (με τις αναλογίες του, λευκό γύρω), ελαφρά θολωμένη (ανοχή στον θόρυβο). */
-export function glyphVec(c: Gray, g: Box): Uint8Array {
+/** Η καθαρή εικόνα του γλύφου σε τετράγωνο V×V (με τις αναλογίες του, λευκό γύρω), πριν το 3×3 blur. */
+export function glyphRaw(c: Gray, g: Box): Uint8Array {
   const t = crop(c, g.x0, g.y0, g.x1 + 1, g.y1 + 1);
   const side = Math.max(t.w, t.h);
   const sq = new Uint8Array(side * side).fill(255);
   const ox = (side - t.w) >> 1;
   const oy = (side - t.h) >> 1;
   for (let y = 0; y < t.h; y++) sq.set(t.px.subarray(y * t.w, (y + 1) * t.w), (oy + y) * side + ox);
-  const v = resize({ w: side, h: side, px: sq }, V, V).px;
+  return resize({ w: side, h: side, px: sq }, V, V).px;
+}
+
+/** 3×3 box blur πάνω σε εικόνα V×V (ανοχή στον θόρυβο για το Euclidean clustering). */
+export function blurVec(v: Uint8Array): Uint8Array {
   const out = new Uint8Array(V * V);
   for (let y = 0; y < V; y++)
     for (let x = 0; x < V; x++) {
@@ -351,6 +378,11 @@ export function glyphVec(c: Gray, g: Box): Uint8Array {
       out[y * V + x] = s / n;
     }
   return out;
+}
+
+/** Η εικόνα του γλύφου σε τετράγωνο V×V (με τις αναλογίες του, λευκό γύρω), ελαφρά θολωμένη (ανοχή στον θόρυβο). */
+export function glyphVec(c: Gray, g: Box): Uint8Array {
+  return blurVec(glyphRaw(c, g));
 }
 
 const MOVE_AFTER = /^(?:[a-h]?[1-8]?x?[a-h][1-8]|x[a-h][1-8])/;
@@ -408,6 +440,8 @@ export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, pa
     // και πάνω, και το em εδώ είναι ως ×1,25 το πραγματικό
     if (bw < 0.36 * em || bh < 0.52 * em || bw > (k1 > k0 ? 1.2 : 1.5) * em || bw < 0.58 * bh) return;
     const { after, before } = around(l, k0, k1);
+    // σύμβολο κομματιού δεν προηγείται ποτέ τελείας ή αποσιωπητικών (αποτρέπει ψηφίο αριθμού κίνησης όπως «14.Rc1» -> «1 <fig>.Rc1»)
+    if (/^[.\u2026]/.test(after.trimStart())) return;
     // χαρακτήρας άλλης γραφής πάνω στον γλύφο («皇» για αξιωματικό, «主», «出»): το μοντέλο δεν ξέρει το σύμβολο και
     // γράφει ό,τι του μοιάζει, συχνά με μεγάλη σιγουριά· δεν μετρά ως «διαβασμένο»
     const p = own.some((o) => /[⺀-鿿豈-﫿＀-￯]/.test(o.ch)) ? 0 : own.reduce((m, o) => Math.max(m, o.p), 0);
@@ -418,7 +452,8 @@ export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, pa
     const strict = starts && (MOVE_AFTER.test(after) || (/=$/.test(before) && p < SURE));
     // (χαλαρά: και με έναν ψεύτικο χαρακτήρα ανάμεσα, που η στοίχιση έδωσε στον επόμενο γλύφο)
     if (!strict && !(starts && (MOVE_LOOSE.test(after) || MOVE_LOOSE.test(after.slice(1).trimStart())))) return;
-    cands.push({ page, line, glyph: k0, span: k1 - k0 + 1, vec: glyphVec(c, g), ch: own.map((o) => o.ch).join(''), p, move: strict });
+    const raw = glyphRaw(c, g);
+    cands.push({ page, line, glyph: k0, span: k1 - k0 + 1, vec: blurVec(raw), raw, ch: own.map((o) => o.ch).join(''), p, move: strict });
   };
   for (let k = 0; k < glyphs.length; k++) {
     tryCand(k, k);
@@ -543,12 +578,24 @@ function distMean(a: Uint8Array, m: Float32Array): number {
   return Math.sqrt(s / a.length) / 255;
 }
 
+function bestPieceProb(probs: Float32Array | number[]): { idx: number; p: number; other: number } {
+  let idx = 0;
+  let p = probs[0] ?? 0;
+  for (let k = 1; k < 5; k++) {
+    const v = probs[k] ?? 0;
+    if (v > p) (p = v), (idx = k);
+  }
+  return { idx, p, other: probs[5] ?? 0 };
+}
+
 /**
  * Ποιοι υποψήφιοι είναι σύμβολα κομματιών, και σε ποια ομάδα σχήματος ανήκει ο καθένας. Οι σπόροι (αδιάβαστοι, πριν από
  * κίνηση) γίνονται ομάδες· κάθε άλλος υποψήφιος που μοιάζει με ομάδα είναι κι αυτός σύμβολο, ό,τι κι αν διάβασε πάνω
  * του το μοντέλο. Ομάδα που το μοντέλο τη διαβάζει σχεδόν πάντα με τον ίδιο σίγουρο χαρακτήρα είναι γράμμα («N» σε
- * βιβλίο με γράμματα, «x», έντονο «d» που μία φορά βγήκε αβέβαιο) και φεύγει. Όταν και η ενωμένη μορφή και ένα κομμάτι
- * της βγουν σύμβολα, μένει η ενωμένη.
+ * βιβλίο με γράμματα, «x», έντονο «d» που μία φορά βγήκε αβέβαιο) και φεύγει. Όταν οι υποψήφιοι έχουν `probs` από τον
+ * τοπικό ONNX ταξινομητή, απορρίπτονται false positives (`OTHER`), διασώζονται σπόροι Snip, οι ομάδες παίρνουν οπτικό
+ * hint στο U+E0A0–U+E0EF και τα μοναχικά σύμβολα στο U+E0FA–U+E0FE. Όταν και η ενωμένη μορφή και ένα κομμάτι της βγουν
+ * σύμβολα, μένει η ενωμένη.
  */
 export function decideFigurines(cands: Cand[], tau = TAU): { cluster: Int32Array; clusters: number } {
   const cluster = new Int32Array(cands.length).fill(-1);
@@ -570,7 +617,20 @@ export function decideFigurines(cands: Cand[], tau = TAU): { cluster: Int32Array
     }
     return { k, d };
   };
-  const seed = (c: Cand) => c.p < SURE && c.move;
+  const seed = (c: Cand) => {
+    if (!c.move) return false;
+    if (c.probs) {
+      if ((c.probs[5] ?? 0) >= 0.85) return false;
+      if (c.p < SURE) return true;
+      // διάσωση σπόρων Snip: ο ταξινομητής αναγνωρίζει σίγουρα figurine ακόμα κι αν το OCR έδωσε λάθος χαρακτήρα («2», «g», «8», «E»)
+      if (!/^[KQRBN]$/.test(c.ch)) {
+        const bp = bestPieceProb(c.probs);
+        if (bp.p >= 0.9 && bp.other < 0.05) return true;
+      }
+      return false;
+    }
+    return c.p < SURE;
+  };
   for (const c of cands) {
     if (!seed(c)) continue;
     const { k, d } = nearest(c.vec);
@@ -583,10 +643,11 @@ export function decideFigurines(cands: Cand[], tau = TAU): { cluster: Int32Array
   }
   // κάθε υποψήφιος στην πιο κοντινή ομάδα, αν μοιάζει (οι μοναχικές «ομάδες» δεν τραβούν άλλους)
   cands.forEach((c, i) => {
+    if (c.probs && (c.probs[5] ?? 0) >= 0.9) return;
     const { k, d } = nearest(c.vec);
     if (k >= 0 && d < tau && (cls[k].n >= 2 || seed(c))) cluster[i] = k;
   });
-  const stats = cls.map(() => ({ n: 0, read: 0, chars: new Map<string, number>() }));
+  const stats = cls.map(() => ({ n: 0, read: 0, chars: new Map<string, number>(), probSum: new Float64Array(6), probN: 0 }));
   cands.forEach((c, i) => {
     const k = cluster[i];
     if (k < 0) return;
@@ -596,20 +657,57 @@ export function decideFigurines(cands: Cand[], tau = TAU): { cluster: Int32Array
       s.read++;
       s.chars.set(c.ch, (s.chars.get(c.ch) ?? 0) + 1);
     }
+    if (c.probs && c.probs.length >= 6) {
+      for (let j = 0; j < 6; j++) s.probSum[j] += c.probs[j];
+      s.probN++;
+    }
   });
   const keep: number[] = [];
   let clusters = 0;
+  let unhintedNext = 0;
+  const hintedNext = [0, 0, 0, 0, 0];
   stats.forEach((s, k) => {
-    const top = Math.max(0, ...s.chars.values());
-    // γράμμα: σχεδόν πάντα διαβασμένο, με τον ίδιο χαρακτήρα
-    if (s.read > 0.6 * s.n && top > 0.5 * s.n) keep[k] = -1;
-    // μοναχικός σπόρος: σύμβολο χωρίς ομάδα
-    else if (s.n < 2 || clusters >= LONE) keep[k] = LONE;
-    else keep[k] = clusters++;
+    let topCh = '';
+    let top = 0;
+    for (const [ch, n] of s.chars) if (n > top) (topCh = ch), (top = n);
+    const hasVisual = s.probN > 0;
+    let bestP = 0;
+    let meanBest = 0;
+    const meanOther = hasVisual ? s.probSum[5] / s.probN : 0;
+    if (hasVisual) {
+      for (let p = 0; p < 5; p++) {
+        const v = s.probSum[p] / s.probN;
+        if (v > meanBest) (meanBest = v), (bestP = p);
+      }
+    }
+    // γράμμα: σχεδόν πάντα διαβασμένο, με τον ίδιο έγκυρο χαρακτήρα κίνησης ή πεζό (όχι κεφαλαίο εκτός [KQRBN], π.χ. «E» σε Πύργο).
+    // Τα [KQRBN] απορρίπτονται πάντα (βιβλία με αλγεβρικά γράμματα)· σε άλλα («2», «g», «8») πολύ σίγουρο figurine σώζει την ομάδα.
+    const nonChessUpper = /^[A-Z]$/.test(topCh) && !/^[KQRBN]$/.test(topCh);
+    const ocrLetter = s.read > 0.6 * s.n && top > 0.5 * s.n && !nonChessUpper;
+    const strongVisualFig = hasVisual && meanBest >= 0.85 && meanOther < 0.08 && !/^[KQRBN]$/.test(topCh);
+    if ((ocrLetter && !strongVisualFig) || (hasVisual && meanOther >= 0.65)) keep[k] = -1;
+    // μοναχικός σπόρος: σύμβολο χωρίς ομάδα (παίρνει τυχόν οπτικό hint παρακάτω)
+    else if (s.n < 2) keep[k] = LONE;
+    else if (hasVisual && meanBest >= 0.6 && meanOther < 0.35 && hintedNext[bestP] < FIG_HINT_SLOTS) {
+      keep[k] = FIG_HINT_BASE + bestP * FIG_HINT_SLOTS + hintedNext[bestP]++;
+      clusters++;
+    } else if (unhintedNext < FIG_UNHINTED_MAX) {
+      keep[k] = unhintedNext++;
+      clusters++;
+    } else keep[k] = LONE;
   });
-  for (let i = 0; i < cluster.length; i++) if (cluster[i] >= 0) cluster[i] = keep[cluster[i]];
-  // ενωμένη μορφή και κομμάτια της: σύμβολο είναι η ενωμένη, αν ανήκει σε ομάδα· αλλιώς τα κομμάτια
-  const inGroup = (k: number) => k >= 0 && k !== LONE;
+  for (let i = 0; i < cluster.length; i++) {
+    if (cluster[i] < 0) continue;
+    let mapped = keep[cluster[i]];
+    if (mapped === LONE && cands[i].probs && cands[i].probs!.length >= 6) {
+      const bp = bestPieceProb(cands[i].probs!);
+      if (bp.other >= 0.8) mapped = -1;
+      else if (bp.p >= 0.65 && bp.other < 0.35) mapped = FIG_LONE_HINT_BASE + bp.idx;
+    }
+    cluster[i] = mapped;
+  }
+  // ενωμένη μορφή και κομμάτια της: σύμβολο είναι η ενωμένη, αν ανήκει σε ομάδα· αλλιώς τα κομμάτια (αν κανένα δεν είναι σύμβολο, μένει και μοναχική ενωμένη)
+  const inGroup = (k: number) => k >= 0 && k < FIG_LONE_HINT_BASE;
   const byLine = new Map<string, number[]>();
   cands.forEach((c, i) => {
     const key = `${c.page}:${c.line}`;
@@ -621,12 +719,12 @@ export function decideFigurines(cands: Cand[], tau = TAU): { cluster: Int32Array
     if (c.span < 2) return;
     const parts = byLine.get(`${c.page}:${c.line}`)!.filter((j) => j !== i && cands[j].glyph >= c.glyph && cands[j].glyph + cands[j].span <= c.glyph + c.span);
     if (inGroup(cluster[i])) for (const j of parts) cluster[j] = -1;
-    else if (parts.some((j) => cluster[j] >= 0) || cluster[i] === LONE) cluster[i] = -1;
+    else if (parts.some((j) => cluster[j] >= 0)) cluster[i] = -1;
   });
   return { cluster, clusters };
 }
 
-/** Ο χαρακτήρας με τον οποίο γράφεται ένα σύμβολο της ομάδας `k`. */
+/** Ο χαρακτήρας με τον οποίο γράφεται ένα σύμβολο της ομάδας (ή μοναχικό σύμβολο) `k`. */
 export const figChar = (k: number): string => (k === LONE ? FIG_LONE : String.fromCharCode(FIG_BASE + k));
 
 // ---------------------------------------------------------------------------- κείμενο και λέξεις

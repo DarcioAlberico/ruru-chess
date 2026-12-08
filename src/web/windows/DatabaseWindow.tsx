@@ -14,6 +14,7 @@ import { GamePreview, OpeningsPane, PlayersPane, RepertoirePane, StatsPane, Tour
 import type { NotationStyle } from '../components/Notation.tsx';
 import { openSend } from '../social/social.ts';
 import { SOCIAL } from '../../core/features.ts';
+import { MyGamesSyncButton } from '../components/MyGamesSyncButton.tsx';
 
 type DbTab = Extract<Tab, { kind: 'db' }>;
 type Pane = 'games' | 'players' | 'tournaments' | 'openings' | 'repertoire' | 'stats';
@@ -322,6 +323,7 @@ export function DatabaseWindow({ tab }: { tab: DbTab }) {
               >
                 <FilePlus2 size={16} /> {L('Νέα παρτίδα', 'New game')}
               </button>
+              {info?.kind === 'mygames' && <MyGamesSyncButton />}
               <span className="sep" />
               <button onClick={() => setDialog('search')} title={L('Αναζήτηση / φίλτρο', 'Search / filter')}>
                 <Search size={16} /> {L('Αναζήτηση', 'Search')}

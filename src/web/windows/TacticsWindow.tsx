@@ -11,7 +11,7 @@ import { EmptyState } from '../components/ui/EmptyState.tsx';
 import { Spinner } from '../components/ui/Progress.tsx';
 import { tacticsApi, type AttemptResult, type PickFilters } from '../tactics/api.ts';
 import { setTacticsPrefs, useTactics } from '../tactics/store.ts';
-import { DIFFICULTY_LEVELS, activeFilters, effectiveFilters, readTacticsPrefs, type TacticsMode, type TacticsPrefs } from '../tactics/prefs.ts';
+import { DIFFICULTY_LEVELS, activeFilters, effectiveFilters, prefsKey, readTacticsPrefs, type TacticsMode, type TacticsPrefs } from '../tactics/prefs.ts';
 import { sectionModes, type Section } from '../tactics/sections.ts';
 import { SolverView, type Feed, type FeedItem } from '../tactics/Solver.tsx';
 import { RunView, type RunMode, type RushVariant } from '../tactics/Runs.tsx';
@@ -45,8 +45,9 @@ const MODE_INFO: Array<{ mode: TacticsMode; label: () => string; title: () => st
  * Χωρίς `slot` (Φινάλε → ασκήσεις) η σειρά είναι μέσα στη σελίδα.
  */
 export function TacticsWindow({ tab, active, section = 'tactics', slot }: { tab: TacticsTab; active: boolean; section?: Section; slot?: HTMLElement | null }) {
-  const settings = useApp((s) => s.settings);
-  const prefs = readTacticsPrefs(settings?.ui, section);
+  const key = prefsKey(section);
+  const rawPrefs = useApp((s) => (s.settings?.ui as Record<string, unknown> | undefined)?.[key]);
+  const prefs = useMemo(() => readTacticsPrefs(rawPrefs ? { [key]: rawPrefs } : undefined, section), [rawPrefs, key, section]);
   const setPrefs = (p: Partial<TacticsPrefs>) => setTacticsPrefs(p, section);
   const { puzzles, sources, streak, today, ratings, due } = useTactics();
   const [view, setView] = useState<'train' | 'stats' | 'sources' | 'collection'>('train');

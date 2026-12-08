@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { once } from 'node:events';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { Position, START_FEN } from '../core/chess.ts';
 import { GF_COMMENTS, GF_NAGS, GF_SHAPES, GF_VARIATIONS, decodeGame, encodeGame, replayMainline, tokenToMove } from '../core/codec.ts';
@@ -29,8 +28,9 @@ import { parseMaterial } from '../core/material.ts';
 import { parsePawns, type PawnMode } from '../core/pawns.ts';
 import { tiebreakOrder, tiebreaks } from '../core/tiebreak.ts';
 import { computeFills, planRenames, type Fills, type ImproveOptions, type RenamePlan } from './improve.ts';
-import { openAppWindow, setWindowDelegate } from './window.ts';
-import { psQuote } from './psQuote.ts';
+import { HOST_CAPS, openAppWindow, resolveHostReply, setWindowDelegate, showItem } from './window.ts';
+import { fileDialog, listFolder, revealCommand } from './fileDialog.ts';
+import { spawnDetached } from './desktop.ts';
 import { VERSION } from './about.ts';
 import { browserStatus, markAsked, maximizeOnOpen } from './browser.ts';
 
@@ -162,6 +162,34 @@ export function mergeStored(gdb: GameDatabase, ids: unknown, event?: unknown): G
   } catch (e) {
     throw new HttpError(400, (e as Error).message);
   }
+}
+
+/**
+ * Electron host που συνδέεται σε server που τρέχει ήδη (ownsServer = false): παίρνει αιτήματα (νέο παράθυρο, σύνδεσμος,
+ * διάλογος αρχείων, «Εμφάνιση στον φάκελο») από τη ροή /api/window/host και απαντά στους διαλόγους στο
+ * /api/window/host/reply. Ό,τι άλλο υποστηρίζει το δηλώνει στο `X-Ruru-Host-Caps` (ένα παλιό Electron δεν δηλώνει τίποτα).
+ */
+export function registerWindowHost(r: Router): void {
+  r.get('/api/window/host', (req) => {
+    if (req.raw.headers['x-knightbase'] !== 'electron') throw new HttpError(403, 'Μη αποδεκτό αίτημα');
+    const declared = String(req.raw.headers['x-ruru-host-caps'] ?? '').split(',').map((s) => s.trim());
+    const caps = HOST_CAPS.filter((c) => declared.includes(c));
+    const res = req.res;
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.flushHeaders();
+    const detach = setWindowDelegate((w) => {
+      if (res.writableEnded || res.destroyed) return false;
+      res.write(JSON.stringify(w) + '\n');
+      return true;
+    }, caps);
+    res.on('close', detach);
+    return HANDLED;
+  });
+  r.post('/api/window/host/reply', (req) => {
+    if (req.raw.headers['x-knightbase'] !== 'electron') throw new HttpError(403, 'Μη αποδεκτό αίτημα');
+    if (!resolveHostReply(req.body?.id, req.body?.paths)) throw new HttpError(400, 'Άγνωστο ή άκυρο αίτημα');
+    return { ok: true };
+  });
 }
 
 export function registerApi(r: Router, lib: Library, analysis: AnalysisManager): void {
@@ -1125,20 +1153,7 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     }
     return { ok: true, key };
   });
-  // Electron host: δέχεται αιτήματα νέου παραθύρου όταν συνδέεται σε server που τρέχει ήδη
-  r.get('/api/window/host', (req) => {
-    if (req.raw.headers['x-knightbase'] !== 'electron') throw new HttpError(403, 'Μη αποδεκτό αίτημα');
-    const res = req.res;
-    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.flushHeaders();
-    const detach = setWindowDelegate((w) => {
-      if (res.writableEnded || res.destroyed) return false;
-      res.write(JSON.stringify(w) + '\n');
-      return true;
-    });
-    res.on('close', detach);
-    return HANDLED;
-  });
+  registerWindowHost(r);
   r.get('/api/window/:key', (req) => {
     const pending = closing.get(req.params.key);
     if (pending) {
@@ -1370,10 +1385,18 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     return pressureMove(analysis, engineId, fen, validHistory(req.body?.startFen, req.body?.moves, fen), movetime);
   });
 
+  // πλήρης ανάλυση: { startFen, moves (UCI), movetime (ms ανά θέση), sides, bookPlies, deep }
   r.post('/api/analysis/game', (req) => {
-    const engineId = String(req.body?.engineId ?? lib.settings.defaultEngine ?? '');
-    const fens: string[] = req.body?.fens ?? [];
-    const job = analysis.analyzeGame(engineId, fens, Math.max(100, num(req.body?.movetime, 1000)));
+    const b = req.body ?? {};
+    const engineId = String(b.engineId ?? lib.settings.defaultEngine ?? '');
+    const job = analysis.analyzeGame(engineId, {
+      startFen: typeof b.startFen === 'string' ? b.startFen : START_FEN,
+      moves: Array.isArray(b.moves) ? b.moves.map(String) : [],
+      preset: b.preset === 'normal' || b.preset === 'deep' ? b.preset : 'fast',
+      sides: b.sides === 'white' || b.sides === 'black' ? b.sides : 'both',
+      bookPlies: Math.max(0, Math.floor(num(b.bookPlies, 0))),
+      deep: b.deep !== false,
+    });
     return { id: job.id, total: job.total };
   });
   r.get('/api/analysis/game/:job', (req) => {
@@ -1471,90 +1494,26 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
   });
 
   r.get('/api/fs/quick', () => quickFolders());
-  r.get('/api/fs/list', (req) => {
-    const dir = req.query.get('dir') || '';
-    if (!dir) {
-      // δίσκοι
-      const drives = 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d));
-      return { dir: '', parent: null, entries: drives.map((d) => ({ name: d, path: d, dir: true, size: 0 })) };
-    }
-    const entries = fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((e) => !e.name.startsWith('$') && !e.name.startsWith('.'))
-      .map((e) => {
-        const p = path.join(dir, e.name);
-        let size = 0;
-        let isDir = e.isDirectory();
-        try {
-          const st = fs.statSync(p);
-          size = st.size;
-          isDir = st.isDirectory();
-        } catch {
-          // χωρίς πρόσβαση
-        }
-        return { name: e.name, path: p, dir: isDir, size };
-      })
-      .filter((e) => e.dir || /\.(pgn|cbh|cbv|cbz|si4|kbdb|skdb|7z|zip)$/i.test(e.name))
-      .sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name, 'el') : a.dir ? -1 : 1));
-    const parent = path.dirname(dir) === dir ? '' : path.dirname(dir);
-    return { dir, parent, entries };
-  });
+  // χωρίς φάκελο: οι δίσκοι (Windows) ή η ρίζα «/» (Linux / macOS)
+  r.get('/api/fs/list', (req) => listFolder(req.query.get('dir') || ''));
 
-  r.post('/api/dialog/open', async (req) => ({ paths: await nativeDialog('open', String(req.body?.initialDir ?? ''), '') }));
-  r.post('/api/dialog/save', async (req) => ({ paths: await nativeDialog('save', String(req.body?.initialDir ?? ''), String(req.body?.name ?? 'export.pgn')) }));
-  r.post('/api/dialog/exe', async () => ({ paths: await nativeDialog('exe', '', '') }));
-  r.post('/api/dialog/book', async () => ({ paths: await nativeDialog('book', '', '') }));
-  r.post('/api/dialog/savebook', async (req) => ({ paths: await nativeDialog('savebook', '', String(req.body?.name ?? 'book.bin')) }));
-  r.post('/api/dialog/savedb', async (req) => ({ paths: await nativeDialog('savedb', String(req.body?.initialDir ?? ''), String(req.body?.name ?? 'Νέα βάση.kbdb')) }));
+  // Electron (και στα Windows) αν υπάρχει, αλλιώς ο διάλογος του λειτουργικού (fileDialog.ts)
+  r.post('/api/dialog/open', async (req) => ({ paths: await fileDialog('open', String(req.body?.initialDir ?? ''), '') }));
+  r.post('/api/dialog/save', async (req) => ({ paths: await fileDialog('save', String(req.body?.initialDir ?? ''), String(req.body?.name ?? 'export.pgn')) }));
+  r.post('/api/dialog/exe', async () => ({ paths: await fileDialog('exe', '', '') }));
+  r.post('/api/dialog/book', async () => ({ paths: await fileDialog('book', '', '') }));
+  r.post('/api/dialog/savebook', async (req) => ({ paths: await fileDialog('savebook', '', String(req.body?.name ?? 'book.bin')) }));
+  r.post('/api/dialog/savedb', async (req) => ({ paths: await fileDialog('savedb', String(req.body?.initialDir ?? ''), String(req.body?.name ?? 'Νέα βάση.kbdb')) }));
 
+  // «Εμφάνιση στον φάκελο»: Electron αν υπάρχει, αλλιώς explorer / open / xdg-open (ποτέ το ίδιο το αρχείο)
   r.post('/api/open-folder', (req) => {
     const p = String(req.body?.path ?? '');
-    if (p && fs.existsSync(p)) spawn('explorer.exe', [fs.statSync(p).isDirectory() ? p : `/select,${p}`], { detached: true, windowsHide: false });
+    if (p && path.isAbsolute(p) && fs.existsSync(p) && !showItem(p)) {
+      const open = revealCommand(p, fs.statSync(p).isDirectory());
+      spawnDetached(open.cmd, open.args, { windowsHide: false });
+    }
     return { ok: true };
   });
 
   void RESULT_TEXT;
-}
-
-/** Διάλογος αρχείων των Windows (μέσω PowerShell). */
-function nativeDialog(kind: 'open' | 'save' | 'savebook' | 'savedb' | 'exe' | 'book', initialDir: string, name: string): Promise<string[]> {
-  const filter =
-    kind === 'savedb'
-      ? 'Βάση Ruru (*.kbdb)|*.kbdb'
-      : kind === 'book' || kind === 'savebook'
-      ? 'Βιβλία Polyglot (*.bin)|*.bin|Όλα τα αρχεία (*.*)|*.*'
-      : kind === 'exe'
-      ? 'Μηχανές UCI (*.exe)|*.exe|Όλα τα αρχεία (*.*)|*.*'
-      : kind === 'save'
-        ? 'PGN (*.pgn)|*.pgn'
-        : 'Βάσεις σκακιού (*.pgn;*.cbh;*.cbv;*.si4;*.kbdb;*.7z;*.zip)|*.pgn;*.cbh;*.cbv;*.si4;*.kbdb;*.skdb;*.7z;*.zip|PGN (*.pgn)|*.pgn|ChessBase (*.cbh;*.cbv)|*.cbh;*.cbv|Scid (*.si4)|*.si4|Αρχειοθήκες (*.7z;*.zip)|*.7z;*.zip|Όλα τα αρχεία (*.*)|*.*';
-  const script = [
-    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-    'Add-Type -AssemblyName System.Windows.Forms',
-    '$owner = New-Object System.Windows.Forms.Form',
-    '$owner.TopMost = $true',
-    '$owner.ShowInTaskbar = $false',
-    '$owner.StartPosition = "CenterScreen"',
-    '$owner.Size = New-Object System.Drawing.Size(1,1)',
-    '$owner.Show()',
-    '$owner.Activate()',
-    kind === 'save' || kind === 'savebook' || kind === 'savedb' ? '$d = New-Object System.Windows.Forms.SaveFileDialog' : '$d = New-Object System.Windows.Forms.OpenFileDialog',
-    `$d.Filter = ${psQuote(filter)}`,
-    kind === 'open' ? '$d.Multiselect = $true' : '',
-    initialDir ? `$d.InitialDirectory = ${psQuote(initialDir)}` : '',
-    name ? `$d.FileName = ${psQuote(name)}` : '',
-    '$r = $d.ShowDialog($owner)',
-    '$owner.Close()',
-    'if ($r -eq [System.Windows.Forms.DialogResult]::OK) { if ($d.FileNames) { $d.FileNames -join "`n" } else { $d.FileName } }',
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  return new Promise((resolve, reject) => {
-    const p = spawn('powershell.exe', ['-NoProfile', '-STA', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
-    let out = '';
-    p.stdout.on('data', (d: Buffer) => (out += d.toString('utf8')));
-    p.on('error', reject);
-    p.on('close', () => resolve(out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)));
-  });
 }

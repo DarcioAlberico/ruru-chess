@@ -4,14 +4,14 @@
 
 # Ruru Chess
 
-**Free, open-source chess database, analysis, opponent prep, and live shared study app for Windows 10 & 11.**
+**Free, open-source chess database, analysis, opponent prep, OTB tournaments, and live shared study app for Windows, macOS, and Linux.**
 
 [![Latest Release](https://img.shields.io/github/v/release/RuruChess/ruru-chess?color=175cd3&label=Release)](https://github.com/RuruChess/ruru-chess/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(64--bit)-1e293b)](https://ruruchess.com/#download)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b)](https://ruruchess.com/#download)
 [![License](https://img.shields.io/badge/License-GPL--3.0%20%2F%20AGPL--3.0-1e7e4a)](LICENSE)
 [![Website](https://img.shields.io/badge/Website-ruruchess.com-c97e0f)](https://ruruchess.com/)
 
-[Download for Windows](https://github.com/RuruChess/ruru-chess/releases/latest) · [Website (English)](https://ruruchess.com/) · [Ιστοσελίδα (Ελληνικά)](https://ruruchess.com/el/) · [Shared Live Analysis](https://ruruchess.com/live-chess-analysis/)
+[Download (Windows / macOS / Linux)](https://github.com/RuruChess/ruru-chess/releases/latest) · [Website (English)](https://ruruchess.com/) · [Ιστοσελίδα (Ελληνικά)](https://ruruchess.com/el/) · [Shared Live Analysis](https://ruruchess.com/live-chess-analysis/)
 
 [Video Tour — Part 1 (YouTube)](https://youtu.be/YMHT8N0o0So) · [Live Analysis, Play a Friend & Teams — Part 2 (YouTube)](https://youtu.be/x8G3wYcd5SQ) · [Books, PDF Study & EPUB — Part 3 (YouTube)](https://youtu.be/92ygwaQ056g)
 
@@ -23,18 +23,17 @@
   <img src="site/src/img/analysis-en.webp" alt="Ruru Chess multi-line Stockfish analysis with board arrows, evaluation bar, and figurine notation" width="960">
 </p>
 
-**Ruru Chess** opens **PGN**, **ChessBase (`.cbh`, `.cbv`)**, and **Scid (`.si4`)** databases directly on your computer (read-only, even inside `.7z` or `.zip` archives) and brings Stockfish/Lc0/Maia analysis, live shared study with voice & video, opponent preparation, friends & study teams, Watch Live tournaments, tactics, lessons, local PDF & EPUB chess book import, and side-by-side PDF study into one fast standalone Windows app. No ads, no subscriptions, and no telemetry.
+**Ruru Chess** opens **PGN**, **ChessBase (`.cbh`, `.cbv`)**, and **Scid (`.si4`)** databases directly on your computer (read-only, even inside `.7z` or `.zip` archives) and brings Stockfish/Lc0/Maia analysis, Full Game Review with Ruru Coach, OTB Tournaments & scouting, live shared study with voice & video, opponent preparation, friends & study teams, Watch Live tournaments, tactics, lessons, and local PDF & EPUB chess book study/import into one fast standalone desktop app for **Windows, macOS, and Linux**. No ads, no subscriptions, and no telemetry.
 
-## What's New in v3.3.0
+## What's New in v4.0.0
 
-- **Study a PDF side by side:** a new **Books** tab opens your PDF chess book in an offline panel next to the board. One click on a diagram sets up its position (or crop it yourself), **Import pages** brings up to 20 pages of moves to the board, and multi-page **Snip** reads digital text or high-resolution OCR. Moves-only option, named bookmarks with “← p. X” return, and a per-PDF study database (Save & New, Save all, ◀ ▶).
-- **EPUB support:** “Book to database” now reads DRM-free EPUB books, plus much better reading of scanned PDFs and endgame diagrams.
-- **Merge games:** combine many games from the game list into one, with all variations and sub-variations (the originals stay untouched).
-- **Move evaluation colours:** !! gold, ! green, !? blue, ?! amber, ? orange, ?? red in the notation, with a badge on the board (hidden in Training).
-- **Openings explorer improvements:** flip the board, double-click to open a game, optional engine, and your line and orientation are kept when you switch tabs.
-- **Set up position:** new flip-board button. **Fix:** right-click actions in the game list act at once on the right game.
+- **macOS & Linux support:** native macOS `.dmg` packages (Apple Silicon & Intel) with bundled Node 24, plus Linux `.AppImage` and `.deb` packages (x64 & arm64) with XDG folders, Stockfish download, system Lc0 support, and native file dialogs.
+- **OTB Tournaments & Scouting:** brand-new tab with a live tournament catalog (starting with Europe and expanding), personal entry fees with early-bird deadlines, “Offers for me” filter (free accommodation, hotel discounts, women’s prizes), 79 currencies, `.ics` calendar export, and local Chess-Results `.xlsx` scouting.
+- **Full Game Review & Ruru Coach:** moved right next to Reference in the analysis panel, up to 4× faster with a two-pass parallel engine pool, live Ruru Coach explanations verified on the board, per-phase Summary & Game Story, board quality badges (including teal `□` only-move), analysis arrows, and one-click “Practise my mistakes”.
+- **Books & EPUB Study:** open DRM-free EPUB books directly next to the board (converted locally to cached PDF), new bundled ONNX figurine classifier, Greek piece letters (`Ρ, Β, Π, Α, Ι`), major scanned-book OCR & Snip improvements, and manual “Sync Lichess / Chess.com” for “My Games”.
+- **Themes, GPU Board & Polish:** 5 new classic pattern themes (Velvet, Baroque, Chesterfield, Tartan, Argyle), new default textured wood board, optional Christmas theme with gentle falling snow (toggle via the top-right snowflake), GPU-accelerated board animations, visual column-aligned `↑` / `↓` notation navigation, and clock/eval display controls.
 
-Full notes: [v3.3.0 release](https://github.com/RuruChess/ruru-chess/releases/tag/v3.3.0).
+Full notes: [v4.0.0 release](https://github.com/RuruChess/ruru-chess/releases/tag/v4.0.0).
 
 ## Screenshots
 
@@ -46,10 +45,18 @@ Full notes: [v3.3.0 release](https://github.com/RuruChess/ruru-chess/releases/ta
 
 ## Download & Install
 
-- **Installer (`Ruru-Chess-Setup.exe`)** — standalone Windows installer (bundles Node.js and Electron, no admin rights required). During setup you choose whether to download Stockfish on first launch. No game database is bundled. From v3.2.1 on, installed copies can automatically download new releases (SHA-256 verified) and update with one click (configurable in Settings).
-- **Portable (`Ruru-Chess-Portable.zip`)** — unzip anywhere and run `Ruru.exe`.
-- **Checksums (`SHA256SUMS.txt`)** — SHA-256 verification hashes for every release file (each release also links to its VirusTotal scan).
-- **v3.3.0 SHA-256:** `Ruru-Chess-Setup.exe` `2a8d2a2bb25cd709c1d3d442363be1fe12046b77b75acda98013019485627159` · `Ruru-Chess-Portable.zip` `b1c0292836db50524c09e8ab43f3d7f221d74e5311888e7702f1c64d7e321be0`
+- **Windows:**
+  - **Installer (`Ruru-Chess-Setup.exe`)**: standalone Windows 10/11 (64-bit) installer (bundles Node.js and Electron, no admin rights required). Supports one-click SHA-256 verified updates inside the app.
+  - **Portable (`Ruru-Chess-Portable.zip`)**: unzip anywhere and run `Ruru.exe`.
+- **macOS (12+):**
+  - **Apple Silicon (`Ruru-Chess-macOS-arm64.dmg`)** & **Intel (`Ruru-Chess-macOS-x64.dmg`)**: drag `Ruru Chess` to `/Applications`. Because the app is not notarized by Apple yet, if macOS says it “is damaged” or “cannot be opened”, run once in Terminal:
+    ```bash
+    xattr -cr "/Applications/Ruru Chess.app"
+    ```
+- **Linux (x64 & arm64):**
+  - **AppImage (`Ruru-Chess-Linux-x64.AppImage` / `arm64.AppImage`)**: mark executable (`chmod +x`) and run.
+  - **Debian / Ubuntu (`.deb`)**: install with `sudo apt install ./Ruru-Chess-Linux-x64.deb`.
+- **Checksums (`SHA256SUMS.txt`)**: SHA-256 verification hashes are published on every GitHub Release.
 
 ## Features & Guides
 
@@ -82,7 +89,9 @@ Or double-click `Ruru.cmd` on Windows.
 
 ## Packaging & Website
 
-- **Release package:** `node scripts/make-release.mjs` builds `Ruru-Chess-Setup.exe`, `Ruru-Chess-Portable.zip`, and `SHA256SUMS.txt` into `release/ruru`.
+- **Windows release:** `node scripts/make-release.mjs` builds `Ruru-Chess-Setup.exe`, `Ruru-Chess-Portable.zip`, and `SHA256SUMS.txt` into `release/ruru`.
+- **macOS release (on macOS):** `node scripts/make-release-mac.mjs` builds `Ruru-Chess-macOS-<arch>.dmg` and `SHA256SUMS.txt` into `release/ruru-mac`.
+- **Linux release (on Linux):** `node scripts/make-release-linux.mjs` builds `Ruru-Chess-Linux-<arch>.AppImage`, `Ruru-Chess-Linux-<arch>.deb`, and `SHA256SUMS.txt` into `release/ruru-linux`.
 - **Static website:** `node scripts/build-site.mjs --check` builds the English (`/`) and Greek (`/el/`) site (including feature guides, `sitemap.xml`, `robots.txt`, `_headers`, and `llms.txt`) into `site/dist`.
 
 ## Data Storage

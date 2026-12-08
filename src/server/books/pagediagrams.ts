@@ -59,11 +59,15 @@ export async function pageDiagrams(src: Gray, opts: { single?: boolean; read?: N
   if (opts.read) {
     // (το απόκομμα με περιθώριο 10%, όπως στις δοκιμές του πακέτου· ολόκληρη η περιοχή του χρήστη όπως είναι)
     // (με το πλέγμα του κουτιού μας, για όταν το πακέτο δεν βρίσκει μόνο του τη σκακιέρα, π.χ. πολύ ανοιχτά γκρι τετράγωνα)
-    const crops = boxes.map((b): NetCrop => {
+    const crops = boxes.map((b, i): NetCrop => {
       const [x0, y0] = whole ? [0, 0] : [Math.max(0, Math.floor(b.x - b.side * 0.1)), Math.max(0, Math.floor(b.y - b.side * 0.1))];
       const c = whole ? img : cropGray(img, x0, y0, b.x + b.side * 1.1, b.y + high(b) + b.side * 0.1);
-      const line = (from: number, len: number) => Array.from({ length: 9 }, (_, i) => from + (i * len) / 8);
-      return { ...c, grid: { xs: line(b.x - x0, b.side), ys: line(b.y - y0, high(b)) } };
+      const line = (from: number, len: number) => Array.from({ length: 9 }, (_, k) => from + (k * len) / 8);
+      return {
+        ...c,
+        grid: { xs: line(b.x - x0, b.side), ys: line(b.y - y0, high(b)) },
+        ...(whole ? {} : { occ: boards.cluster[i].map((cl) => cl >= 0) }),
+      };
     });
     const read = await opts.read(crops);
     boards.fixed = new Map(read.flatMap((r, i) => (r ? [[i, r.placement] as [number, string]] : [])));

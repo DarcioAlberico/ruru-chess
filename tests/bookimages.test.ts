@@ -53,6 +53,17 @@ describe('διαγράμματα-εικόνες: εντοπισμός σκακι
     expect(Math.abs(boards[0].side - 400)).toBeLessThanOrEqual(12);
   });
 
+  it('βρίσκει σκακιέρα με κολλημένο πλαϊνό σήμα (ασύμμετρο περίγραμμα w > h)', () => {
+    const withBadge: Gray = { w: img.w, h: img.h, px: new Uint8Array(img.px) };
+    // σκούρο πλαϊνό σήμα (44 × 80 px) κολλημένο δεξιά από το πλαίσιο της σκακιέρας (x = 502..546)
+    for (let y = 160; y < 240; y++) for (let x = 502; x < 546; x++) withBadge.px[y * withBadge.w + x] = 0;
+    const boards = findBoards(withBadge);
+    expect(boards).toHaveLength(1);
+    expect(Math.abs(boards[0].x - 100)).toBeLessThanOrEqual(8);
+    expect(Math.abs(boards[0].y - 150)).toBeLessThanOrEqual(8);
+    expect(Math.abs(boards[0].side - 400)).toBeLessThanOrEqual(12);
+  });
+
   it('κατειλημμένα τετράγωνα: μόνο όπου υπάρχει κομμάτι, σε ανοιχτά και γραμμοσκιασμένα', () => {
     const cells = boardCells(img, findBoards(img)[0]);
     const occ = cells.flatMap((c, i) => (c.occ ? [`${'abcdefgh'[i % 8]}${8 - (i >> 3)}`] : []));

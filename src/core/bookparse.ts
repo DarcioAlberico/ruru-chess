@@ -13,7 +13,7 @@
  * παρτίδα ανά κεφάλαιο («Chapter One»), οι ενότητες («1.41 6 Be2») και οι ετικέτες «(a)» είναι βαριάντες μέσα του, οι
  * μεγάλες κινήσεις της κύριας γραμμής και οι υπότιτλοι («Others:») δεν είναι επικεφαλίδες.
  */
-import { BLACK, F_CAPTURE, F_NULL, NULL_MOVE, Position, parseSquare } from './chess.ts';
+import { BLACK, F_CAPTURE, F_NULL, NULL_MOVE, Position, START_FEN, parseSquare } from './chess.ts';
 import { DESC_SRC, descriptiveMove, squeezeDescriptive } from './descriptive.ts';
 import { Game, GameNode, type Shape } from './game.ts';
 import { writeGame } from './pgn.ts';
@@ -41,6 +41,11 @@ export interface BookDiagram {
   y?: number;
   /** διάγραμμα-εικόνα: ο αριθμός του στο βιβλίο (η θέση βγήκε από αναγνώριση εικόνας, άρα μπορεί να έχει λάθη) */
   id?: number;
+  /**
+   * η ακριβής θέση, όταν είναι γνωστή (η σκακιέρα του «Αποκόμματος»): ροκέ, en passant και αριθμός κίνησης από εδώ αν ο
+   * παίκτης είναι ο ίδιος· ο αριθμός κίνησης του κειμένου προηγείται
+   */
+  fen?: string;
 }
 export interface BookParagraph {
   page: number;
@@ -149,6 +154,37 @@ export function diagramFen(placement: string, turn: 'w' | 'b', fullmove = 1): st
 }
 
 /**
+ * Εφεδρικό FEN με τετράγωνο en passant για την πρώτη κίνηση διαγράμματος (που δεν δείχνει την προηγούμενη κίνηση):
+ * μόνο όταν το κανονικό `sanIn` αποτυγχάνει, το τετράγωνο στόχος (3η/6η γραμμή) είναι άδειο, υπάρχει αντίπαλο πιόνι
+ * στην 4η/5η της ίδιας στήλης, το τετράγωνο πίσω του (2η/7η) είναι άδειο (έγκυρο διπλό βήμα) και η κίνηση είναι νόμιμη.
+ */
+function epDiagramFen(placement: string, turn: 'w' | 'b', fullmove: number, san: string): string | null {
+  const m = /^([a-h])x([a-h])([36])[+#†‡!?]*$/.exec(san);
+  if (!m || !adjacentFiles(m[1], m[2])) return null;
+  const rank = Number(m[3]);
+  if ((turn === 'w' && rank !== 6) || (turn === 'b' && rank !== 3)) return null;
+  const rows = placement.split('/').map((r) => r.replace(/\d/g, (d) => '1'.repeat(Number(d))));
+  if (rows.length !== 8) return null;
+  const at = (file: string, r: number) => rows[8 - r]?.[file.charCodeAt(0) - 97];
+  const [fromFile, toFile] = [m[1], m[2]];
+  const pawnRank = turn === 'w' ? 5 : 4;
+  const startRank = turn === 'w' ? 7 : 2;
+  if (at(toFile, rank) !== '1') return null;
+  if (at(toFile, pawnRank) !== (turn === 'w' ? 'p' : 'P')) return null;
+  if (at(toFile, startRank) !== '1') return null;
+  if (at(fromFile, pawnRank) !== (turn === 'w' ? 'P' : 'p')) return null;
+  const base = diagramFen(placement, turn, fullmove);
+  const parts = base.split(' ');
+  parts[3] = `${toFile}${rank}`;
+  const epFen = parts.join(' ');
+  try {
+    return sanIn(Position.fromFen(epFen), san) !== 0 ? epFen : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Σύμβολα κομματιών που το PDF δεν μεταφράζει σε γράμματα (γραμματοσειρές figurine χωρίς σωστό ToUnicode): βγαίνουν
  * «σκουπίδια» όπως «liJ» (ίππος), «'ii'» (βασίλισσα), «i..» (αξιωματικός) ή «�». Μπροστά
  * από τετράγωνο γίνονται ένας χαρακτήρας ιδιωτικής χρήσης ανά μορφή· το κομμάτι το βρίσκει η νομιμότητα της κίνησης
@@ -195,30 +231,49 @@ let imageText = false;
  */
 let shortCaptures = false;
 const SHORT_CAPTURE_RE = /(^|[\s(.…,;:[])([a-h])([a-h][1-8])(?![a-z\d])/g;
+/** Για τη μέτρηση `hasShortCaptures`: μόνο γραμμές 2–7 (ή προαγωγή `=`), ώστε `Rbc8→bc8` / `Rbc1→bc1` να μη μετρούν ποτέ. */
+const SHORT_CAPTURE_COUNT_RE = /(^|[\s(.…,;:[])([a-h])([a-h](?:[2-7]|[18]=[QRBN-]))(?![a-z\d])/g;
 const adjacentFiles = (f: string, to: string): boolean => Math.abs(f.charCodeAt(0) - to.charCodeAt(0)) === 1;
 
-/** Αιχμαλωσίες πιονιών χωρίς «x»: τουλάχιστον 20, και τριπλάσιες από όσες γράφονται με «x». */
-function hasShortCaptures(paragraphs: BookParagraph[]): boolean {
+/**
+ * Αιχμαλωσίες πιονιών χωρίς «x»: σε ολόκληρο βιβλίο τουλάχιστον 20 και τριπλάσιες από όσες γράφονται με «x»,
+ * και σε αποσπάσματα λίγων διακριτών σελίδων (π.χ. Snip / εισαγωγή σελίδων) χαμηλότερο κατώφλι με αυστηρό έλεγχο `full`.
+ */
+function hasShortCaptures(paragraphs: BookParagraph[], image = false): boolean {
   let short = 0;
   let full = 0;
   for (const p of paragraphs) {
-    for (const m of p.text.matchAll(SHORT_CAPTURE_RE)) if (adjacentFiles(m[2], m[3])) short++;
-    full += p.text.match(/(?:^|[\s(.…,;:[])[a-h]x[a-h][1-8]/g)?.length ?? 0;
+    const t = image ? imageRepair(p.text) : p.text;
+    for (const m of t.matchAll(SHORT_CAPTURE_COUNT_RE)) if (adjacentFiles(m[2], m[3])) short++;
+    full += t.match(/(?:^|[\s(.…,;:[])[a-h]x[a-h][1-8]/g)?.length ?? 0;
   }
-  return short >= 20 && short >= 3 * full;
+  const pages = new Set(paragraphs.map((p) => p.page)).size;
+  return (short >= 20 && short >= 3 * full) || (pages <= 10 && short >= 3 && short >= 3 * full) || (pages <= 3 && short >= 2 && full === 0);
 }
 /** σύμβολο κομματιού από εικόνα που δεν ανήκει σε ομάδα σχήματος (όπως το `FIG_LONE` του αναγνώστη εικόνας) */
 const IMG_LONE = '';
-const IMG_SAN_SRC = String.raw`(?:(?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8]|[0O]-[0O](?:-[0O])?)[+#]?[!?]{0,2}`;
+/** μοναχικά σύμβολα εικόνας (με οπτικό hint U+E0FA–U+E0FE ή χωρίς U+E0FF): δεν ψηφίζουν ως κοινή ομάδα */
+const isImgLone = (g: string): boolean => g.length === 1 && g.charCodeAt(0) >= 0xe0fa && g.charCodeAt(0) <= 0xe0ff;
+const IMG_SAN_SRC = String.raw`(?:(?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8]|[0O]-[0O](?:-[0O])?)[+#†‡]?[!?]{0,2}`;
 /** δύο κινήσεις κολλημένες, χωρίς το κενό ανάμεσα («21.g5hg5», «24.h5♗f6», «1.e4c52.♘f3», και χωρίς τελεία «1 e4e5») */
 const IDEO_DOTS_RE = new RegExp(String.raw`(^|[\s(])(\d{1,3}) ?[㐀-鿿]{2,3} ?(?=${IMG_SAN_SRC})`, 'g');
-const GLUED_RE = new RegExp(String.raw`((?:^|[\s(])\d{1,3}(?:\.\s?|\s)${IMG_SAN_SRC})(?=${IMG_SAN_SRC}(?:\d{1,3}\.|[\s,;:.)]|$))`, 'g');
+const GLUED_RE = new RegExp(String.raw`((?:^|[\s(])\d{1,3}(?:\.\s?|\s)${IMG_SAN_SRC})(?=${IMG_SAN_SRC}(?:\d{1,3}\.|[\s,;:.)∞±∓=²³⩲⩱□→↑⇄⇆]|$))`, 'g');
 
 /**
  * Κείμενο από την εικόνα της σελίδας (αναγνώστης εικόνας): κινήσεις κολλημένες χωρίς κενό, και χαρακτήρες άλλης γραφής
  * εκεί όπου το μοντέλο δεν ήξερε το σύμβολο («9.盒c4» = σύμβολο κομματιού, «d5!干» = ∓, «土» = ±).
  */
 function imageRepair(s: string): string {
+  // «15_ad8?», «19._.xe3+», «38._g8», «18_ f6»: τα αποσιωπητικά «...» του Μαύρου ενώθηκαν σε «_» σε χαμηλή ανάλυση
+  if (s.includes('_')) {
+    s = s.replace(/(^|[\s(])(\d{1,3})[._]*_[._]*\s?(?=(?:[-KQRBN㐀-鿿]?[a-h]?[1-8]?x?[a-h][1-8S$]|[0O][-–][0O])(?![a-z\d]))/g, '$1$2...');
+  }
+  // «2.gS», «fxgS», «18.xdS», «29.eS!», «b$»: το «5» ως «S» (αυστηρά μόνο με πρόθεμα κίνησης, ποτέ σε σκέτο «aS»/«cS» της πρόζας) ή «$»
+  if (/[S$]/.test(s)) {
+    s = s
+      .replace(/(\d{1,3}\.{1,3}\s?x?|[-KQRBN㐀-鿿][a-h1-8]?x?|[a-h]x|-)([a-h])S(?![a-zA-Z\d])/g, '$1$25')
+      .replace(/(^|[\s(.…\--KQRBN㐀-鿿a-h1-8x])([a-h])\$(?![a-zA-Z\d])/g, '$1$25');
+  }
   if (/[㐀-鿿！？]/.test(s)) {
     s = s
       // τα αποσιωπητικά του Μαύρου διαβάστηκαν ως ιδεογράμματα ανάμεσα στον αριθμό και την κίνηση («4 香香 ♘fd7», «50 串串串
@@ -226,25 +281,31 @@ function imageRepair(s: string): string {
       .replace(IDEO_DOTS_RE, '$1$2 … ')
       .replace(/！/g, '!')
       .replace(/？/g, '?')
+      // διπλό «σύμβολο+ιδεόγραμμα» πριν από τετράγωνο («1 盒xg1») -> ένα άγνωστο σύμβολο κομματιού
+      .replace(/(?:[-][㐀-鿿]|[㐀-鿿][-])(?=[a-h]?[1-8]?x?[a-h][1-8](?![a-z\d]))/g, IMG_LONE)
       .replace(/[㐀-鿿](?=[a-h]?[1-8]?x?[a-h][1-8](?![a-z\d]))/g, IMG_LONE)
       .replace(/([a-h][1-8]|[!?+#]|0-0)\s?([㐀-鿿])/g, (_m, pre: string, c: string) => pre + (/[土士王主]/.test(c) ? '±' : /[干年平千汗元午牛]/.test(c) ? '∓' : ''));
   }
   s = s
     // «22..♘xe4»: η μία από τις τρεις τελείες της κίνησης του Μαύρου χάθηκε
     .replace(/(^|[\s(])(\d{1,3})\.\.(?=[a-hKQRBN-0O])/g, '$1$2...')
+    // σαχ «†» που διαβάστηκε ως «t» στο τέλος κίνησης («41.♕xg5t», «31.♘xh6t!»): μόνο σε όριο λέξης/αξιολόγησης
+    .replace(/(^|[\s(.…])((?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN-])?)t(?=(?:\s|$|[!?,.;:)\]\u2026±∓+\-–—=∞²³⩲⩱□→↑⇄⇆]|(?:\d{1,3}\.)))/g, '$1$2+')
     // «23...♖f52 White is still better», «14.cd4? f57 15.e5»: σύμβολο αξιολόγησης που διαβάστηκε ως ψηφίο κολλημένο στην
     // κίνηση (όχι αριθμός επόμενης κίνησης: ακολουθεί λέξη, αριθμός με τελεία, ή τελειώνουν εκεί τα έντονα)
-    .replace(/((?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8][+#]?[!?]{0,2})[2-9](?=\s+(?:\p{Lu}\p{Ll}|\d{1,3}\.)|\s*$)/gu, '$1')
+    .replace(/((?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8][+#†‡]?[!?]{0,2})[2-9](?=\s+(?:\p{Lu}\p{Ll}|\d{1,3}\.)|\s*$)/gu, '$1')
     // «18.xh7†!!»: το σύμβολο του κομματιού χάθηκε όλο· αιχμαλωσία από κομμάτι με άγνωστο σύμβολο (το κομμάτι από τη
     // νομιμότητα), αλλιώς η λύση της άσκησης χανόταν από την πρώτη κίνηση
     .replace(/(^|[\s(.…])(?=x[a-h][1-8](?![a-z\d]))/g, '$1' + IMG_LONE)
+    // σύμβολο κομματιού που ακούμπησε το τετράγωνο στο μελάνι και διαβάστηκε «E» («43.Eh6†», «29.Exd5!»): άγνωστο σύμβολο
+    .replace(/(^|[\s(.…])E(?=[a-h1-8]?x?[a-h][1-8](?![a-z\d]))/g, '$1' + IMG_LONE)
     // «22f3», «23♕xd1» (βιβλία με αριθμούς χωρίς τελεία): ο αριθμός κόλλησε στην κίνηση
     .replace(/(^|[\s(])(\d{1,3})(?=(?:[a-h]x?[a-h]?[1-8]|[-][a-h1-8]?x?[a-h][1-8])(?![a-z\d]))/g, '$1$2 ');
-  // «6...♔c57 ♘f6! ♔d48 ♘e8!» (αριθμοί χωρίς τελεία): το τετράγωνο κόλλησε στον αριθμό της επόμενης κίνησης· μόνο
+  // «6...♔c57 ♘f6! ♔d48 ♘e8!», «7 ♗e2 0-080-0» (αριθμοί χωρίς τελεία): η κίνηση κόλλησε στον αριθμό της επόμενης· μόνο
   // όταν είναι ο επόμενος από τον πιο πρόσφατο αριθμό (μία διόρθωση κάθε φορά: η επόμενη βλέπει τον αριθμό που χώρισε)
   for (let k = 0; k < 12; k++) {
     let done = false;
-    const next = s.replace(/([a-h][1-8][+#]?[!?]{0,2})(\d{1,3})(?=\s?(?:[-KQRBN]|[a-h]x?[a-h]?[1-8]|O-O|0-0))/g, (m, sq: string, num: string, off: number) => {
+    const next = s.replace(/([a-h][1-8][+#†‡]?[!?]{0,2}|[0O][-–][0O](?:[-–][0O])?[+#†‡]?[!?]{0,2})(\d{1,3})(?=\s?(?:[-KQRBN]|[a-h]x?[a-h]?[1-8]|[0O][-–][0O]))/g, (m, sq: string, num: string, off: number) => {
       if (done) return m;
       const nums = [...s.slice(Math.max(0, off - 80), off + sq.length).matchAll(/(?:^|[\s(])(\d{1,3})(?=\s?(?:\.{2,3})?\s?[-KQRBNa-hO0])/g)];
       if (!nums.length || Number(num) !== Number(nums[nums.length - 1][1]) + 1) return m;
@@ -254,11 +315,12 @@ function imageRepair(s: string): string {
     if (next === s) break;
     s = next;
   }
-  // (πρώτα το τετράγωνο που κόλλησε στον αριθμό της επόμενης κίνησης, «c52.♘f3»: αλλιώς η «2.♘f3e6» δεν αρχίζει λέξη)
+  // (πρώτα το τετράγωνο ή «)» που κόλλησε στον αριθμό της επόμενης κίνησης, «c52.♘f3», «)42...♔g8», «g6†17.♘h2»)
   // (και το ροκέ που κόλλησε στο τετράγωνο, «4.♗g20–0 5.0–0»: η σειρά κινήσεων σταματούσε εκεί· όχι
   // «♗a70-019.f», όπου ακολουθεί ψηφίο)
-  return s.replace(/([a-h][1-8][+#]?[!?]{0,2})(?=\d{1,3}\.\s?(?:[-KQRBNa-h]|[0O]-[0O]))/g, '$1 ')
-    .replace(/([a-h][1-8][+#]?[!?]{0,2})(?=[0O][-–][0O](?:\s|$))/g, '$1 ')
+  return s.replace(/([a-h][1-8][+#†‡]?[!?]{0,2}[∞±∓=²³⩲⩱□→↑⇄⇆]{0,2}|[0O][-–][0O](?:[-–][0O])?[+#†‡]?[!?]{0,2}[∞±∓=²³⩲⩱□→↑⇄⇆]{0,2})(?=\d{1,3}\.(?:\.\.)?\s?(?:[-KQRBNa-h]|[0O][-–][0O]))/g, '$1 ')
+    .replace(/\)(?=\d{1,3}\.(?:\.\.)?\s?(?:[-KQRBNa-h]|[0O][-–][0O]))/g, ') ')
+    .replace(/([a-h][1-8][+#†‡]?[!?]{0,2})(?=[0O][-–][0O](?:\s|$))/g, '$1 ')
     .replace(GLUED_RE, '$1 ');
 }
 
@@ -368,8 +430,13 @@ function glyphChar(g: string): string {
   return c;
 }
 
-/** Το κομμάτι από τη μορφή των «σκουπιδιών» (παλιές γραμματοσειρές figurine), όταν μοιάζει γνωστή. */
+/** Το κομμάτι από οπτικό hint εικόνας (U+E0A0–U+E0EF, U+E0FA–U+E0FE) ή από τη μορφή «σκουπιδιών» παλιών γραμματοσειρών. */
 function glyphHint(g: string): string | null {
+  if (g.length === 1) {
+    const code = g.charCodeAt(0);
+    if (code >= 0xe0a0 && code <= 0xe0ef) return PIECES[(code - 0xe0a0) >> 4];
+    if (code >= 0xe0fa && code <= 0xe0fe) return PIECES[code - 0xe0fa];
+  }
   if (/^[KQRBN]\)?$/.test(g)) return g[0];
   if (/'i[i*r]|i\*'|^W/.test(g)) return 'Q';
   if (/'it|@/.test(g)) return 'K';
@@ -406,7 +473,7 @@ const glyphShown = (s: string): string =>
  */
 /** πόσες κινήσεις παραπάνω πρέπει να παίζονται για να κερδίσει κομμάτι που το βιβλίο δεν έμαθε για το σύμβολο */
 const PICK_MARGIN = 3;
-function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => string[]): number {
+function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => string[], check?: '+' | '#'): number {
   const ph = PUA_RE.exec(san)?.[0];
   // ανάμεσα σε πολλές υποψήφιες: αυτή που κρατά νόμιμες τις περισσότερες από τις κινήσεις που ακολουθούν (η πρώτη σε ισοπαλία)
   // (`known`: τα κομμάτια που έμαθε το βιβλίο για το σύμβολο. Ένα άλλο κομμάτι κερδίζει μόνο όταν με αυτό παίζονται
@@ -434,34 +501,50 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
     }
     return bestKnown && most < mostKnown + PICK_MARGIN ? bestKnown : best;
   };
-  if (!ph && (ocrText || imageText) && /^[a-h]?[1-8]?[a-h][1-8][+#]?$/.test(san)) {
-    // OCR: σύμβολο κομματιού που χάθηκε εντελώς («6 e2» = 6.♗e2, «13 b1» = 13.♖b1): η κίνηση πιονιού δεν γίνεται,
-    // (μόνο σε κείμενο από OCR: στα ψηφιακά με σύμβολα-γράμματα έβαζε λάθος κινήσεις στο δέντρο)
-    // άρα κάποιο κομμάτι πάει εκεί (αν χωρούν πολλά, αυτό που κρατά νόμιμες τις κινήσεις που ακολουθούν)
-    try {
-      const m = pos.parseSan(san);
-      if (m) return m;
-    } catch {
-      // όχι πιόνι
+  const bareCap = /^x[a-h][1-8][+#]?$/.test(san);
+  const rank18 = /^[a-h][18][+#]?$/.test(san);
+  if (!ph && (ocrText || imageText) && (bareCap || /^[a-h]?[1-8]?[a-h][1-8][+#]?$/.test(san))) {
+    // OCR: σύμβολο κομματιού που χάθηκε εντελώς («6 e2» = 6.♗e2, «13 b1» = 13.♖b1, «30.f1» = 30.♔f1, «xd4+» = ♗xd4+):
+    // η κίνηση πιονιού δεν γίνεται (μόνο σε OCR/εικόνα), άρα κάποιο κομμάτι πάει εκεί
+    if (!bareCap) {
+      try {
+        const m = pos.parseSan(san);
+        if (m) return m;
+      } catch {
+        // όχι πιόνι
+      }
     }
-    const cands: number[] = [];
+    let cands: number[] = [];
     for (const p of PIECES) {
       try {
         const m = pos.parseSan(p + san);
-        if (m && !cands.includes(m)) cands.push(m);
+        if (m && (!bareCap || Boolean(m & F_CAPTURE)) && !cands.includes(m)) cands.push(m);
       } catch {
         // όχι αυτό το κομμάτι
       }
     }
-    if (!cands.length) return pos.parseSan(san);
+    if (cands.length > 1 && check) {
+      const chks = cands.filter((m) => {
+        const s = pos.san(m);
+        return check === '#' ? s.endsWith('#') : s.endsWith('+') || s.endsWith('#');
+      });
+      if (chks.length) cands = chks;
+    }
+    if (!cands.length) return bareCap ? 0 : pos.parseSan(san);
     const mv = pick(cands);
     // κείμενο από εικόνα (όχι OCR): εκεί τα σύμβολα σχεδόν ποτέ δεν χάνονται, και ένα τετράγωνο του σχολίου ή μια κίνηση
     // πιονιού μετά από μικρή απόκλιση γινόταν κίνηση κομματιού («10.d5» → ♗d5) που έστελνε τη γραμμή αλλού: μόνο όταν
-    // παίζονται μετά της και οι δύο επόμενες κινήσεις (όχι στον έλεγχο νομιμότητας, χωρίς επόμενες)
+    // παίζονται μετά της και οι δύο επόμενες κινήσεις. Εξαίρεση: αδύνατη κίνηση πιονιού στην 1η/8η γραμμή χωρίς «=»
+    // («30.f1» = ♔f1) ή γυμνή αιχμαλωσία («xd4+»), όπου αρκεί μοναδικό νόμιμο κομμάτι ή ≥ 1 επόμενη κίνηση.
     if (!ocrText) {
       const q = pos.clone();
       q.makeMove(mv);
-      if (playable(q, far ? far() : ahead) < 2) return 0;
+      const cont = playable(q, far ? far() : ahead);
+      if (bareCap) {
+        if (cands.length > 1 && cont < 1) return 0;
+      } else if (rank18) {
+        if (cands.length > 1 && cont < 2) return 0;
+      } else if (cont < 2) return 0;
     }
     return mv;
   }
@@ -472,7 +555,13 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
   const hint = glyphHint(g);
   const learned = learnedOf(g);
   // (σε κείμενο από OCR τα σύμβολα μπερδεύονται κάποτε: μετά τα κομμάτια που έμαθε το βιβλίο, και τα υπόλοιπα)
-  const order = learned ? (ocrText || letterCipher || imageText ? [...learned, ...PIECES.filter((p) => !learned.includes(p))] : learned) : hint ? [hint, ...PIECES] : PIECES;
+  const order = learned
+    ? ocrText || letterCipher || imageText
+      ? [...learned, ...PIECES.filter((p) => !learned.includes(p))]
+      : learned
+    : hint
+      ? [hint, ...PIECES.filter((p) => p !== hint)]
+      : PIECES;
   const all = (s: string) => {
     const out: number[] = [];
     for (const p of order) {
@@ -492,8 +581,17 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
     const caps = cands.filter((m) => pos.san(m).includes('x'));
     if (caps.length) cands = caps;
   }
+  // «+»/«#» (σε κείμενο από εικόνα): πρώτα όσα κομμάτια δίνουν πράγματι σαχ ή ματ
+  if (imageText && cands.length > 1 && check) {
+    const chks = cands.filter((m) => {
+      const s = pos.san(m);
+      return check === '#' ? s.endsWith('#') : s.endsWith('+') || s.endsWith('#');
+    });
+    if (chks.length) cands = chks;
+  }
   // χωρούν πολλά κομμάτια (π.χ. «�» για ♘ και ♕): αυτό που κρατά νόμιμες τις κινήσεις που ακολουθούν
-  return pick(cands, imageText ? learned : undefined);
+  // Το `learned` (νομιμότητα βιβλίου) υπερισχύει πάντα του οπτικού `hint`, ενώ όταν δεν υπάρχει `learned` το `hint` δίνει προτεραιότητα (με override από νομιμότητα).
+  return pick(cands, imageText ? (learned ?? (hint ? [hint] : undefined)) : undefined);
 }
 
 /**
@@ -538,31 +636,45 @@ function playable(pos: Position, seq: string[], strict = false): number {
 }
 
 /** Πρώτη ανάγνωση: ψήφος για το κομμάτι ενός «σκουπιδιού», όταν μόνο ένα κομμάτι κάνει την κίνηση νόμιμη εκεί. */
-function voteGlyph(fen: string, san: string): void {
+function voteGlyph(fen: string, san: string, check?: '+' | '#'): void {
   const ph = PUA_RE.exec(san)?.[0];
   if (!glyphVotes || !ph || descText.has(ph)) return;
   const g = glyphText.get(ph);
-  if (!g) return;
+  if (!g || isImgLone(g)) return;
   const pos = Position.fromFen(fen);
-  const ok = PIECES.filter((p) => {
+  let ok = PIECES.flatMap((p) => {
     try {
-      return pos.parseSan(san.replace(ph, p)) !== 0;
+      const m = pos.parseSan(san.replace(ph, p));
+      return m ? [{ p, m }] : [];
     } catch {
-      return false;
+      return [];
     }
   });
+  if (imageText && ok.length > 1 && san.includes('x')) {
+    const caps = ok.filter(({ m }) => pos.san(m).includes('x'));
+    if (caps.length) ok = caps;
+  }
+  if (imageText && ok.length > 1 && check) {
+    const chks = ok.filter(({ m }) => {
+      const s = pos.san(m);
+      return check === '#' ? s.endsWith('#') : s.endsWith('+') || s.endsWith('#');
+    });
+    if (chks.length) ok = chks;
+  }
   if (ok.length !== 1) return;
   const v = glyphVotes.get(g) ?? new Map<string, number>();
-  v.set(ok[0], (v.get(ok[0]) ?? 0) + 1);
+  v.set(ok[0].p, (v.get(ok[0].p) ?? 0) + 1);
   glyphVotes.set(g, v);
 }
 
-/** Από τις ψήφους: για κάθε μορφή τα κομμάτια με ≥ 10% των ψήφων, το πιο συχνό πρώτο (χρειάζονται ≥ 2 ψήφοι). */
+/** Από τις ψήφους: για κάθε μορφή τα κομμάτια με ≥ 10% των ψήφων, το πιο συχνό πρώτο (χρειάζονται ≥ 2 ψήφοι, ή 1 ομόφωνη για ομαδοποιημένο σύμβολο εικόνας). */
 function learnGlyphs(votes: Map<string, Map<string, number>>): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const [g, v] of votes) {
+    if (isImgLone(g)) continue;
     const total = [...v.values()].reduce((a, b) => a + b, 0);
-    if (total < 2) continue;
+    const min = imageText && /^[\uE000-\uE0EF]$/.test(g) ? 1 : 2;
+    if (total < min) continue;
     out.set(g, [...v].filter(([, n]) => n >= total * 0.1).sort((a, b) => b[1] - a[1]).map(([p]) => p));
   }
   return out;
@@ -660,11 +772,19 @@ export function placementDiff(a: string, b: string): number {
   return d;
 }
 
+const GREEK_PIECES: Record<string, string> = { Ρ: 'K', Β: 'Q', Π: 'R', Α: 'B', Ι: 'N' };
+const GREEK_PIECE_RE = /(^|[\s([.…,;])([ΡΒΠΑΙ])(?=[a-h]?[1-8]?[x:×-]?[a-h][1-8](?![a-z\d]))/g;
+const GREEK_PROMO_RE = /([a-h][18])=([ΒΠΑΙ])/g;
+
 /**
  * Κανονικοποίηση: figurines (και «σκουπίδια» κομματιών, βλ. GLYPH_RE), αποσιωπητικά (και «•••»), «×», ειδικά κενά,
  * και αριθμοί κινήσεων που το PDF έσπασε στο στενό «1» («1 2 Nf3» → «12 Nf3»).
  */
 export function normalizeBookText(s: string): string {
+  // ελληνικά γράμματα κομματιών («2.Ιf3 Αc5 3.Πe1», «e8=Β»), όπως η ελληνική σημειογραφία της εφαρμογής
+  s = s.replace(GREEK_PIECE_RE, (_m, pre: string, g: string) => pre + GREEK_PIECES[g]).replace(GREEK_PROMO_RE, (_m, sq: string, g: string) => `${sq}=${GREEK_PIECES[g]}`);
+  // «l»/«I» αντί για «1» σε κινήσεις με γράμμα κομματιού, αιχμαλωσία ή αριθμό («6.Rel», «38.xcl», «22.al=Q»)· ποτέ σε «Tal»/«Cal»/«al»/«el»
+  s = s.replace(/(^|[\s(.…])([KQRBN][a-h]?[1-8]?x?[a-h]|[a-h]?x[a-h]|\d{1,3}(?:\.{1,3}|…)[a-h])[lI](?=(?:\s|$|[+#†‡!?,.;:)\]\u2026±∓=]))/g, '$1$21');
   if (imageText) s = imageRepair(s);
   if (/[KQRBNPt]\s?[—–xX×-]/.test(s)) s = squeezeDescriptive(s);
   if (ocrText) s = ocrRepair(s);
@@ -685,7 +805,7 @@ export function normalizeBookText(s: string): string {
     .replace(/[♔♚♕♛♖♜♗♝♘♞♙♟]/g, (c) => FIGURINES[c])
     // σύμβολα από τον αναγνώστη εικόνας: προαγωγή («e8=♕», σχεδόν πάντα βασίλισσα αν το βιβλίο δεν έμαθε τη μορφή),
     // αλλιώς «σκουπίδι» με τη δική του μορφή
-    .replace(/([a-h][18])=([-\uF100-\uF1FF])/g, (_m, sq: string, c: string) => `${sq}=${learnedOf(c)?.[0] ?? 'Q'}`)
+    .replace(/([a-h][18])=([-\uF100-\uF1FF])/g, (_m, sq: string, c: string) => `${sq}=${glyphLetter(c) ?? 'Q'}`)
     .replace(IMG_FIG_RE, (c) => glyphChar(c))
     .replace(DIGITAL_FIG_RE, (c) => glyphChar(c))
     // σύμβολα γραμματοσειράς «symbol» (U+F0xx) που δεν είναι κομμάτι πριν από τετράγωνο: κενό διαστήματος ή σημάδι
@@ -740,7 +860,7 @@ const PAREN_LABEL_TOKEN_RE = /\(([A-Za-z]{1,2}\d{0,2})\)\s+(?=\d{1,3}\s)/y;
 const INLINE_LABEL_RE = /([a-hA-H]\d{0,3})\)\s+(?=\d{1,3}\s?\.)/y;
 
 export type Token =
-  | { k: 'move'; num: number | null; black: boolean; dots: boolean; san: string; nags: string; raw: string; main: boolean; top?: boolean }
+  | { k: 'move'; num: number | null; black: boolean; dots: boolean; san: string; check?: '+' | '#'; nags: string; raw: string; main: boolean; top?: boolean }
   | { k: 'open'; ch: string; raw: string; main: boolean }
   | { k: 'close'; ch: string; raw: string; main: boolean }
   | { k: 'label'; name: string; raw: string; main: boolean }
@@ -795,8 +915,10 @@ export function tokenize(runs: BookRun[], bare = false): Token[] {
   }
   for (const run of runs) {
     const s = normalizeBookText(run.text);
-    const move = (sm: RegExpExecArray, num: number | null, black: boolean, dots: boolean, from: number) =>
-      out.push({ k: 'move', num, black, dots, san: sm[0].slice(0, sm[0].length - (sm[1] + sm[2] + sm[3]).length), nags: sm[2] + sm[3], raw: s.slice(from, SAN_RE.lastIndex), main: run.main, ...(run.top ? { top: true } : {}) });
+    const move = (sm: RegExpExecArray, num: number | null, black: boolean, dots: boolean, from: number) => {
+      const check = sm[1] ? (/[#‡]/.test(sm[1]) ? ('#' as const) : ('+' as const)) : undefined;
+      out.push({ k: 'move', num, black, dots, san: sm[0].slice(0, sm[0].length - (sm[1] + sm[2] + sm[3]).length), ...(check ? { check } : {}), nags: sm[2] + sm[3], raw: s.slice(from, SAN_RE.lastIndex), main: run.main, ...(run.top ? { top: true } : {}) });
+    };
     let i = 0;
     while (i < s.length) {
       const ch = s[i];
@@ -1023,6 +1145,12 @@ class Builder {
   private ahead: string[] = [];
   /** κείμενο από εικόνα: η κύρια γραμμή πιο μπροστά (πέρα από σχόλια), για να διαλέξει η `sanIn` ανάμεσα σε υποψήφιες */
   private far: (() => string[]) | undefined;
+  /** κείμενο από εικόνα: διαπαραγράφια συνέχεια & probes για multi-candidate scoring στο `where` */
+  private crossSeq: string[] = [];
+  private paraProbes: Array<{ ply: number; san: string; next?: string }> = [];
+  private useUpcomingDiag = false;
+  /** η προηγούμενη παράγραφος έκλεισε με εισαγωγική φράση βαριάντας («because of:», «for example:») */
+  private prevVarIntro = false;
   /** η προηγούμενη παράγραφος τελείωσε με κινήσεις (βιβλία χωρίς τελεία / OCR: η επόμενη μπορεί να τις συνεχίζει) */
   private tail = false;
   /** οι επόμενες παράγραφοι της ίδιας ενότητας (για τη `lineAhead`)· τις ορίζει η `parseBook` */
@@ -1035,7 +1163,7 @@ class Builder {
    * αριθμοί χωρίς τελεία: η εναλλακτική όπου έμεινε η σημείωση μιας παραγράφου της κύριας γραμμής, και αν η παράγραφος
    * τελείωσε με «:». Η επόμενη παράγραφος συνεχίζει από εκεί αν ξεκινά με μικρό γράμμα ή μετά από «:».
    */
-  private resume: { at: GameNode; colon: boolean } | null = null;
+  private resume: { at: GameNode; colon: boolean; diagram?: boolean } | null = null;
   /** αριθμοί χωρίς τελεία: οι ενότητες του κεφαλαίου («1.41 6 Be2») και η πρώτη τους κίνηση, με τη σειρά του βιβλίου */
   sections: Array<{ title: string; node: GameNode }> = [];
   /** οι ετικέτες στην αρχή παραγράφου («A», «A21», «B1»: ενότητες, όχι αναφορές της πρόζας «A) 6.♘f3 and B) 6.♗g5») */
@@ -1044,8 +1172,11 @@ class Builder {
   seeds: Game[] = [];
   /** η ημικίνηση της αρχικής θέσης (παρτίδα από διάγραμμα): οι αριθμοί κινήσεων του κειμένου μετρούν από εκεί */
   private base = 0;
+  get basePly(): number {
+    return this.base;
+  }
   /** παρτίδα από διάγραμμα: ποιος παίζει και ο αριθμός κίνησης φαίνονται στην πρώτη κίνηση του κειμένου */
-  private lazy: { placement: string; turn: 'w' | 'b' | null } | null = null;
+  private lazy: { placement: string; turn: 'w' | 'b' | null; fen?: string } | null = null;
   /** άσκηση: μπαίνει στις παρτίδες και χωρίς λύση */
   exercise = false;
   /** διάγραμμα-εικόνα στην αρχή: οι κινήσεις του κειμένου που ακολουθούν (για τον έλεγχο της θέσης του) */
@@ -1070,16 +1201,26 @@ class Builder {
   }
 
   /** Η παρτίδα ξεκινά από τη θέση ενός διαγράμματος (όσο δεν έχει κινήσεις). */
-  startFrom(placement: string, turn: 'w' | 'b' | null): boolean {
+  startFrom(placement: string, turn: 'w' | 'b' | null, fen?: string): boolean {
     // θέση που δεν στέκει (π.χ. διάγραμμα-εικόνα χωρίς βασιλιά): η παρτίδα μένει στην αρχική θέση
     try {
       Position.fromFen(diagramFen(placement, turn ?? 'w'));
     } catch {
       return false;
     }
-    this.lazy = { placement, turn };
-    this.reset(diagramFen(placement, turn ?? 'w'));
+    this.lazy = { placement, turn, fen };
+    this.reset(this.lazyFen(placement, turn ?? 'w', null));
     return true;
+  }
+
+  /**
+   * Το FEN της θέσης του διαγράμματος με αυτόν τον παίκτη: ροκέ, en passant και αριθμός κίνησης από την ακριβή θέση
+   * (`BookDiagram.fen`) όταν είναι η ίδια, αλλιώς από τα κομμάτια· ο αριθμός κίνησης του κειμένου (`num`) προηγείται.
+   */
+  private lazyFen(placement: string, side: 'w' | 'b', num: number | null): string {
+    const f = this.lazy?.fen?.split(' ');
+    if (f && f.length >= 4 && f[0] === placement && f[1] === side) return `${placement} ${side} ${f[2]} ${f[3]} 0 ${num ?? Math.max(1, Number(f[5]) || 1)}`;
+    return diagramFen(placement, side, num ?? 1);
   }
 
   get empty(): boolean {
@@ -1134,7 +1275,7 @@ class Builder {
       const n = this.order[i];
       const [board, side] = n.fen.split(' ');
       if (board !== placement || (turn && side !== turn)) continue;
-      if (!this.mainNodes.has(n)) this.resume = { at: n, colon: false };
+      if (!this.mainNodes.has(n)) this.resume = { at: n, colon: false, diagram: true };
       return n;
     }
     return null;
@@ -1156,17 +1297,17 @@ class Builder {
   }
 
   /** Η πρώτη κίνηση μετά από διάγραμμα ορίζει το FEN (ποιος παίζει, αριθμός κίνησης) αν είναι νόμιμη εκεί. */
-  private settle(t: Extract<Token, { k: 'move' }>, next?: Extract<Token, { k: 'move' }>): boolean | 'text' {
+  private settle(t: Extract<Token, { k: 'move' }>, next?: Extract<Token, { k: 'move' }>, adjacent = true): boolean | 'text' {
     const lazy = this.lazy;
     if (!lazy || !this.empty) return false;
     // κίνηση χωρίς αριθμό πριν από την πρώτη με αριθμό: συνήθως κίνηση της πρόζας («Black threatens ...♔c5, so the first
     // move is forced: 1 ♘c7+!» ή όνομα που διαβάστηκε ως κίνηση). Η θέση ορίζεται από την πρώτη κίνηση με
-    // αριθμό και αυτή μένει κείμενο· εκτός αν είναι η κίνηση ακριβώς πριν από εκείνη («…♔c5 2 ♔b7»)
+    // αριθμό και αυτή μένει κείμενο· εκτός αν είναι η κίνηση ακριβώς πριν από εκείνη («…♔c5 2 ♔b7», χωρίς πρόζα ανάμεσα)
     if (t.num === null && next && next.num !== null) {
       try {
         const before = next.black ? next.num : next.num - 1;
-        if (before >= 1) {
-          const fen = diagramFen(lazy.placement, next.black ? 'w' : 'b', before);
+        if ((adjacent || !this.fromImage) && before >= 1) {
+          const fen = this.lazyFen(lazy.placement, next.black ? 'w' : 'b', before);
           const pos = Position.fromFen(fen);
           const m = sanIn(pos, t.san);
           if (m) {
@@ -1178,7 +1319,7 @@ class Builder {
             }
           }
         }
-        const fen = diagramFen(lazy.placement, next.black ? 'b' : 'w', next.num);
+        const fen = this.lazyFen(lazy.placement, next.black ? 'b' : 'w', next.num);
         if (sanIn(Position.fromFen(fen), next.san)) {
           this.reset(fen);
           this.lazy = null;
@@ -1190,11 +1331,19 @@ class Builder {
     }
     const sides: Array<'w' | 'b'> = t.num !== null ? [t.black ? 'b' : 'w'] : lazy.turn ? [lazy.turn, lazy.turn === 'w' ? 'b' : 'w'] : ['w', 'b'];
     for (const side of sides) {
-      const fen = diagramFen(swapColors(lazy.placement, side), side, t.num ?? 1);
+      const pl = swapColors(lazy.placement, side);
+      const num = t.num ?? 1;
+      let fen = this.lazyFen(pl, side, t.num);
+      let ok = false;
       try {
-        if (!sanIn(Position.fromFen(fen), t.san)) continue;
+        ok = sanIn(Position.fromFen(fen), t.san) !== 0;
       } catch {
-        continue;
+        ok = false;
+      }
+      if (!ok) {
+        const ep = epDiagramFen(pl, side, num, t.san);
+        if (!ep) continue;
+        fen = ep;
       }
       this.reset(fen);
       this.lazy = null;
@@ -1251,42 +1400,83 @@ class Builder {
   }
 
   /**
-   * Συνεχίζει πιο κάτω η κύρια γραμμή από το τέλος της; Η πρώτη κίνηση της κύριας γραμμής (έντονα) με αριθμό στις
-   * παραγράφους `ps` (ως την επικεφαλίδα) παίζεται εκεί με τον σωστό αριθμό. Διάγραμμα σε θέση μιας υποβαριάντας που δεν
-   * μπήκε στο δέντρο: η βαριάντα πάει σε απόσπασμα και η παρτίδα περιμένει την κύρια γραμμή της («8.c3 d5 … 10.cxd5 ♗f5»,
-   * διάγραμμα, «11.♕b5 …», και μετά «9.e3»).
+   * Συνεχίζει πιο κάτω η κύρια γραμμή από το τέλος της (ή σε ετικετοποιημένο κλάδο προγόνου της, π.χ. «A) 6.Bf4»);
+   * Διάγραμμα σε θέση μιας υποβαριάντας που δεν μπήκε στο δέντρο: η βαριάντα πάει σε απόσπασμα και η παρτίδα
+   * περιμένει την κύρια γραμμή της («8.c3 d5 … 10.cxd5 ♗f5», διάγραμμα, «11.♕b5 …», και μετά «9.e3»).
    */
   mainResumes(ps: BookParagraph[]): boolean {
     // (μόνο όταν πριν από αυτήν υπάρχουν άλλες κινήσεις, η βαριάντα του διαγράμματος· αλλιώς είναι η πρώτη κίνηση ενός
     // νέου παραδείγματος από τη θέση του διαγράμματος)
     let before = 0;
+    let boldSkipped = 0;
+    const tipBoard = this.mainTip.fen.split(' ')[0];
+    const curBoard = this.cursor.fen.split(' ')[0];
     for (const p of ps) {
       if (p.heading) return false;
-      if (p.diagram) continue;
-      const toks = upcomingTokens(p, this.bare).filter((q): q is Extract<Token, { k: 'move' }> => q.k === 'move');
+      if (p.diagram) {
+        if (before > 0 && (p.diagram.placement === tipBoard || p.diagram.placement === curBoard)) return true;
+        continue;
+      }
+      const txt = p.text.replace(/\s+/g, ' ').trim();
+      if (PLAYERS_RE.test(txt) || /^game\s+\d{1,3}\b/i.test(txt)) return false;
+      const all = upcomingTokens(p, this.bare);
+      const first = all.find((q) => q.k !== 'text' || q.raw.trim());
+      const toks = all.filter((q): q is Extract<Token, { k: 'move' }> => q.k === 'move');
       const t = toks.find((q) => q.main && q.num !== null);
       if (!t) {
         before += toks.length;
         continue;
       }
-      before += toks.indexOf(t);
-      const ply = (t.num! - 1) * 2 + (t.black ? 2 : 1) - this.base;
-      return before > 0 && ply === this.mainTip.ply + 1 && this.legal(this.mainTip, t.san) > 0;
+      if (t.num === 1 && !t.black) return false;
+      if (before + toks.indexOf(t) > 0 && this.continuesMain(p, true)) return true;
+      // νέα ετικετοποιημένη ενότητα («A1)», «C1)») που δεν δένει στο δέντρο: το κείμενο μπήκε σε άλλο κλάδο, όχι παράκαμψη
+      if (first?.k === 'label') return false;
+      // μόνο σε ενεργό δέντρο από την αρχή (`!fromImage`), ως 1 έντονη παράγραφος της ίδιας υποβαριάντας πριν την επιστροφή
+      if (this.fromImage || ++boldSkipped > 1) return false;
+      before += toks.length;
     }
     return false;
   }
 
-  /** Η πρώτη κίνηση της κύριας γραμμής (έντονα) με αριθμό στην παράγραφο `p` συνεχίζει το τέλος της κύριας γραμμής. */
-  continuesMain(p: BookParagraph): boolean {
-    const t = upcomingTokens(p, this.bare).find((q): q is Extract<Token, { k: 'move' }> => q.k === 'move' && q.main && q.num !== null);
-    if (!t) return false;
+  /** Η πρώτη κίνηση της κύριας γραμμής (έντονα) με αριθμό στην παράγραφο `p` συνεχίζει το τέλος της κύριας γραμμής (ή ετικετοποιημένο πρόγονό της). */
+  continuesMain(p: BookParagraph, allowAncestor = false): boolean {
+    const toks = upcomingTokens(p, this.bare);
+    const t = toks.find((q): q is Extract<Token, { k: 'move' }> => q.k === 'move' && q.main && q.num !== null);
+    if (!t || (t.num === 1 && !t.black)) return false;
     const ply = (t.num! - 1) * 2 + (t.black ? 2 : 1) - this.base;
-    return ply === this.mainTip.ply + 1 && this.legal(this.mainTip, t.san) > 0;
+    if (ply === this.mainTip.ply + 1 && this.legal(this.mainTip, t.san) > 0) return true;
+    if (!allowAncestor || this.base > 0 || ply < 3 || ply > this.mainTip.ply) return false;
+    const first = toks.find((q) => q.k !== 'text' || q.raw.trim());
+    return first?.k === 'label' && this.fitsLine(ply, t.san);
   }
 
-  private legal(node: GameNode, san: string): number {
+  /** Επιστρέφει η παράγραφος σε αδελφό κλάδο του δέντρου (η πρώτη της κίνηση είναι νωρίτερα από τη βάση της παράκαμψης, άρα δεν παίζεται στο απόσπασμα); */
+  returnsFromDetour(p: BookParagraph, detourBase: number): boolean {
+    if (detourBase <= this.base + 1) return false;
+    const toks = upcomingTokens(p, this.bare);
+    const first = toks.find((q) => q.k !== 'text' || q.raw.trim());
+    if (!first || first.k !== 'move' || first.num === null || first.num < 2) return false;
+    const rel = (first.num - 1) * 2 + (first.black ? 2 : 1) - this.base;
+    return rel >= (this.base ? 1 : 3) && rel <= detourBase - this.base && rel <= this.mainTip.ply + 1 && this.fitsLine(rel, first.san);
+  }
+
+  /** Παίζεται η πρώτη αριθμημένη κίνηση της `p` στη θέση διαγράμματος που δεν έχει οριστικοποιηθεί ακόμη (`lazy`); */
+  acceptsLazy(p: BookParagraph): boolean {
+    const lazy = this.lazy;
+    if (!lazy || !this.empty) return false;
+    const t = upcomingTokens(p, this.bare).find((q): q is Extract<Token, { k: 'move' }> => q.k === 'move' && q.num !== null);
+    if (!t) return false;
+    const side: 'w' | 'b' = t.black ? 'b' : 'w';
     try {
-      return sanIn(Position.fromFen(node.fen), san, this.ahead, this.far);
+      return sanIn(Position.fromFen(diagramFen(swapColors(lazy.placement, side), side, t.num!)), t.san) > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  private legal(node: GameNode, san: string, check?: '+' | '#'): number {
+    try {
+      return sanIn(Position.fromFen(node.fen), san, this.ahead, this.far, check);
     } catch {
       return 0;
     }
@@ -1441,22 +1631,35 @@ class Builder {
   }
 
   /** Η κίνηση της κύριας γραμμής του κεφαλαίου στη θέση της, πάνω στη γραμμή αυτή (null: δεν χωρά εκεί). */
-  private topSpot(ply: number, san: string): { parent: GameNode; move: number } | null {
+  private topSpot(ply: number, san: string, check?: '+' | '#'): { parent: GameNode; move: number } | null {
     const n = this.ancestorAt(this.topTip, ply - 1);
-    const m = n ? this.legal(n, san) : 0;
+    const m = n ? this.legal(n, san, check) : 0;
     return n && m ? { parent: n, move: m } : null;
   }
 
   /** Ο κόμβος όπου πάει μια κίνηση με αριθμό (ο γονιός της) και η κίνηση· null αν δεν χωράει πουθενά. */
-  private where(ply: number, san: string, main: boolean, global = false, back = false, free = false): { parent: GameNode; move: number } | null {
+  private where(ply: number, san: string, main: boolean, global = false, back = false, free = false, check?: '+' | '#'): { parent: GameNode; move: number } | null {
     const tries: GameNode[] = [];
     const add = (n: GameNode | null) => {
       if (n && !tries.includes(n)) tries.push(n);
     };
+    // κείμενο από εικόνα: όταν μια παρέκβαση εκτείνεται σε πολλές παραγράφους/διαγράμματα (`contexts` μηδενίστηκε),
+    // η αμέσως προηγούμενη αδελφή κίνηση που ακόμη περιμένει απάντηση (0 παιδιά, ενώ η τρέχουσα έχει ήδη αναλυθεί) προηγείται
+    const addWaiting = (anc: GameNode | null) => {
+      if (!imageText || !anc?.parent || !anc.children.length) return;
+      const sibs = anc.parent.children;
+      const idx = sibs.indexOf(anc);
+      if (idx > 0 && !sibs[idx - 1].children.length) add(sibs[idx - 1]);
+      // αν υπάρχει παλαιότερος αδελφός της κύριας γραμμής σε αναμονή (0 παιδιά, π.χ. 14.f4 πριν από 14.g3 και 14.h3), μπαίνει κι αυτός
+      for (let j = idx - 2; j >= 0; j--) if (!sibs[j].children.length && (sibs[j] === this.mainTip || this.mainNodes.has(sibs[j]))) add(sibs[j]);
+    };
     if (main) {
+      for (const h of this.hints) if (imageText && h.ply === ply - 1) add(h);
       // (ή πιο κάτω στην κύρια γραμμή, όταν η ανάγνωση γύρισε σε προηγούμενη κίνηση της: «1.e4 Normal. … 2.♘c3» μετά
       // από το «1.e4 c5» της αρχής του κεφαλαίου)
-      add(this.ancestorAt(this.mainTip, ply - 1) ?? this.mainAt(this.mainTip, ply - 1));
+      const mainAnc = this.ancestorAt(this.mainTip, ply - 1) ?? this.mainAt(this.mainTip, ply - 1);
+      add(mainAnc);
+      if (back) addWaiting(mainAnc);
       // (κείμενο από εικόνα: η κίνηση της κύριας γραμμής πριν από αυτήν έχασε τα έντονα: οι συνέχειες του τέλους της με τη
       // σειρά που γράφτηκαν, πριν από τη γραμμή που διαβάζεται τώρα· η πρώτη είναι συνήθως η κίνηση της παρτίδας, οι άλλες
       // εναλλακτικές («7...g6 … 7...♗g4 is the main line…», μετά «8.h3»: όχι 7...♗g4 8.h3)
@@ -1465,7 +1668,9 @@ class Builder {
       // 10.♘f1» = η έντονη συνέχεια της εναλλακτικής 9.dxc4)
       if (this.seq.length) {
         if (this.cursor.ply === ply - 1) add(this.cursor);
-        add(this.ancestorAt(this.cursor, ply - 1));
+        const anc = this.ancestorAt(this.cursor, ply - 1);
+        if (back) addWaiting(anc);
+        add(anc);
       }
     } else {
       for (const h of this.hints) add(this.ancestorAt(h, ply - 1));
@@ -1474,7 +1679,9 @@ class Builder {
       // (όχι μέσα σε αγκύλες: εκεί η πρώτη κίνηση είναι εναλλακτική της γραμμής που διαβάζεται)
       if (back) for (let i = this.contexts.length - 1; i >= 0; i--) if (this.contexts[i].ply === ply - 1) add(this.contexts[i]);
       // η γραμμή που διαβάζεται, οι γραμμές από όπου ξεκίνησαν οι παρεκβάσεις, η κύρια γραμμή
-      add(this.ancestorAt(this.cursor, ply - 1));
+      const anc = this.ancestorAt(this.cursor, ply - 1);
+      if (back) addWaiting(anc);
+      add(anc);
       for (let i = this.contexts.length - 1; i >= 0; i--) add(this.ancestorAt(this.contexts[i], ply - 1));
       add(this.ancestorAt(this.mainTip, ply - 1));
     }
@@ -1496,34 +1703,212 @@ class Builder {
     };
     // ανάμεσα στις υποψήφιες θέσεις (με σειρά προτεραιότητας) εκείνη όπου παίζονται οι περισσότερες από τις επόμενες
     // κινήσεις· σε ισοπαλία η πρώτη. `need`: τουλάχιστον τόσες (για την αναζήτηση σε όλο το δέντρο)
-    const search = (nodes: Iterable<GameNode>, need = 0, max = Infinity) => {
+    const search = (nodes: Iterable<GameNode>, need = 0, max = Infinity, inTries = true) => {
+      if (!imageText) {
+        let loose: { parent: GameNode; move: number } | null = null;
+        let best: { parent: GameNode; move: number } | null = null;
+        let most = -1;
+        let seen = 0;
+        for (const n of nodes) {
+          if (++seen > max) break;
+          const m = this.legal(n, san, check);
+          if (!m) continue;
+          // (βιβλίο που δεν γράφει καθόλου το «x», «17…♖a8» = ♖xa8: η αιχμαλωσία χωρίς «x» είναι η κανονική του γραφή)
+          if (Boolean(m & F_CAPTURE) === san.includes('x') || (shortCaptures && !san.includes('x'))) {
+            const k = fit(n, m);
+            if (k >= need && k > most) [best, most] = [{ parent: n, move: m }, k];
+            if (best && most >= this.seq.length) break;
+            continue;
+          }
+          if (san.includes('x') && strict) continue;
+          if (fit(n, m) >= need) loose ??= { parent: n, move: m };
+        }
+        return best ?? loose;
+      }
+      // κείμενο από εικόνα: κρατάμε όλους τους (έως 8) γονείς που πετυχαίνουν το μέγιστο `kLocal` (≥ `need`),
+      // χωρίς ποτέ να κόβουμε νωρίς την αναζήτηση πριν βρεθεί καλύτερο `kLocal`· σε ισοπαλία ≥ 2 υποψηφίων,
+      // τρέχει το `scoreImageCands` (cross-paragraph + probes + diagram + waiting mainTip + ακριβές σαχ).
       let loose: { parent: GameNode; move: number } | null = null;
-      let best: { parent: GameNode; move: number } | null = null;
-      let most = -1;
+      let topCands: Array<{ parent: GameNode; move: number }> = [];
+      let maxK = -1;
       let seen = 0;
       for (const n of nodes) {
         if (++seen > max) break;
-        const m = this.legal(n, san);
+        const m = this.legal(n, san, check);
         if (!m) continue;
-        // (βιβλίο που δεν γράφει καθόλου το «x», «17…♖a8» = ♖xa8: η αιχμαλωσία χωρίς «x» είναι η κανονική του γραφή)
         if (Boolean(m & F_CAPTURE) === san.includes('x') || (shortCaptures && !san.includes('x'))) {
           const k = fit(n, m);
-          if (k >= need && k > most) [best, most] = [{ parent: n, move: m }, k];
-          if (best && most >= this.seq.length) break;
+          if (k >= need) {
+            if (k > maxK) {
+              maxK = k;
+              topCands = [{ parent: n, move: m }];
+            } else if (k === maxK && topCands.length < 8) {
+              topCands.push({ parent: n, move: m });
+            }
+            if (maxK >= this.seq.length && topCands.length >= 8) break;
+          }
           continue;
         }
         if (san.includes('x') && strict) continue;
         if (fit(n, m) >= need) loose ??= { parent: n, move: m };
       }
-      return best ?? loose;
+      if (!topCands.length) return loose;
+      if (topCands.length === 1) return topCands[0];
+      return this.scoreImageCands(topCands, ply, maxK, strict, check, inTries, san) ?? topCands[0];
     };
     // (αλλιώς σε όλο το δέντρο, ο πιο πρόσφατος κόμβος πρώτα, π.χ. «A1)» μέσα σε άλλη βαριάντα): μια σειρά κινήσεων μόνο
     // εκεί όπου παίζεται και η συνέχειά της (ως 2 κινήσεις)· αλλιώς κολλούσε σε όποια άσχετη βαριάντα τύχαινε να είναι
     // νόμιμη η πρώτη της
     const need = Math.min(2, this.seq.length);
-    const hit = search(tries) ?? (global ? search(this.recent(ply - 1, tries), free ? 0 : need, free ? Infinity : 600) : null);
-    if (hit) voteGlyph(hit.parent.fen, san);
+    const hit = search(tries, 0, Infinity, true) ?? (global ? search(this.recent(ply - 1, tries), free ? 0 : need, free ? Infinity : 600, false) : null);
+    if (hit) voteGlyph(hit.parent.fen, san, check);
     return hit;
+  }
+
+  /**
+   * Πολυκριτηριακή βαθμολόγηση υποψήφιων γονέων σε κείμενο από εικόνα (`imageText`), όταν ≥ 2 κόμβοι δέχονται την ίδια
+   * αριθμημένη κίνηση (π.χ. επιστροφή σε `14.f4` που περιμένει `14...` έναντι ήδη αναλυμένης βαριάντας `14.h3`).
+   * Το τοπικό lookahead (`kLocal`) κυριαρχεί πάντα· τα υπόλοιπα κριτήρια σπάνε μόνο ισοπαλίες στο μέγιστο `kLocal`.
+   */
+  private scoreImageCands(
+    cands: Array<{ parent: GameNode; move: number }>,
+    ply: number,
+    need: number,
+    strict: boolean,
+    check?: '+' | '#',
+    inTries = true,
+    san = '',
+  ): { parent: GameNode; move: number } | null {
+    const expectedPiece = (s: string): string | null => {
+      const ph = PUA_RE.exec(s)?.[0];
+      if (!ph || descText.has(ph)) return null;
+      const g = glyphText.get(ph) ?? '';
+      const learned = learnedOf(g);
+      const hint = glyphHint(g);
+      return learned?.length === 1 ? learned[0] : !learned && hint ? hint : null;
+    };
+    const nextDiags: string[] = [];
+    if (this.useUpcomingDiag) {
+      for (let u = 0; u < Math.min(4, this.upcoming.length); u++) {
+        const pl = this.upcoming[u].diagram?.placement;
+        if (pl && pl !== '8/8/8/8/8/8/8/8') nextDiags.push(pl);
+      }
+    }
+    const evals: Array<{ c: { parent: GameNode; move: number }; kLocal: number; tie: number; diagDiff: number; chkOk: boolean }> = [];
+    let maxLocal = -1;
+    const rootExp = san ? expectedPiece(san) : null;
+    for (const c of cands) {
+      let pos: Position;
+      let chkOk = false;
+      let pieceMismatch = 0;
+      try {
+        pos = Position.fromFen(c.parent.fen);
+        const rootSan = pos.san(c.move);
+        if (rootExp && rootSan[0] !== rootExp) pieceMismatch++;
+        if (check) {
+          chkOk = check === '#' ? rootSan.endsWith('#') : rootSan.endsWith('+') || rootSan.endsWith('#');
+        }
+        pos.makeMove(c.move);
+      } catch {
+        continue;
+      }
+      const pathPos = new Map<number, Position>();
+      pathPos.set(ply, pos.clone());
+      const pathFens = [pos.fen().split(' ')[0]];
+      let kLocal = 0;
+      for (const s of this.seq) {
+        let m = 0;
+        try {
+          m = sanIn(pos, s);
+          if (strict && m && s.includes('x') && !pos.san(m).includes('x')) m = 0;
+        } catch {
+          m = 0;
+        }
+        if (!m) break;
+        const exp = expectedPiece(s);
+        if (exp && pos.san(m)[0] !== exp) pieceMismatch++;
+        pos.makeMove(m);
+        kLocal++;
+        pathPos.set(ply + kLocal, pos.clone());
+        pathFens.push(pos.fen().split(' ')[0]);
+      }
+      if (kLocal < need) continue;
+      if (kLocal > maxLocal) maxLocal = kLocal;
+      let kCross = 0;
+      if (this.crossSeq.length > kLocal) {
+        for (const s of this.crossSeq.slice(kLocal, 8)) {
+          let m = 0;
+          try {
+            m = sanIn(pos, s);
+            if (strict && m && s.includes('x') && !pos.san(m).includes('x')) m = 0;
+          } catch {
+            m = 0;
+          }
+          if (!m) break;
+          pos.makeMove(m);
+          kCross++;
+          pathPos.set(ply + kLocal + kCross, pos.clone());
+          pathFens.push(pos.fen().split(' ')[0]);
+        }
+      }
+      let probeHits = 0;
+      if (inTries) {
+        for (const pr of this.paraProbes) {
+          const at = pathPos.get(pr.ply - 1);
+          if (!at) continue;
+          try {
+            const q = at.clone();
+            const pm = sanIn(q, pr.san);
+            if (pm) {
+              const exp = expectedPiece(pr.san);
+              const matched = !exp || q.san(pm)[0] === exp;
+              if (matched) {
+                probeHits += exp && pr.ply === ply + 1 ? 2 : 1;
+                if (pr.next) {
+                  q.makeMove(pm);
+                  const nm = sanIn(q, pr.next);
+                  const nExp = expectedPiece(pr.next);
+                  if (nm && (!nExp || q.san(nm)[0] === nExp)) probeHits += 1;
+                }
+              }
+            }
+          } catch {
+            // δεν παίζεται
+          }
+        }
+      }
+      let diagDiff = Infinity;
+      for (const d of nextDiags) for (const pf of pathFens) diagDiff = Math.min(diagDiff, placementDiff(pf, d));
+      const chkBonus = chkOk ? 2 : 0;
+      // επιστροφή στην αρχή νέας παραγράφου στον αδελφό κόμβο κύριας γραμμής (`mainTip === children[0]`, 0 παιδιά)
+      // όταν ο `cands[0]` είναι ήδη αναλυμένη αδελφή βαριάντα (όχι το τρέχον `cursor`), π.χ. `14.f4` έναντι `14.h3`
+      const waitMainSibling =
+        this.useUpcomingDiag &&
+        inTries &&
+        cands[0].parent !== this.cursor &&
+        cands[0].parent.children.length > 0 &&
+        (c.parent === this.mainTip || this.mainNodes.has(c.parent)) &&
+        !c.parent.children.length &&
+        c.parent === c.parent.parent?.children[0] &&
+        cands[0].parent.parent === c.parent.parent;
+      const waitBonus = waitMainSibling ? 2.5 : 0;
+      evals.push({ c, kLocal, tie: kCross * 1.5 + probeHits + chkBonus + waitBonus - pieceMismatch * 2.5, diagDiff, chkOk });
+    }
+    const tied = evals.filter((e) => e.kLocal === maxLocal);
+    if (!tied.length) return null;
+    if (tied.length === 1) return tied[0].c;
+    const minDiag = Math.min(...tied.map((e) => e.diagDiff));
+    const diagSplits = minDiag <= 6 && tied.some((e) => e.diagDiff >= minDiag + 3);
+    const score = (e: (typeof tied)[number]) => e.tie + (diagSplits && e.diagDiff <= minDiag + 1 ? 3 : 0);
+    const s0 = score(tied[0]);
+    let best = tied[0];
+    let bestScore = s0;
+    for (let k = 1; k < tied.length; k++) {
+      const s = score(tied[k]);
+      // απαιτείται καθαρό προβάδισμα (≥ +2) για να παρακάμψει την προτεραιότητα του `tied[0]`
+      if (s >= s0 + 2 && s > bestScore) (bestScore = s), (best = tied[k]);
+    }
+    return best.c;
   }
 
   /** Οι κόμβοι της ημικίνησης `ply` εκτός από τους `skip`, ο πιο πρόσφατος πρώτα. */
@@ -1731,19 +2116,31 @@ class Builder {
     }
     if (this.probe) for (const t of toks) if (t.k === 'move' && this.probe.moves.length < 12) this.probe.moves.push({ san: t.san, num: t.num, black: t.black });
     const isMainPara = toks.some((t) => t.k === 'move' && t.main);
+    let keepResume = false;
+    let diagramAt: GameNode | null = null;
     if (this.resume && this.bare && (this.resume.colon || /^[a-z]/.test(text))) this.cursor = this.resume.at;
     else if (this.resume && !this.bare && !label) {
       // η παράγραφος συνεχίζει τη γραμμή όπου τελείωσε η προηγούμενη («E311) 10…♖ab8 … 13.b4 a6.», διάγραμμα, «Here I
       // should not have rushed with 14.b5…»), όταν η πρώτη της κίνηση τη συνεχίζει και δεν παίζεται στην κύρια γραμμή
       const first = toks.find((t) => t.k === 'move' && t.num !== null);
       const at = this.resume.at;
-      if (first?.k === 'move' && first.num !== null && !first.main) {
+      if (imageText && this.resume.diagram && !toks.some((t) => t.k === 'move')) {
+        // καθαρή πρόζα κάτω από διάγραμμα που ταίριαξε κόμβο του δέντρου: κρατά τη θέση για την επόμενη παράγραφο
+        keepResume = true;
+      } else if (first?.k === 'move' && first.num !== null) {
         const ply = (first.num - 1) * 2 + (first.black ? 2 : 1) - this.base;
         const onMain = this.ancestorAt(this.mainTip, ply - 1) ?? this.mainAt(this.mainTip, ply - 1);
-        if (ply === at.ply + 1 && this.legal(at, first.san) && !(onMain && this.legal(onMain, first.san))) this.cursor = at;
+        if (imageText && this.resume.diagram && ply === at.ply + 1 && this.legal(at, first.san, first.check)) {
+          // ακριβές διάγραμμα κόμβου βαριάντας: προηγείται στην αναζήτηση ακόμη κι αν η πρώτη κίνηση πήρε ψευδή έντονα
+          this.cursor = at;
+          diagramAt = at;
+        } else if (!first.main && ply === at.ply + 1 && this.legal(at, first.san) && !(onMain && this.legal(onMain, first.san))) {
+          this.cursor = at;
+        }
       }
     }
-    this.resume = null;
+    if (!keepResume) this.resume = null;
+    if (diagramAt) this.hints = [diagramAt, ...this.hints];
     this.contexts = [this.cursor];
     const stack: GameNode[] = [];
     const bracketIsVar: boolean[] = [];
@@ -1821,7 +2218,7 @@ class Builder {
         return out.length < 16;
       };
       for (let j = i + 1; j < toks.length; j++) if (!take(toks[j])) return out;
-      for (const q of this.upcoming) for (const t of tokenize(q.runs, this.bare)) if (!take(t)) return out;
+      for (const q of this.upcoming) for (const t of upcomingTokens(q, this.bare)) if (!take(t)) return out;
       return out;
     };
     // κείμενο από εικόνα: η κύρια γραμμή μετά την κίνηση `i`, δηλαδή οι επόμενες έντονες κινήσεις με αριθμούς που
@@ -1912,6 +2309,8 @@ class Builder {
         this.contexts = [];
         // η ενότητα («1.41 6 Be2») γίνεται στο τέλος δική της παρτίδα
         if (section) this.sections.push({ title: SECTION_TITLE_RE.exec(text)?.slice(1, 3).join(' ') ?? section[1], node });
+      } else if (diagramAt && !placed) {
+        this.hints = [];
       }
       firstPlaced ??= node;
       placed = true;
@@ -1955,6 +2354,7 @@ class Builder {
     let afterVar = false;
     // η ετικέτα της γραμμής που διαβάζεται (το τέλος της είναι η βάση για τις υπο-ετικέτες, π.χ. «(a2)» μέσα στην «(a)»)
     let inLabel: string | null = null;
+    let altDemoted = false;
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i];
       if (t.k === 'text') {
@@ -2007,22 +2407,30 @@ class Builder {
       // κίνηση· η πρώτη μετά από διάγραμμα ορίζει ποιος παίζει
       // (η πρώτη κίνηση με αριθμό και στις επόμενες παραγράφους: «White has a weakness on b3…» και μετά «19...d4!»)
       const numbered = (q: Token): q is Extract<Token, { k: 'move' }> => q.k === 'move' && q.num !== null;
-      const firstNumbered = () => toks.slice(i + 1).find(numbered) ?? this.upcoming.map((u) => upcomingTokens(u, this.bare).find(numbered)).find(Boolean);
       // τετράγωνο της πρόζας, όχι κίνηση: «develop their bishop to b5», «pushing the d pawn to d4» (αλλιώς γινόταν «1.d4»)
       // (και σε κείμενο από εικόνα με σύμβολα κομματιών, όπου «to g3» είναι σπάνια «to ♕g3» που έχασε το σύμβολο)
       if (t.num === null && !t.main && /^[a-h][1-8]$/.test(t.san) && /\b(?:to|on|at|onto|into|from|towards|squares?)\s*$/i.test(pending)) {
         pending += t.raw;
         continue;
       }
-      const settled = this.lazy ? this.settle(t, firstNumbered()) : false;
+      let settled: boolean | 'text' = false;
+      if (this.lazy) {
+        const nextIdx = toks.findIndex((q, k) => k > i && numbered(q));
+        const nextNum = nextIdx >= 0 ? (toks[nextIdx] as Extract<Token, { k: 'move' }>) : this.upcoming.map((u) => upcomingTokens(u, this.bare).find(numbered)).find(Boolean);
+        const adjacent = nextIdx >= 0 && toks.slice(i + 1, nextIdx).every((q) => q.k === 'text' && /^[\s!?….,–—-]*$/.test(q.raw));
+        settled = this.settle(t, nextNum, adjacent);
+      }
+      if (settled === 'text') {
+        stack.length = 0;
+        last = null;
+        seq = false;
+        pending += t.raw;
+        continue;
+      }
       if (settled) {
         stack.length = 0;
         last = null;
         seq = true;
-      }
-      if (settled === 'text') {
-        pending += t.raw;
-        continue;
       }
       let ply: number | null = null;
       if (t.num !== null) ply = (t.num - 1) * 2 + (t.black ? 2 : 1) - this.base;
@@ -2089,10 +2497,12 @@ class Builder {
       if (imageText && t.main) {
         let memo: string[] | null = null;
         const near = this.ahead;
+        const from = ply + this.base;
         this.far = () => {
           if (!memo) {
             const a = mainAhead(i);
-            memo = a.length > near.length ? a : near;
+            const b = a.length || near.length ? a : lineAhead(i, from);
+            memo = b.length > near.length ? b : near;
           }
           return memo;
         };
@@ -2102,10 +2512,53 @@ class Builder {
       const joined = last !== null && !/[.!?;:]/.test(pending);
       // κίνηση της κύριας γραμμής του κεφαλαίου: πρώτα στο τέλος της (μετά από τις ενότητες A)…E) η «4.d4» συνεχίζει
       // την 3…g6 του κεφαλαίου, όχι το 4.d4 της ενότητας E) 3…♗e7)
-      let spot = t.top ? this.topSpot(ply, t.san) : null;
-      this.seq = aheadOf(i);
-      spot ??= this.where(ply, t.san, t.main, Boolean(label) || t.main || Boolean(labelNext), !stack.length && !joined);
+      const tokMain = t.main && !altDemoted;
+      let spot = t.top ? this.topSpot(ply, t.san, t.check) : null;
+      this.seq = aheadOf(i, undefined, imageText ? 8 : 4);
+      if (imageText && t.num !== null) {
+        const paraStart = !placed && !stack.length && !joined;
+        this.useUpcomingDiag = paraStart;
+        this.crossSeq = paraStart && this.seq.length < 4 ? lineAhead(i, ply + this.base).slice(0, 8) : [];
+        const probes: Array<{ ply: number; san: string; next?: string }> = [];
+        // επόμενες αριθμημένες κινήσεις της ίδιας παραγράφου στο ίδιο επίπεδο παρενθέσεων (μόνο προς τα εμπρός)
+        let pDepth = 0;
+        for (let j = i + 1; j < toks.length && probes.length < 4; j++) {
+          const q = toks[j];
+          if (q.k === 'open') pDepth++;
+          else if (q.k === 'close') pDepth = Math.max(0, pDepth - 1);
+          else if (pDepth === 0 && q.k === 'move' && q.num !== null) {
+            const qPly = plyOf(q)! - this.base;
+            if (qPly <= ply) break;
+            if (qPly <= ply + 6) probes.push({ ply: qPly, san: q.san, next: aheadOf(j)[0] });
+          }
+        }
+        // μόνο στην αρχή νέας παραγράφου: probes από τις επόμενες παραγράφους (π.χ. ετικέτες a)/b) 16.h3)
+        if (paraStart) {
+          for (let u = 0; u < Math.min(4, this.upcoming.length) && probes.length < 4; u++) {
+            const up = this.upcoming[u];
+            if (up.diagram) continue;
+            const ut = upcomingTokens(up, this.bare);
+            for (let j = 0; j < ut.length && probes.length < 4; j++) {
+              const q = ut[j];
+              if (q.k === 'move' && q.num !== null) {
+                if (!tokMain && q.main) break;
+                const qPly = plyOf(q)! - this.base;
+                if (qPly > ply && qPly <= ply + 6) {
+                  const nx = ut.slice(j + 1).find((x): x is Extract<Token, { k: 'move' }> => x.k === 'move');
+                  probes.push({ ply: qPly, san: q.san, next: nx?.san });
+                  break;
+                }
+              }
+            }
+          }
+        }
+        this.paraProbes = probes;
+      }
+      spot ??= this.where(ply, t.san, tokMain, Boolean(label) || tokMain || Boolean(labelNext), !stack.length && !joined, false, t.check);
       this.seq = [];
+      this.crossSeq = [];
+      this.paraProbes = [];
+      this.useUpcomingDiag = false;
       this.ahead = [];
       this.far = undefined;
       if (!t.main && !(mention && mention.ply === ply - 1) && nextIsSeq(i)) {
@@ -2121,7 +2574,7 @@ class Builder {
         // take back the pawn with 27...♖d3† 28.♔e2»), αν η σειρά παίζεται εκεί περισσότερο, ή το ίδιο και στην ίδια πρόταση
         // (η θέση της αναφοράς: όπου παίζεται περισσότερο η σειρά που ακολουθεί)
         this.seq = [t.san, ...aheadOf(i)];
-        const m0 = this.where(mention.ply, mention.tok.san, false, false, !stack.length);
+        const m0 = this.where(mention.ply, mention.tok.san, false, false, !stack.length, false, mention.tok.check);
         this.seq = [];
         const near = !/[.!?;:]/.test(gapAfter(mention));
         // (η σύγκριση με τη γραμμή πέρα από αγκύλες και σχόλια· ισοπαλία: στην ίδια πρόταση, ή η κίνηση υπάρχει ήδη στη
@@ -2132,7 +2585,7 @@ class Builder {
         // (αναφορά σε κίνηση που υπάρχει ήδη, «9...Bd7 also clears the c-file, so that 10 Nc3? …»: μόνο η θέση της
         // συνέχειας· το κείμενο με την αναφορά μένει μπροστά της)
         const known = fits && sp && m0 ? m0.parent.children.find((c) => c.move === m0.move) : undefined;
-        if (known) spot = { parent: known, move: this.legal(known, t.san) };
+        if (known) spot = { parent: known, move: this.legal(known, t.san, t.check) };
         else if (fits && m0) {
           const after = pending.slice(mention.end);
           pending = pending.slice(0, mention.start);
@@ -2141,7 +2594,7 @@ class Builder {
           last = n0;
           pending = after;
           before = n0;
-          spot = this.where(ply, t.san, false, false, !stack.length);
+          spot = this.where(ply, t.san, false, false, !stack.length, false, t.check);
         }
       }
       mention = null;
@@ -2149,7 +2602,7 @@ class Builder {
       // «6 222 cxd4», «022 ♗g7»)· μπαίνει αμέσως μετά το τέλος της κύριας γραμμής, αν παίζεται εκεί και η επόμενη
       // αριθμημένη κίνηση της κύριας γραμμής τη συνεχίζει
       if (!spot && imageText && t.main && t.num !== null && ply !== this.mainTip.ply + 1) {
-        const m = this.legal(this.mainTip, t.san);
+        const m = this.legal(this.mainTip, t.san, t.check);
         let nx: Extract<Token, { k: 'move' }> | undefined;
         for (let j = i + 1; j < toks.length && !nx; j++) {
           const q = toks[j];
@@ -2182,7 +2635,7 @@ class Builder {
           if (fill) {
             before = put({ parent: anchor, move: fill }, before, t.main);
             last = before;
-            spot = this.where(at, t.san, t.main, true, !stack.length, true);
+            spot = this.where(at, t.san, t.main, true, !stack.length, true, t.check);
             if (spot) ply = at;
           }
         }
@@ -2192,7 +2645,7 @@ class Builder {
       const prevTok = i >= 2 && toks[i - 1].k === 'text' && !toks[i - 1].raw.trim() ? toks[i - 2] : null;
       const glued = prevTok?.k === 'move' && last !== null && last.san.replace(/[+#!?]/g, '') === prevTok.san.replace(/[+#!?]/g, '');
       if (!spot && t.num !== null && last && glued && !pending.trim() && ply === last.ply + 3) {
-        const m = this.legal(last, t.san);
+        const m = this.legal(last, t.san, t.check);
         const nx = aheadOf(i)[0];
         if (m && nx && this.legalAfter(last, m, nx)) {
           spot = { parent: last, move: m };
@@ -2205,8 +2658,28 @@ class Builder {
         if (path) {
           let at = this.game.root;
           for (const s of path) at = this.play(at, s.move, true);
-          const m = this.legal(at, t.san);
+          const m = this.legal(at, t.san, t.check);
           if (m) spot = { parent: at, move: m };
+        }
+      }
+      // κείμενο από εικόνα: χαμένο 1ο ψηφίο αριθμού κίνησης («26...Kh8» → «6...Kh8», «29...Bxe5» → «9...Bxe5»):
+      // αν `10+n` / `20+n` / `30+n` ... ταιριάζει ακριβώς στο `cursor.ply + 1` ή `mainTip.ply + 1` και παίζεται εκεί με τη συνέχειά της
+      if (!spot && imageText && t.num !== null && t.num >= 1 && t.num <= 9) {
+        const anchors = this.cursor === this.mainTip ? [this.cursor] : [this.cursor, this.mainTip];
+        for (const a of anchors) {
+          const expPly = a.ply + 1;
+          const absPly = expPly + this.base;
+          const expNum = Math.ceil(absPly / 2);
+          const expBlack = absPly % 2 === 0;
+          if (expNum < 10 || expNum % 10 !== t.num || expBlack !== t.black) continue;
+          const m = this.legal(a, t.san, t.check);
+          if (!m) continue;
+          const nx = aheadOf(i, absPly)[0];
+          if ((nx && this.legalAfter(a, m, nx)) || (t.main && a === this.mainTip)) {
+            spot = { parent: a, move: m };
+            ply = expPly;
+            break;
+          }
         }
       }
       // βαριάντα που ξεκινά από άλλο σημείο της ανάλυσης: εκεί όπου παίζονται τουλάχιστον 3 κινήσεις της στη σειρά
@@ -2228,7 +2701,22 @@ class Builder {
         seq = false;
         continue;
       }
-      const node = put(spot, before, t.main);
+      // κείμενο από εικόνα: ψευδώς έντονη εναλλακτική (εκτός παρενθέσεων) στην ίδια ημικίνηση όπου το `mainTip`
+      // περιμένει ακόμη απάντηση (0 παιδιά), ή μετά από εισαγωγική φράση βαριάντας («Instead…», «because of:», «also»),
+      // μένει βαριάντα και δεν κλέβει την κύρια γραμμή από υπάρχουσα κίνηση
+      if (imageText && !stack.length && !label && !labelNext && tokMain) {
+        if (spot.parent.children[0] === this.mainTip && !this.mainTip.children.length && spot.parent.children[0].move !== spot.move) altDemoted = true;
+        else if (
+          spot.parent.children.length > 0 &&
+          spot.parent.children[0].move !== spot.move &&
+          (/\b(?:because of|instead(?:\s+[^.;!?]{0,40})?|also|for example|e\.g\.|fails to|could have(?:\s+[^.;!?]{0,30})?|more prudent(?:\s+[^.;!?]{0,25})?|went wrong with|rather than|as in|such as)\s*:?\s*$/i.test(pending) ||
+            (!placed && !pending.trim() && this.prevVarIntro))
+        ) {
+          altDemoted = true;
+        }
+      }
+      const keepMain = t.main && !altDemoted;
+      const node = put(spot, before, keepMain);
       if (t.top) this.topTip = node;
       this.after(node, t, ply);
       // βιβλίο χωρίς έντονα για την κύρια γραμμή (OCR των Windows): μία εναλλακτική κίνηση και μετά σχόλιο («6 d3 is correct»)
@@ -2247,7 +2735,7 @@ class Builder {
         if (l && this.descends(node, l.first)) l.end = node;
       }
     }
-    this.tail = (this.bare || ocrText || letterCipher) && seq && !stack.length && !pending.trim() && !isMainPara;
+    this.tail = (this.bare || ocrText || letterCipher || imageText) && seq && !stack.length && !pending.trim() && !isMainPara;
     // ό,τι έμεινε: στην τελευταία κίνηση της παραγράφου ή στον κόμβο όπου βρισκόμαστε
     while (stack.length) this.cursor = stack.pop()!;
     if (pending.trim()) {
@@ -2255,6 +2743,7 @@ class Builder {
       else this.addComment(this.cursor, pending);
     }
     this.hints = [];
+    this.prevVarIntro = imageText && /\b(?:because of|for example|fails to|instead|as in|such as)\s*:\s*$/i.test(text);
     if (isMainPara) {
       if (!this.mainNodes.has(this.cursor)) this.resume = { at: this.cursor, colon: /:\s*$/.test(text) };
       this.cursor = this.mainTip;
@@ -2320,8 +2809,58 @@ class Builder {
     if (hit) this.cursor = hit;
   }
 
+  /**
+   * Κείμενο από εικόνα: σε κάθε διακλάδωση όπου η πρώτη κίνηση (`children[0]`) μπήκε ως `mainNodes` από μεμονωμένο
+   * ψεύτικο bold (1–2 bold κόμβοι βάθος), ενώ αδελφή κίνηση έχει ξεκάθαρα βαθύτερη, συνεχή κύρια γραμμή
+   * (≥ 3 bold κόμβοι και ≥ 2× της πρώτης), προωθεί την αληθινή κύρια γραμμή στη θέση `children[0]`.
+   */
+  reconcileMainline(): void {
+    if (!imageText) return;
+    const memo = new Map<GameNode, number>();
+    const boldDepth = (n: GameNode): number => {
+      const hit = memo.get(n);
+      if (hit !== undefined) return hit;
+      let best = 0;
+      for (const c of n.children) {
+        const d = boldDepth(c);
+        if (d > best) best = d;
+      }
+      const res = (this.mainNodes.has(n) ? 1 : 0) + best;
+      memo.set(n, res);
+      return res;
+    };
+    const walk = (n: GameNode) => {
+      if (n.children.length >= 2) {
+        const first = n.children[0];
+        if (this.mainNodes.has(first)) {
+          const d0 = boldDepth(first);
+          if (d0 <= 2) {
+            let best = first;
+            let bestD = d0;
+            for (let k = 1; k < n.children.length; k++) {
+              const c = n.children[k];
+              if (!this.mainNodes.has(c)) continue;
+              const dk = boldDepth(c);
+              if (dk >= 3 && dk >= d0 * 2 && dk > bestD) {
+                best = c;
+                bestD = dk;
+              }
+            }
+            if (best !== first) {
+              n.children.splice(n.children.indexOf(best), 1);
+              n.children.unshift(best);
+            }
+          }
+        }
+      }
+      for (const c of n.children) walk(c);
+    };
+    walk(this.game.root);
+  }
+
   /** Όπου η πρώτη συνέχεια είναι μία κίνηση χωρίς τίποτε μετά, ενώ μια άλλη αναλύεται, πρώτη γίνεται η αναλυμένη. */
   promoteLines(): void {
+    this.reconcileMainline();
     const size = (n: GameNode): number => n.children.reduce((s, c) => s + 1 + size(c), 0);
     const walk = (n: GameNode) => {
       const first = n.children[0];
@@ -2413,7 +2952,8 @@ function cleanComment(s: string): string {
     .replace(/[¢£¤¥¦]/g, (c) => FIGURINES_CB[c])
     .replace(/†/g, '+')
     .replace(/‡/g, '#')
-    .replace(/[²³μµ÷]/g, (c) => ({ '²': '⩲', '³': '⩱', μ: '∓', µ: '∓', '÷': '∞' })[c] ?? c)
+    .replace(/[²³÷]/g, (c) => ({ '²': '⩲', '³': '⩱', '÷': '∞' })[c] ?? c)
+    .replace(/(?<!\p{Script=Greek})[μµ](?!\p{Script=Greek})/gu, '∓')
     .replace(/[{}]/g, (c) => (c === '{' ? '(' : ')'))
     .replace(/\s+/g, ' ')
     // (όχι πριν από τα «...» μιας μαύρης κίνησης: «idea is ...Nh4»)
@@ -2748,6 +3288,10 @@ const TOC_RE = /^(table of contents|contents|spis treści|περιεχόμενα
 const SKIP_RE = /^(chapter guide|show in text mode|show\/hide solution|show\/hide|solution)$/i;
 /** Γραμμή παικτών πριν από παρτίδα: «Kochiev — Ivanov USSR 1976», «B. Schneider – Kirst, Porz 1992» */
 const PLAYERS_RE = /^((?:[A-Z][\p{L}'.]*\.?\s)?[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?)([A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$/u;
+/** Κεφαλίδα αριθμημένου παραδείγματος σε βιβλίο από εικόνα («6.1 Alpha-Beta City 1924», και με σφιχτή παύλα χωρίς κενά) */
+const DECIMAL_NAME_SRC = String.raw`(?:(?:[A-Z]\.){1,2}\s?)?(?:(?:Van|Von|De|Di|Del|La|Le|El)\s+(?:den\s+|der\s+|de\s+)?)?\p{Lu}[\p{L}'.]{1,22}`;
+const DECIMAL_EXAMPLE_RE = new RegExp(String.raw`^[▶▸•]?\s*(\d{1,3}\.\d{1,2})\s+(${DECIMAL_NAME_SRC})\s*[-–—]\s*(${DECIMAL_NAME_SRC})(?:\s+(.*?))?(?:,?\s*((?:1[89]|20)\d\d(?:\/\d\d)?))?\.?$`, 'u');
+const NON_PLAYER_WORD_RE = /^(?:semi|anti|king|queen|rook|bishop|knight|pawn|white|black|open|closed|half|wave|counter|endgame|middlegame|opening|main|side|double|passed|isolated|hanging|backward|weak|strong|good|bad|light|dark|short|long|center|centre|file|rank|line|move|play|attack|defence|defense|structure|formation|technique|chapter|part|section|example|study|diagram|position)$/i;
 const EXERCISE_HEAD_RE =/^[^\d[\]]{2,40},\s?[A-ZΑ-Ω][^\d]{0,4}\s?[–-]\s?[^\d[\]]{2,40}(,\s?[A-ZΑ-Ω][^\d]{0,4})?$/;
 
 /** Μετρήσεις ενός δέντρου. */
@@ -2825,6 +3369,10 @@ const BARE_FIRST_MOVE_RE = /(?:^|\s)\d{1,3}\s?(?:\.(?:\s?\.\.)?|…)?\s?(?:[KQRB
 const FIRST_MOVE_RE = /(?:^|\s)\d{1,3}\s?\.(?:\s?\.\.|…)?\s?(?:[KQRBN-¢£¤¥¦-♔-♟]\s?[a-h1-8]?x?[a-h][1-8]|[a-h]x?[a-h]?[1-8]|O-O|0-0)/;
 /** Το τέλος της επικεφαλίδας μιας λύσης («Capablanca – Mieses, Bad Kissingen 1928»): μετά τη χρονιά. */
 const HEAD_END_RE = /^[^\d]{2,80}?\s[–—-]\s?[^\d]{2,80}?,[^\d]*?(?:\(\d{1,2}[^)]*\)[^\d]*?)?\b(?:1[5-9]|20)\d\d\b\.?/;
+/** Ίδια κεφαλίδα από εικόνα όπου το OCR έσπασε τη χρονιά («201 1»): μόνο χωρίς τελεία κίνησης μετά. */
+const HEAD_END_IMG_RE = /^[^\d]{2,80}?\s[–—-]\s?[^\d]{2,80}?,[^\d]*?(?:\(\d{1,2}[^)]*\)[^\d]*?)?\b(?:(?:1[5-9]|20)\d\d|(?:1[89]\d|20[0-2])\s+\d(?!\s*\.))\b\.?/;
+/** Ένωση σπασμένης τετραψήφιας χρονιάς («Sunny Bay 201 1») αυστηρά σε κεφαλίδα από εικόνα (ποτέ πριν από τελεία κίνησης). */
+const fixSplitYear = (s: string): string => (imageText ? s.replace(/([\p{L})],?\s+)(1[89]\d|20[0-2])\s+(\d)(?!\s*\.)\b/gu, '$1$2$3') : s);
 
 /** «Jose Raul Capablanca – T.A. Carter, Saint Louis (simul) 1909» → παίκτες, τόπος, χρονιά. */
 const NAME_PARTICLE_RE = /^(?:van|von|de|der|den|da|di|du|le|la|ter|ten|dos|del|della|zu)$/i;
@@ -2843,7 +3391,7 @@ export function pgnName(name: string): string {
 }
 
 export function exerciseHeaders(head: string): { white: string; black: string; site: string; year: string } {
-  const t = head.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim();
+  const t = fixSplitYear(head.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim());
   const m = /^(.+?)\s[–—-]\s?([^,]+?)(?:,\s*(.*?))?(?:,?\s*\b((?:1[5-9]|20)\d\d)\b)?\.?$/.exec(t);
   if (!m || m[1].length > 60 || /\d\s?\.\s?[a-hKQRBNO]/.test(t)) return { white: '', black: '', site: '', year: '' };
   return { white: pgnName(m[1]), black: pgnName(m[2]), site: (m[3] ?? '').trim(), year: m[4] ?? '' };
@@ -2865,7 +3413,7 @@ export function gameHeadOf(p: BookParagraph): { white: string; black: string; wh
   if (!w || !b) return null;
   const moves = (from: number) => /^\d{1,3}\s?\./.test(normalizeBookText(p.text.slice(from).trimStart()));
   // (μετά τον τόπο και τη χρονιά μπορεί να ακολουθεί εισαγωγή σε πρόζα πριν από τις κινήσεις)
-  const s = starts.length >= 2 ? SITE_LINE_RE.exec(line(2)) : null;
+  const s = starts.length >= 2 ? SITE_LINE_RE.exec(fixSplitYear(line(2))) : null;
   const end = s ? (starts[2] ?? p.text.length) : moves(starts[1] ?? p.text.length) ? (starts[1] ?? p.text.length) : -1;
   if (end < 0 || /^\d/.test(line(1))) return null;
   const site = s ? s[1].trim() : '';
@@ -2892,15 +3440,15 @@ export function numberedGameHead(p: BookParagraph, next?: BookParagraph, after?:
   if (!pair) return null;
   const out = (site: RegExpExecArray, end: number, skip: number) => ({ white: pair[1].trim(), black: pair[2].trim(), site: site[1].trim(), year: site[2], end, skip });
   if (starts.length >= 2) {
-    const s = SITE_LINE_RE.exec(line(1));
+    const s = SITE_LINE_RE.exec(fixSplitYear(line(1)));
     return s && fromOne(p.text.slice(starts[1])) ? out(s, starts[1], 0) : null;
   }
   if (starts.length === 1) {
     // (οι παίκτες και ο τόπος μαζί, οι κινήσεις στην επόμενη παράγραφο)
-    const s = SITE_LINE_RE.exec(line(1));
+    const s = SITE_LINE_RE.exec(fixSplitYear(line(1)));
     return s && next && !next.heading && fromOne(next.text) ? out(s, p.text.length, 0) : null;
   }
-  const s = next && !next.heading && !next.diagram ? SITE_LINE_RE.exec(next.text.trim()) : null;
+  const s = next && !next.heading && !next.diagram ? SITE_LINE_RE.exec(fixSplitYear(next.text.trim())) : null;
   if (!s || s[1].length > 60) return null;
   return after && !after.heading && fromOne(after.text) ? out(s, p.text.length, 1) : null;
 }
@@ -3005,11 +3553,13 @@ function firstMoveFits(d: BookDiagram, text: string, bare: boolean): boolean | n
   if (!t) return null;
   const sides: Array<'w' | 'b'> = t.num !== null ? [t.black ? 'b' : 'w'] : ['w', 'b'];
   return sides.some((side) => {
+    const num = t.num ?? 1;
     try {
-      return sanIn(Position.fromFen(diagramFen(d.placement, side, t.num ?? 1)), t.san) !== 0;
+      if (sanIn(Position.fromFen(diagramFen(d.placement, side, num)), t.san) !== 0) return true;
     } catch {
-      return false;
+      // δοκιμή εφεδρικού en passant πιο κάτω
     }
+    return epDiagramFen(d.placement, side, num, t.san) !== null;
   });
 }
 
@@ -3095,9 +3645,11 @@ function repeatsTitle(paras: BookParagraph[], d: number, rest: string): boolean 
 
 /** Τα επώνυμα των δύο παικτών μιας επικεφαλίδας ή λεζάντας («S. Savchenko – Svidler, Kjellerup 1993» → «savchenko|svidler»). */
 function playersKey(text: string): string {
-  const m = /^\s*(?:\d{1,3}[.)]\s*)?(.+?)\s[–—-]\s*([^,]+)/.exec(text.replace(/\s+/g, ' '));
+  // (από εικόνα: κολλημένα ονόματα, «FirstSecond» -> «First Second», όπως στο `pgnName`)
+  const s = (imageText ? text.replace(/(\p{Lu}\p{Ll}{3,})(?=\p{Lu}\p{Ll}{2,})/gu, '$1 ') : text).replace(/\s+/g, ' ');
+  const m = /^\s*(?:\d{1,3}[.)]\s*)?(.+?)\s[–—-]\s*([^,]+)/.exec(s);
   if (!m) return '';
-  const last = (s: string) => (s.trim().split(' ').pop() ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
+  const last = (x: string) => (x.trim().split(' ').pop() ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
   const a = last(m[1]);
   const b = last(m[2]);
   return a.length >= 3 && b.length >= 3 ? `${a}|${b}` : '';
@@ -3198,7 +3750,8 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
       const moveFirst = /^(?:\d{1,3}\s?\.|[KQRBN¢£¤¥¦♔-♟]\s?x?[a-h1-8]|[a-h]x?[a-h]?[1-8]|O-O|0-0)/.test(rest);
       // «29. Qg7+» μπορεί να είναι και η κίνηση 29 της προηγούμενης λύσης: δεκτό μόνο ως ο επόμενος αριθμός ή με «)» / «:»
       const plausible = !moveFirst || m[2] === ')' || m[2] === ':' || Number(m[1]) === lastLabel + 1 || /^\d{1,3}\s?\./.test(rest);
-      const mv = moveFirst ? { index: 0 } : (HEAD_END_RE.exec(rest)?.[0] ? { index: HEAD_END_RE.exec(rest)![0].length } : (FIRST_MOVE_RE.exec(rest) ?? (m === code ? BARE_FIRST_MOVE_RE.exec(rest) : null)));
+      const headEnd = (HEAD_END_RE.exec(rest) ?? (imageText ? HEAD_END_IMG_RE.exec(rest) : null))?.[0];
+      const mv = moveFirst ? { index: 0 } : (headEnd ? { index: headEnd.length } : (FIRST_MOVE_RE.exec(rest) ?? (m === code ? BARE_FIRST_MOVE_RE.exec(rest) : null)));
       const at = mv ? mv.index : rest.length;
       const head = rest.slice(0, at).trim();
       const sol = rest.slice(at);
@@ -3418,6 +3971,163 @@ const boardDiff = (a: Int8Array, b: Int8Array): number => {
   return d;
 };
 
+/** Ενώνει κομμάτια της ίδιας ομάδας (κεφάλαιο ή παρτίδα) όταν η αρχική θέση ενός κομματιού υπάρχει ή γεφυρώνεται (ως 3 ημικινήσεις) σε άλλο. */
+function joinGroup(gs: Game[], gone: Set<Game>, opts: { keepResult?: boolean; clearIntro?: boolean } = {}): number {
+  const base = gs.find((g) => g.isStandardStart) ?? gs[0];
+  const key = (fen: string) => fen.split(' ').slice(0, 2).join(' ');
+  const at = new Map<string, GameNode[]>();
+  const pool: Array<{ n: GameNode; owner: Game; board: Int8Array }> = [];
+  const add = (n: GameNode, owner: Game) => {
+    const k = key(n.fen);
+    at.set(k, [...(at.get(k) ?? []), n]);
+    scratch.setFen(n.fen);
+    pool.push({ n, owner, board: scratch.board.slice() });
+  };
+  const owners = new Map<GameNode, Game>();
+  const index = (n: GameNode, owner: Game) => {
+    add(n, owner);
+    owners.set(n, owner);
+    for (const c of n.children) index(c, owner);
+  };
+  // (`san`: η θέση του κομματιού διαφέρει λίγο, διάγραμμα διαβασμένο λάθος· οι κινήσεις ξαναβρίσκονται από το SAN τους)
+  const sanMove = (at: GameNode, san: string): number => {
+    const pos = scratch;
+    pos.setFen(at.fen);
+    const m = pos.parseSan(san);
+    return m && pos.legalMoves().includes(m) ? m : 0;
+  };
+  const merge = (src: GameNode, dst: GameNode, owner: Game, san = false) => {
+    if (src.comment && !dst.comment.includes(src.comment)) dst.comment = dst.comment ? `${dst.comment} ${src.comment}` : src.comment;
+    for (const c of src.children) {
+      const move = san ? sanMove(dst, c.san) : c.move;
+      if (!move) continue;
+      let n = dst.children.find((x) => x.move === move);
+      if (!n) {
+        n = owner.addMove(dst, move);
+        Object.assign(n, { preComment: c.preComment, nags: [...c.nags], shapes: [...c.shapes] });
+        add(n, owner);
+        owners.set(n, owner);
+      } else if (c.preComment && !n.preComment.includes(c.preComment)) n.preComment = n.preComment ? `${n.preComment} ${c.preComment}` : c.preComment;
+      const l = nodeLabel.get(c);
+      if (l && !nodeLabel.has(n)) nodeLabel.set(n, l);
+      merge(c, n, owner, san);
+    }
+  };
+  const absorb = (g: Game, dst: GameNode, san = false) => {
+    const owner = owners.get(dst)!;
+    merge(g.root, dst, owner, san);
+    if (opts.keepResult && owner.headers.Result === '*' && g.headers.Result && g.headers.Result !== '*') owner.headers.Result = g.headers.Result;
+    gone.add(g);
+  };
+  // από κόμβο της ομάδας ως τη θέση σε ως `depth` ημικινήσεις (κάθε κίνηση αλλάζει ως 2 τετράγωνα, το ροκέ 4)· πρώτα
+  // οι πιο πρόσφατοι κόμβοι, που είναι κοντά στο κείμενο του διαγράμματος
+  const bridge = (want: Position, depth: number, ok: (n: GameNode) => boolean): GameNode | null => {
+    for (let i = pool.length - 1; i >= 0; i--) {
+      const { n, owner, board } = pool[i];
+      if (boardDiff(board, want.board) > depth * 2 + 2 || !ok(n)) continue;
+      const pos = scratch;
+      pos.setFen(n.fen);
+      const path: number[] = [];
+      const go = (d: number): boolean => {
+        const left = boardDiff(pos.board, want.board);
+        if (d > 0 && !left && pos.turn === want.turn) return true;
+        if (d === depth || left > (depth - d) * 2 + 2) return false;
+        for (const m of pos.legalMoves()) {
+          // (κινείται μόνο κομμάτι που δεν είναι ήδη όπως στη θέση-στόχο: χωρίς αυτό ~10″ ανά ανάλυση)
+          if (pos.board[m & 0x7f] === want.board[m & 0x7f]) continue;
+          pos.makeMove(m);
+          path.push(m);
+          const hit = go(d + 1);
+          pos.unmakeMove();
+          if (hit) return true;
+          path.pop();
+        }
+        return false;
+      };
+      if (!go(0)) continue;
+      let x = n;
+      for (const m of path) {
+        const had = x.children.find((c) => c.move === m);
+        x = had ?? owner.addMove(x, m);
+        if (!had) {
+          add(x, owner);
+          owners.set(x, owner);
+        }
+      }
+      return x;
+    }
+    return null;
+  };
+  // (όχι στο ίδιο το κομμάτι, ούτε σε κομμάτι που έχει ήδη μπει σε άλλο δέντρο)
+  const find = (g: Game): GameNode | null => {
+    const ok = (n: GameNode) => owners.get(n) !== g && !gone.has(owners.get(n)!);
+    const same = at.get(key(g.root.fen)) ?? [];
+    for (let i = same.length - 1; i >= 0; i--) if (ok(same[i])) return same[i];
+    const want = Position.fromFen(g.root.fen);
+    for (let d = 1; d <= 3; d++) {
+      const n = bridge(want, d, ok);
+      if (n) return n;
+    }
+    return null;
+  };
+  // διάγραμμα με ένα κομμάτι διαβασμένο λάθος (ως 2 τετράγωνα): η θέση του δέντρου που διαφέρει τόσο, αν είναι μία, και
+  // μόνο αν όλες οι κινήσεις του κομματιού παίζονται από εκεί
+  const misread = (g: Game): GameNode | null => {
+    const want = Position.fromFen(g.root.fen);
+    let best: GameNode | null = null;
+    for (const { n, board } of pool) {
+      const d = boardDiff(board, want.board);
+      if (!d || d > 2 || owners.get(n) === g || gone.has(owners.get(n)!) || n.fen.split(' ')[1] !== g.root.fen.split(' ')[1]) continue;
+      if (best && best.fen.split(' ')[0] !== n.fen.split(' ')[0]) return null;
+      best ??= n;
+    }
+    const fits = (src: GameNode, at: GameNode): boolean =>
+      src.children.every((c) => {
+        const m = sanMove(at, c.san);
+        if (!m) return false;
+        const x = new GameNode();
+        scratch.setFen(at.fen);
+        scratch.makeMove(m);
+        x.fen = scratch.fen();
+        return fits(c, x);
+      });
+    return best && g.root.children.length && fits(g.root, best) ? best : null;
+  };
+  index(base.root, base);
+  let joined = 0;
+  const left: Game[] = [];
+  for (const g of gs) {
+    if (g === base) continue;
+    const n = find(g);
+    if (!n) {
+      index(g.root, g);
+      left.push(g);
+      continue;
+    }
+    absorb(g, n);
+    joined++;
+  }
+  // (ξανά όσα έμειναν: η θέση τους μπορεί να ήρθε με κομμάτι που ακολουθεί στο βιβλίο)
+  for (let again = true; again; ) {
+    again = false;
+    for (const g of left) {
+      const n = gone.has(g) ? null : find(g);
+      if (!n) continue;
+      absorb(g, n);
+      joined++;
+      again = true;
+    }
+  }
+  for (const g of left) {
+    const n = gone.has(g) ? null : misread(g);
+    if (!n) continue;
+    absorb(g, n, true);
+    joined++;
+  }
+  if (opts.clearIntro) for (const g of left) if (!gone.has(g) && g.headers.Black === 'Εισαγωγή' && !g.isStandardStart) g.headers.Black = 'Από διάγραμμα';
+  return joined;
+}
+
 /**
  * Κεφάλαια με «Variation Index» (`variationIndexFrame`): κάθε κεφάλαιο ΕΝΑ δέντρο, όπως στο ψηφιακό βιβλίο, όχι ~18 κομμάτια (κάθε διάγραμμα
  * που δεν «έδενε» με τη γραμμή άνοιγε νέο). Με τη σειρά του βιβλίου, κάθε κομμάτι του κεφαλαίου μπαίνει στο δέντρο όπου
@@ -3433,158 +4143,7 @@ function joinChapters(games: Game[]): number {
   }
   const gone = new Set<Game>();
   const joinedIn = new Map<string, Game[]>();
-  for (const [no, gs] of groups) {
-    const base = gs.find((g) => g.isStandardStart) ?? gs[0];
-    const key = (fen: string) => fen.split(' ').slice(0, 2).join(' ');
-    const at = new Map<string, GameNode[]>();
-    const pool: Array<{ n: GameNode; owner: Game; board: Int8Array }> = [];
-    const add = (n: GameNode, owner: Game) => {
-      const k = key(n.fen);
-      at.set(k, [...(at.get(k) ?? []), n]);
-      scratch.setFen(n.fen);
-      pool.push({ n, owner, board: scratch.board.slice() });
-    };
-    const owners = new Map<GameNode, Game>();
-    const index = (n: GameNode, owner: Game) => {
-      add(n, owner);
-      owners.set(n, owner);
-      for (const c of n.children) index(c, owner);
-    };
-    // (`san`: η θέση του κομματιού διαφέρει λίγο, διάγραμμα διαβασμένο λάθος· οι κινήσεις ξαναβρίσκονται από το SAN τους)
-    const sanMove = (at: GameNode, san: string): number => {
-      const pos = scratch;
-      pos.setFen(at.fen);
-      const m = pos.parseSan(san);
-      return m && pos.legalMoves().includes(m) ? m : 0;
-    };
-    const merge = (src: GameNode, dst: GameNode, owner: Game, san = false) => {
-      if (src.comment && !dst.comment.includes(src.comment)) dst.comment = dst.comment ? `${dst.comment} ${src.comment}` : src.comment;
-      for (const c of src.children) {
-        const move = san ? sanMove(dst, c.san) : c.move;
-        let n = dst.children.find((x) => x.move === move);
-        if (!n) {
-          n = owner.addMove(dst, move);
-          Object.assign(n, { preComment: c.preComment, nags: [...c.nags], shapes: [...c.shapes] });
-          add(n, owner);
-          owners.set(n, owner);
-        } else if (c.preComment && !n.preComment.includes(c.preComment)) n.preComment = n.preComment ? `${n.preComment} ${c.preComment}` : c.preComment;
-        const l = nodeLabel.get(c);
-        if (l && !nodeLabel.has(n)) nodeLabel.set(n, l);
-        merge(c, n, owner, san);
-      }
-    };
-    // από κόμβο του κεφαλαίου ως τη θέση σε ως `depth` ημικινήσεις (κάθε κίνηση αλλάζει ως 2 τετράγωνα, το ροκέ 4)· πρώτα
-    // οι πιο πρόσφατοι κόμβοι, που είναι κοντά στο κείμενο του διαγράμματος
-    const bridge = (want: Position, depth: number, ok: (n: GameNode) => boolean): GameNode | null => {
-      for (let i = pool.length - 1; i >= 0; i--) {
-        const { n, owner, board } = pool[i];
-        if (boardDiff(board, want.board) > depth * 2 + 2 || !ok(n)) continue;
-        const pos = scratch;
-        pos.setFen(n.fen);
-        const path: number[] = [];
-        const go = (d: number): boolean => {
-          const left = boardDiff(pos.board, want.board);
-          if (d > 0 && !left && pos.turn === want.turn) return true;
-          if (d === depth || left > (depth - d) * 2 + 2) return false;
-          for (const m of pos.legalMoves()) {
-            // (κινείται μόνο κομμάτι που δεν είναι ήδη όπως στη θέση-στόχο: χωρίς αυτό ~10″ ανά ανάλυση)
-            if (pos.board[m & 0x7f] === want.board[m & 0x7f]) continue;
-            pos.makeMove(m);
-            path.push(m);
-            const ok = go(d + 1);
-            pos.unmakeMove();
-            if (ok) return true;
-            path.pop();
-          }
-          return false;
-        };
-        if (!go(0)) continue;
-        let x = n;
-        for (const m of path) {
-          const had = x.children.find((c) => c.move === m);
-          x = had ?? owner.addMove(x, m);
-          if (!had) {
-            add(x, owner);
-            owners.set(x, owner);
-          }
-        }
-        return x;
-      }
-      return null;
-    };
-    // (όχι στο ίδιο το κομμάτι, ούτε σε κομμάτι που έχει ήδη μπει σε άλλο δέντρο)
-    const find = (g: Game): GameNode | null => {
-      const ok = (n: GameNode) => owners.get(n) !== g && !gone.has(owners.get(n)!);
-      const same = at.get(key(g.root.fen)) ?? [];
-      for (let i = same.length - 1; i >= 0; i--) if (ok(same[i])) return same[i];
-      const want = Position.fromFen(g.root.fen);
-      for (let d = 1; d <= 3; d++) {
-        const n = bridge(want, d, ok);
-        if (n) return n;
-      }
-      return null;
-    };
-    // διάγραμμα με ένα κομμάτι διαβασμένο λάθος (ως 2 τετράγωνα): η θέση του δέντρου που διαφέρει τόσο, αν είναι μία, και
-    // μόνο αν όλες οι κινήσεις του κομματιού παίζονται από εκεί
-    const misread = (g: Game): GameNode | null => {
-      const want = Position.fromFen(g.root.fen);
-      let best: GameNode | null = null;
-      for (const { n, board } of pool) {
-        const d = boardDiff(board, want.board);
-        if (!d || d > 2 || owners.get(n) === g || gone.has(owners.get(n)!) || n.fen.split(' ')[1] !== g.root.fen.split(' ')[1]) continue;
-        if (best && best.fen.split(' ')[0] !== n.fen.split(' ')[0]) return null;
-        best ??= n;
-      }
-      const fits = (src: GameNode, at: GameNode): boolean =>
-        src.children.every((c) => {
-          const m = sanMove(at, c.san);
-          if (!m) return false;
-          const x = new GameNode();
-          scratch.setFen(at.fen);
-          scratch.makeMove(m);
-          x.fen = scratch.fen();
-          return fits(c, x);
-        });
-      return best && g.root.children.length && fits(g.root, best) ? best : null;
-    };
-    index(base.root, base);
-    let joined = 0;
-    const left: Game[] = [];
-    for (const g of gs) {
-      if (g === base) continue;
-      const n = find(g);
-      if (!n) {
-        index(g.root, g);
-        left.push(g);
-        continue;
-      }
-      merge(g.root, n, owners.get(n)!);
-      gone.add(g);
-      joined++;
-    }
-    // (ξανά όσα έμειναν: η θέση τους μπορεί να ήρθε με κομμάτι που ακολουθεί στο βιβλίο)
-    for (let again = true; again; ) {
-      again = false;
-      for (const g of left) {
-        const n = gone.has(g) ? null : find(g);
-        if (!n) continue;
-        merge(g.root, n, owners.get(n)!);
-        gone.add(g);
-        joined++;
-        again = true;
-      }
-    }
-    for (const g of left) {
-      const n = gone.has(g) ? null : misread(g);
-      if (!n) continue;
-      merge(g.root, n, owners.get(n)!, true);
-      gone.add(g);
-      joined++;
-    }
-    // (κομμάτι που δεν βρήκε θέση: όχι «Εισαγωγή», που ήταν το όνομα του κομματιού πριν από το διάγραμμα)
-    for (const g of left) if (!gone.has(g) && g.headers.Black === 'Εισαγωγή' && !g.isStandardStart) g.headers.Black = 'Από διάγραμμα';
-    if (joined) joinedIn.set(no, gs);
-  }
+  for (const [no, gs] of groups) if (joinGroup(gs, gone, { clearIntro: true })) joinedIn.set(no, gs);
   const kept = games.filter((g) => !gone.has(g));
   games.splice(0, games.length, ...kept);
   // κλαδιά μόνο του καταλόγου που η θεωρία δεν συνέχισε (χωρίς σχόλιο, χωρίς κομμάτι δεμένο εκεί): συνήθως σύμβολο
@@ -3622,6 +4181,20 @@ function joinChapters(games: Game[]): number {
     walk(g.root);
   }
   return pruned;
+}
+
+/** Σκαναρισμένη παρτίδα με παίκτες που έσπασε σε κομμάτια (`startPart`): επανενώνει όσα δένουν στο δέντρο της αρχικής παρτίδας. */
+function joinGameParts(games: Game[], gameGroup: WeakMap<Game, Builder>): void {
+  const groups = new Map<Builder, Game[]>();
+  for (const g of games) {
+    if (g.headers.Exercise !== undefined) continue;
+    const origin = gameGroup.get(g);
+    if (!origin) continue;
+    groups.set(origin, [...(groups.get(origin) ?? []), g]);
+  }
+  const gone = new Set<Game>();
+  for (const [, gs] of groups) if (gs.length >= 2) joinGroup(gs, gone, { keepResult: true });
+  if (gone.size) games.splice(0, games.length, ...games.filter((g) => !gone.has(g)));
 }
 
 /** Κόβει τα διαστήματα `[από, ως)` του κειμένου μιας παραγράφου (και από τα κομμάτια της και τις αρχές των γραμμών). */
@@ -3718,7 +4291,8 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
       glyphText.clear();
     }
     const ocr = isOcrText(paragraphs);
-    book = { ocr, letters: !ocr && isLetterCipher(paragraphs), image: paragraphs.some((p) => IMAGE_GLYPH_RE.test(p.text)), shortx: hasShortCaptures(paragraphs), pieces: null };
+    const image = paragraphs.some((p) => IMAGE_GLYPH_RE.test(p.text));
+    book = { ocr, letters: !ocr && isLetterCipher(paragraphs), image, shortx: hasShortCaptures(paragraphs, image), pieces: null };
     if (book.ocr || book.letters || paragraphs.some((p) => GLYPHY_RE.test(p.text))) {
       ocrText = book.ocr;
       letterCipher = book.letters;
@@ -3730,7 +4304,20 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
         // χωρίς αυτές καμία κίνηση δεν έμπαινε στο δέντρο σε αυτό το πέρασμα και τα σύμβολα έμεναν άγνωστα)
         parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed });
         book.pieces = learnGlyphs(glyphVotes);
+        // κείμενο από εικόνα: αν έμειναν άγνωστα ομαδοποιημένα σύμβολα (π.χ. σε μικρό απόσπασμα/Snip όπου πρώιμο λάθος
+        // έκοψε τη συνέχεια), 2ο πέρασμα με όσα κομμάτια μάθαμε ήδη ώστε να ψηφίσουν και τα υπόλοιπα
+        if (book.image && book.pieces.size) {
+          const missing = new Set<string>();
+          for (const p of paragraphs) for (const m of p.text.matchAll(/[\uE000-\uE0EF]/g)) if (!book.pieces.has(m[0])) missing.add(m[0]);
+          if (missing.size) {
+            glyphPieces = book.pieces;
+            glyphVotes = new Map();
+            parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed });
+            for (const [g, ps] of learnGlyphs(glyphVotes)) book.pieces.set(g, ps);
+          }
+        }
       } finally {
+        glyphPieces = null;
         glyphVotes = null;
         ocrText = false;
         letterCipher = false;
@@ -3756,6 +4343,52 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
     boldless = false;
     glyphPieces = null;
   }
+}
+
+/** Ξεκινά η παράγραφος καθαρή ακολουθία ≥2 διαδοχικών νόμιμων κινήσεων από `1.` στην αρχική θέση σκακιού (εκτός παρενθέσεων και παραπομπών); */
+function startsFreshOpening(p: BookParagraph, bare: boolean): boolean {
+  const toks = tokenize(p.runs, bare);
+  let depth = 0;
+  let prefix = '';
+  let i0 = -1;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.k === 'open') {
+      depth++;
+      continue;
+    }
+    if (t.k === 'close') {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth > 0) continue;
+    if (t.k === 'text') {
+      prefix += t.raw;
+      continue;
+    }
+    if (t.k === 'move') {
+      i0 = i;
+      break;
+    }
+  }
+  if (i0 < 0) return false;
+  const t0 = toks[i0];
+  if (t0.k !== 'move' || t0.num !== 1 || t0.black || REFERENCE_SEQ_RE.test(prefix)) return false;
+  const pos = Position.fromFen(START_FEN);
+  const m0 = sanIn(pos, t0.san);
+  if (!m0) return false;
+  pos.makeMove(m0);
+  for (let i = i0 + 1; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.k === 'text') {
+      if (/^[\s!?†‡+#.,;–—-]*$/.test(t.raw)) continue;
+      return false;
+    }
+    if (t.k !== 'move') return false;
+    if (t.num !== null && (t.num !== 1 || !t.black)) return false;
+    return sanIn(pos, t.san) !== 0;
+  }
+  return false;
 }
 
 function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResult {
@@ -3815,6 +4448,23 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   const headCount = new Map<string, number>();
   const shortLine = (t: string) => t.length < 40 && !/[a-h][1-8]/.test(t);
   if (ocrText) for (const p of paragraphs) if (p.heading || shortLine(p.text.trim())) headCount.set(headKey(p.text), (headCount.get(headKey(p.text)) ?? 0) + 1);
+  // βιβλίο από εικόνα: επαναλαμβανόμενες σύντομες επικεφαλίδες/υδατογραφήματα σε ≥3 διαφορετικές σελίδες (γενικός δομικός έλεγχος)
+  const IMG_KEEP_HEAD_RE = /^(?:chapter|part|game|section|variation\s+index|conclusion|summary|introduction|exercises?|solutions?|epilogue|preface|index|appendix|test|quiz|trap|example|lesson)\b/i;
+  const imgHeadKey = (t: string) => t.replace(/[\s\d\p{P}]+/gu, '').toLowerCase();
+  const imgHeadPages = new Map<string, Set<number>>();
+  if (imageText) {
+    for (const p of paragraphs) {
+      if (!p.heading || p.diagram) continue;
+      const t = p.text.replace(/\s+/g, ' ').trim();
+      if (!t || t.length >= 25 || /[a-h][1-8]/.test(t) || IMG_KEEP_HEAD_RE.test(t) || chapterOf(t) !== null || PART_RE.test(t) || CONCLUSION_RE.test(t)) continue;
+      const k = imgHeadKey(t);
+      if (!k) continue;
+      const s = imgHeadPages.get(k) ?? new Set<number>();
+      s.add(p.page);
+      imgHeadPages.set(k, s);
+    }
+  }
+  const repeatedHeadKeys = new Set([...imgHeadPages].filter(([, s]) => s.size >= 3).map(([k]) => k));
   const date = opts.year ? `${opts.year}.??.??` : '????.??.??';
   const bare = bareNumbering(paragraphs);
   // αριθμοί χωρίς τελεία: ο τίτλος του κεφαλαίου μπορεί να συνεχίζει σε επόμενη επικεφαλίδα
@@ -3823,6 +4473,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   // είναι η συνέχειά της σε δεύτερη γραμμή («II. Black develops his king’s bishop to e7 and adopts the structure» /
   // «known as the ‘little centre’»)
   let headTitle: { kind: 'chapter' | 'section'; pi: number; text: string } | null = null;
+  let lastRealHeadPi = -2;
   // μέσα στο «Conclusion» ενός κεφαλαίου (ο τίτλος του, ως την επόμενη επικεφαλίδα ή διάγραμμα)
   let conclusion: string | null = null;
   // ενότητα ή εισαγωγή χωρίς κινήσεις (μόνο κείμενο, π.χ. επισκόπηση των συστημάτων): όχι χωριστή «παρτίδα», αλλά το
@@ -3841,6 +4492,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     held = null;
   };
 
+  const withPlayers = new WeakSet<Builder>();
+  const partOf = new WeakMap<Builder, Builder>();
+  const gameGroup = new WeakMap<Game, Builder>();
+  let hasParts = false;
   /** οι κινήσεις που καταγράφηκαν μετά από ένα διάγραμμα-εικόνα */
   const flushProbe = () => {
     const b = builder as Builder | null;
@@ -3890,6 +4545,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
             held = null;
           }
           release();
+          if (withPlayers.has(builder)) gameGroup.set(g, partOf.get(builder) ?? builder);
           games.push(g);
         }
         for (const part of parts) {
@@ -3968,16 +4624,18 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   };
   // κομμάτι μιας παρτίδας από διάγραμμα που δείχνει άλλη θέση: η ενότητα της παρτίδας· σε βιβλίο από εικόνα, παρτίδα
   // με παίκτες κρατά τους παίκτες, τον τόπο και τη χρονιά της (έδειχνε «7. Evolution/Revolution – Petrik, Tomas»)
-  const withPlayers = new WeakSet<Builder>();
   const startPart = (b: Builder) => {
     if (!imageText || !withPlayers.has(b)) {
       start(chapterName(), b.game.headers.Black || '');
       return;
     }
     const { White, Black, Site, Date, Event } = b.game.headers;
+    const origin = partOf.get(b) ?? b;
     start(White, Black);
     Object.assign(builder!.game.headers, { Site, Date, Event });
     withPlayers.add(builder!);
+    partOf.set(builder!, origin);
+    hasParts = true;
   };
   // «8. Jakovenko – Eljanov» (ή χωρίς αριθμό) και στην επόμενη γραμμή ο τόπος και η χρονιά, μετά διάγραμμα
   const exampleHead = (at: number, text: string): { white: string; black: string; site: string; year: string; at: number } | null => {
@@ -3986,7 +4644,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     let k = at + 1;
     while (k < paragraphs.length && !paragraphs[k].diagram && !paragraphs[k].text.trim()) k++;
     const q = paragraphs[k];
-    const s = q && !q.diagram ? SITE_LINE_RE.exec(q.text.replace(/\s+/g, ' ').trim()) : null;
+    const s = q && !q.diagram ? SITE_LINE_RE.exec(fixSplitYear(q.text.replace(/\s+/g, ' ').trim())) : null;
     if (!s || s[1].length > 50 || /\d\s?\.\s?\S*[a-h][1-8]/.test(s[1])) return null;
     let d = k + 1;
     while (d < paragraphs.length && !paragraphs[d].diagram && !paragraphs[d].text.trim()) d++;
@@ -4000,6 +4658,26 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     // άδειο, χάνοντας και τους παίκτες του)
     if (dg.id !== undefined && !(opts.trusted?.(dg.id) ?? false)) return null;
     return { white: m[1], black: m[2], site: s[1].trim(), year: s[2], at: k };
+  };
+  // βιβλίο από εικόνα: αριθμημένη κεφαλίδα παραδείγματος «6.1 White-Black City 1924» (με σφιχτή παύλα) πριν από διάγραμμα ή «1.»
+  const decimalExampleHead = (at: number, text: string): { num: string; white: string; black: string; site: string; year: string } | null => {
+    const m = DECIMAL_EXAMPLE_RE.exec(text);
+    if (!m) return null;
+    const [, num, white, black, rawSite, year = ''] = m;
+    if (NON_PLAYER_WORD_RE.test(white) || NON_PLAYER_WORD_RE.test(black)) return null;
+    const site = (rawSite ?? '').replace(/,\s*$/, '').trim();
+    if (site.length > 55 || /\d\s?\.\s?\S*[a-h][1-8]/.test(site)) return null;
+    let hasDiag = false;
+    for (let k = at + 1, seen = 0; k < paragraphs.length && seen < 3; k++) {
+      const q = paragraphs[k];
+      if (q.diagram) {
+        if (q.diagram.id === undefined || (opts.trusted?.(q.diagram.id) ?? false)) hasDiag = true;
+        break;
+      }
+      if (q.text.trim()) seen++;
+    }
+    if (!hasDiag && !(year && startsGame(at))) return null;
+    return { num, white, black, site, year };
   };
   // παρτίδα «Game N» με τους παίκτες της (`gamePlayers`)· ο τόπος και η χρονιά και στην επόμενη γραμμή («Kiev 2005»)
   const startPlayers = (pl: NonNullable<ReturnType<typeof gamePlayers>>, at: number) => {
@@ -4048,7 +4726,8 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   // διαγράμματα που «αιωρούνται»: το κείμενο τα καλεί με αριθμό, «…3 exd5 (Diagram 7)», και η
   // σελιδοποίηση τα βάζει όπου χωρούν· η θέση τους στη ροή δεν λέει πού βρίσκεται η παρτίδα, άρα δεν ξεκινούν απόσπασμα
   // (πριν σβηστούν οι παραπομπές από το κείμενο, πιο κάτω)
-  const floating = paragraphs.filter((q) => /\(\s*Diagram\s+\d{1,4}\s*\)/.test(q.text)).length >= 3;
+  const FLOATING_REF_RE = /\(\s*Diagram\s+\d{1,4}\s*\)|(?:^|\s)[\dlI]{1,3}[a-z]:\s?after\s+\d{1,3}|[a-h][1-8][+#†‡!?]*\s?\((?:\d{1,3}|[lI]\d?)[a-z]\)/;
+  const floating = paragraphs.filter((q) => FLOATING_REF_RE.test(q.text)).length >= 3;
   // λεζάντες διαγραμμάτων μέσα στο κείμενο («3b: after 10...Qxf6», από τη διάταξη της σελίδας) και παραπομπές σε
   // διαγράμματα («(1a)», OCR «(la)»): δεν είναι κινήσεις ούτε σχόλια
   // (και «(diagram 4)» κάτω από τα διαγράμματα)
@@ -4100,7 +4779,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       b.note(`Η λύση είναι στη θεωρία του κεφαλαίου ${ref.chapter}${ref.title ? ` (${ref.title})` : ''}, σελίδα ${ref.page} του βιβλίου.`);
     }
     b.exercise = true;
-    if (!b.startFrom(d.placement, d.turn)) b.note('(Η θέση του διαγράμματος δεν αναγνωρίστηκε.)');
+    if (!b.startFrom(d.placement, d.turn, d.fen)) b.note('(Η θέση του διαγράμματος δεν αναγνωρίστηκε.)');
     if (d.id !== undefined) Object.assign(b, { probe: { id: d.id, turn: d.turn, moves: [] }, fromImage: true });
     if (!h.white && !ref && (solution?.head || d.caption)) b.note(solution?.head || d.caption);
     // (μετά το `startFrom`, που φτιάχνει νέα παρτίδα)
@@ -4135,6 +4814,15 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         const record = () => {
           if (image && builder) (builder as Builder).probe = { id: d.id!, turn: d.turn, moves: [] };
         };
+        // (επιστροφή από παράκαμψη όταν ένα διάγραμμα επαναλαμβάνει τη θέση της κύριας γραμμής που περίμενε)
+        if (detour && suspended) {
+          const sat = (n: GameNode) => n.fen.split(' ')[0];
+          if (sat(suspended.builder.mainTip) === d.placement || sat(suspended.builder.cursor) === d.placement) {
+            finish();
+            restore(suspended);
+            detour = false;
+          }
+        }
         if (builder && !(builder as Builder).empty) {
           // διάγραμμα μέσα σε παρτίδα: αν δείχνει άλλη θέση, ξεκινά απόσπασμα (νέα παρτίδα από εκεί)
           const b = builder as Builder;
@@ -4171,7 +4859,13 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
             // (παράκαμψη: όταν η κύρια γραμμή συνεχίζει πιο κάτω, η παρτίδα περιμένει και η βαριάντα του διαγράμματος
             // πάει σε απόσπασμα· με την πρώτη κίνηση της κύριας γραμμής που ταιριάζει, η ανάγνωση γυρίζει σε αυτήν)
             const more: BookParagraph[] = [];
-            for (let j = pi + 1; j < paragraphs.length && more.length < 8; j++) if (!ex.consumed.has(j)) more.push(paragraphs[j]);
+            for (let j = pi + 1, textCount = 0; j < paragraphs.length && textCount < 16; j++) {
+              if (ex.consumed.has(j)) continue;
+              const q = paragraphs[j];
+              if (q.heading) break;
+              more.push(q);
+              if (!q.diagram && q.text.trim()) textCount++;
+            }
             if (image && !suspended && b.mainResumes(more)) {
               flushProbe();
               if (!slots.has(b)) slots.set(b, games.length);
@@ -4182,7 +4876,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
             startPart(b);
           }
           if (sure && builder !== b) {
-            (builder as Builder | null)?.startFrom(d.placement, d.turn);
+            (builder as Builder | null)?.startFrom(d.placement, d.turn, d.fen);
             if (builder) (builder as Builder).fromImage = image;
           }
           record();
@@ -4196,7 +4890,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
           flushProbe();
           // (όχι διάγραμμα που «αιωρείται»: η θέση του είναι αλλού στην παρτίδα)
           if (trusted && !(image && floating)) {
-            (builder as Builder | null)?.startFrom(d.placement, d.turn);
+            (builder as Builder | null)?.startFrom(d.placement, d.turn, d.fen);
             if (builder) (builder as Builder).fromImage = image;
           }
           record();
@@ -4283,6 +4977,21 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     if (framed && p.heading && /^1\s?\.\s?\S/.test(normalizeBookText(text)) && !/(?<![\p{L}\d])\p{L}{3,}(?![\p{L}\d])/u.test(normalizeBookText(text).replace(/[KQRBN-]/g, ' '))) p = { ...p, heading: false };
     // πρόζα με κινήσεις σε έντονα που διαβάστηκε επικεφαλίδα («Equality results from: 22.♘fd5 ♘xd5 23.♘xd5»): όχι όνομα ενότητας
     if (!bare && !ocrText && p.heading && imageText && /^[^:\d]{3,40}:\s*\d{1,3}\s?\.\s?\S/.test(normalizeBookText(text))) p = { ...p, heading: false };
+    // βιβλίο από εικόνα: δομικός καθαρισμός ψεύτικων επικεφαλίδων (επαναλαμβανόμενο υδατογράφημα σε ≥3 σελίδες,
+    // σκουπίδια/σύμβολα χωρίς ≥2 κανονικά γράμματα, ή πεζή γραμμή στη μέση κειμένου που δεν συνεχίζει τίτλο)
+    if (!bare && !ocrText && p.heading && imageText) {
+      const normH = normalizeBookText(text);
+      const hasMoves = /\d\s?\.\S*[a-h][1-8]|\d[O0]-[O0]/.test(normH);
+      const letters = text.match(/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/gu)?.length ?? 0;
+      const nonSpace = text.replace(/\s/g, '').length;
+      if (text.length < 25 && !hasMoves && repeatedHeadKeys.has(imgHeadKey(text))) continue;
+      if (!LABEL_RE.test(text) && !hasMoves && (letters < 2 || letters < nonSpace * 0.5 || !/[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]{2}/u.test(text))) continue;
+      if (/^\p{Ll}/u.test(text) && !LABEL_RE.test(text) && pi !== lastRealHeadPi + 1) p = { ...p, heading: false };
+      else if (hasMoves && repeatedHeadKeys.size) {
+        const stripped = text.replace(/\s+\S+$/, (w) => (repeatedHeadKeys.has(imgHeadKey(w)) ? '' : w));
+        if (stripped !== text && midMoveHead(stripped)) p = { ...p, heading: false, text: stripped, runs: [{ text: stripped, main: true }] };
+      }
+    }
     if (ocrText && !p.heading && !p.diagram) {
       if (shortLine(text) && (headCount.get(headKey(text)) ?? 0) >= 4) continue;
     }
@@ -4362,6 +5071,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         // («Chapter two» και από κάτω ο τίτλος σε δύο γραμμές, «How to Start the Game with the» / «White Pieces»: η
         // δεύτερη γραμμή συνεχίζει την πρώτη, που διαβάστηκε μαζί με το «Chapter two»)
         headTitle = chapterLine ? { kind: 'chapter', pi: pi + 1, text: chapterTitle } : { kind: 'chapter', pi, text };
+        lastRealHeadPi = headTitle.pi;
       }
       continue;
     }
@@ -4385,7 +5095,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       if (players) start(players[1], players[2]);
       else start(chapterName(), exercises ? 'Ασκήσεις' : 'Εισαγωγή', !gameChapter);
       titleOpen = bare && !players;
-      if (!players) headTitle = { kind: 'chapter', pi, text };
+      if (!players) {
+        headTitle = { kind: 'chapter', pi, text };
+        lastRealHeadPi = pi;
+      }
       continue;
     }
     // τίτλος σε δύο γραμμές: «Ready for the pole position:» / «The Grand Prix Attack against the Sicilian»
@@ -4400,6 +5113,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         lastHeading = open.game.headers.Black;
       }
       headTitle = { kind: headTitle.kind, pi, text };
+      lastRealHeadPi = pi;
       continue;
     }
     // αριθμοί χωρίς τελεία: ο τίτλος σε δύο γραμμές («Advance Variation: Introduction and» / «Traditional Lines»)
@@ -4444,6 +5158,22 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       ex.consumed.add(example.at);
       continue;
     }
+    const decEx = imageText && !exercises && !bare && !p.heading && text.length <= 100 ? decimalExampleHead(pi, text) : null;
+    if (decEx) {
+      const prev = builder as Builder | null;
+      const lead = prev && !prev.game.root.children.length && !prev.exercise ? prev.game.root.comment : '';
+      if (lead) prev!.game.root.comment = '';
+      started = true;
+      start(pgnName(decEx.white), pgnName(decEx.black));
+      if (lead) builder!.game.root.comment = lead;
+      withPlayers.add(builder!);
+      const h = builder!.game.headers;
+      h.Event = chapterName();
+      h.Round = decEx.num;
+      if (decEx.site) h.Site = decEx.site;
+      if (decEx.year) h.Date = `${decEx.year.slice(0, 4)}.??.??`;
+      continue;
+    }
     const players = !exercises && text.length <= 80 ? PLAYERS_RE.exec(text) : null;
     if (players && startsGame(pi)) {
       let site = players[3]?.trim() ?? '';
@@ -4452,7 +5182,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       let ni = pi + 1;
       while (ni < paragraphs.length && !paragraphs[ni].text.trim() && !paragraphs[ni].diagram) ni++;
       const next = paragraphs[ni]?.text.trim() ?? '';
-      const nextYear = /^(.*?),?\s*((?:1[5-9]|20)\d\d)\.?$/.exec(next);
+      const nextYear = /^(.*?),?\s*((?:1[5-9]|20)\d\d)\.?$/.exec(fixSplitYear(next));
       if (!year && next.length < 40 && nextYear && !FIRST_NUM_RE.test(normalizeBookText(next))) {
         // (όταν ο τόπος και η χρονιά είναι στην επόμενη γραμμή, ό,τι ακολουθεί τον μαύρο στην ίδια είναι το υπόλοιπο όνομά
         // του: π.χ. «First Last – First Last» / «City 2011»)
@@ -4521,6 +5251,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         if (!index) {
           lastHeading = text;
           headTitle = { kind: 'section', pi, text };
+          lastRealHeadPi = pi;
         }
         continue;
       }
@@ -4554,6 +5285,53 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       }
     }
     if (!builder) start(chapterName(), '');
+    // (τέλος της παράκαμψης: η κύρια γραμμή της παρτίδας που περίμενε συνεχίζει· πριν από `upcoming` και `labelNames`
+    // ώστε οι ετικέτες όπως «A)» / «B22)» να καταγράφονται στο επαναφερόμενο δέντρο)
+    if (
+      detour &&
+      suspended &&
+      builder &&
+      !(builder as Builder).acceptsLazy(p) &&
+      !(builder as Builder).continuesMain(p) &&
+      (suspended.builder.continuesMain(p, true) || suspended.builder.returnsFromDetour(p, (builder as Builder).basePly))
+    ) {
+      finish();
+      restore(suspended);
+      detour = false;
+    }
+    // παρτίδα από διάγραμμα-εικόνα σε προχωρημένη κίνηση (`base >= 2`), ή άδειο διάγραμμα εισαγωγής που δεν δέχεται
+    // το «1.»: αν ακολουθεί καθαρή ακολουθία ≥2 νόμιμων κινήσεων από `1.` στην αρχική θέση, ξεκινά νέα παρτίδα
+    if (
+      builder &&
+      (builder as Builder).fromImage &&
+      !(builder as Builder).exercise &&
+      (((builder as Builder).basePly >= 2 && !(builder as Builder).empty) || ((builder as Builder).empty && !(builder as Builder).acceptsLazy(p))) &&
+      startsFreshOpening(p, bare)
+    ) {
+      if (detour && suspended) finalize();
+      const tailHead = (() => {
+        if (!imageText || pi < 2) return null;
+        const sitePara = paragraphs[pi - 1];
+        const prevPara = paragraphs[pi - 2];
+        if (sitePara.diagram || prevPara.diagram) return null;
+        const sm = SITE_LINE_RE.exec(fixSplitYear(sitePara.text.replace(/\s+/g, ' ').trim()));
+        if (!sm || sm[1].length > 50 || /\d\s?\.\s?\S*[a-h][1-8]/.test(sm[1])) return null;
+        const lastRun = [...prevPara.runs].reverse().find((r) => r.text.trim());
+        const t = lastRun?.main ? lastRun.text.trim() : '';
+        const em = t ? EXAMPLE_PAIR_RE.exec(t) : null;
+        if (em) return { white: em[1], black: em[2], site: sm[1].trim(), year: sm[2] };
+        const pm = t ? gamePlayers(t) : null;
+        return pm ? { white: pm.white, black: pm.black, site: sm[1].trim(), year: sm[2] } : null;
+      })();
+      if (tailHead) {
+        start(pgnName(tailHead.white), pgnName(tailHead.black));
+        const h = (builder as Builder).game.headers;
+        h.Site = tailHead.site;
+        h.Date = `${tailHead.year}.??.??`;
+        if (chapterNo) h.Event = chapterName();
+        withPlayers.add(builder as Builder);
+      } else start(chapterName(), '');
+    }
     // (οι επόμενες παράγραφοι ως την επόμενη επικεφαλίδα ή παρτίδα, ως 4: για τη συμπλήρωση χαμένης κίνησης)
     if (ocrText || letterCipher) {
       const up: BookParagraph[] = [];
@@ -4577,12 +5355,6 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     }
     const lead = /^([A-Za-z]{1,2}\d{0,6})\)\s/.exec(text) ?? (imageText ? DOT_LABEL_RE.exec(text) : null);
     if (lead) builder!.labelNames.add(lead[1]);
-    // (τέλος της παράκαμψης: η κύρια γραμμή της παρτίδας που περίμενε συνεχίζει)
-    if (detour && suspended && suspended.builder.continuesMain(p)) {
-      finish();
-      restore(suspended);
-      detour = false;
-    }
     // θέση «W/B» («With White to move… 1 ♔b7! … If Black is to move, he draws: 1...♔e5! 2 ♔b7»): η γραμμή όπου
     // ξεκινά ο άλλος είναι δεύτερη παρτίδα από την ίδια θέση (σε μία παρτίδα η αρχική θέση έχει έναν που παίζει)
     // (η πρώτη γραμμή μπορεί να είναι στην ίδια παράγραφο: ο χωρισμός γίνεται όταν, αφού παιχτεί αυτή, η αρχική θέση έχει
@@ -4668,6 +5440,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   // (όχι στο πέρασμα που μόνο μαθαίνει τα σύμβολα των κομματιών: το αποτέλεσμά του δεν κρατιέται)
   if (framed && !glyphVotes) {
     stats.moves -= joinChapters(games);
+    stats.games = games.length;
+  }
+  if (imageText && !glyphVotes && hasParts) {
+    joinGameParts(games, gameGroup);
     stats.games = games.length;
   }
   // ασκήσεις με τη λύση στη θεωρία: η συνέχεια της θεωρίας από την ίδια θέση γίνεται η λύση τους (μετά

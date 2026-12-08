@@ -68,9 +68,11 @@
   --q-blunder: #c62828;
   --q-mistake: #cc3d00;
   --q-dubious: #a85400;
-  --q-good: #2e7d32;
+  --q-good: #1565c0;
+  --q-only: #0f766e;
   --q-brilliant: #876c00;
-  --q-interesting: #1565c0;
+  --q-interesting: #9c27b0;
+  --q-best: #2e7d32;
   color-scheme: light;
 }
 
@@ -112,53 +114,12 @@
   --q-blunder: #ff6b6b;
   --q-mistake: #ff8a4c;
   --q-dubious: #ffb347;
-  --q-good: #6fd17a;
+  --q-good: #6cb4f5;
+  --q-only: #2dd4bf;
   --q-brilliant: #ffd54a;
-  --q-interesting: #6cb4f5;
+  --q-interesting: #e08cf2;
+  --q-best: #7bd88f;
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --bg: #15191f;
-    --panel: #1d232b;
-    --panel-2: #232a33;
-    --border: #323b47;
-    --border-strong: #46515f;
-    --text: #e4e9f0;
-    --muted: #95a1b2;
-    --accent: #6aa5f0;
-    --accent-2: #8bb9f5;
-    --accent-soft: #233a57;
-    --sel: #26456d;
-    --cursor: #22354d;
-    --tab-bg: #0f1621;
-    --tab-text: #b6c3d6;
-    --tab-active: #15191f;
-    --move-current: #8bb9f5;
-    --comment: #8ccf9d;
-    --var-text: #b8c4d4;
-    --black-wins: #0e1116;
-    --shadow-sm: none;
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-    --text-2: #b3bfcd;
-    --on-accent: #0d1520;
-    --accent-hover: #8bb9f5;
-    --accent-text: #a9cbf7;
-    --ok-soft: #1d3322;
-    --ok-text: #7cc884;
-    --warn-soft: #3a2e17;
-    --warn-text: #f0c27a;
-    --danger-soft: #3b2222;
-    --danger-text: #f2a59c;
-    --q-blunder: #ff6b6b;
-    --q-mistake: #ff8a4c;
-    --q-dubious: #ffb347;
-    --q-good: #6fd17a;
-    --q-brilliant: #ffd54a;
-    --q-interesting: #6cb4f5;
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -339,6 +300,27 @@ button:focus-visible,
   to {
     transform: rotate(360deg);
   }
+}
+
+/* «Συγχρονισμός Lichess / Chess.com» (βάση «Οι παρτίδες μου») */
+.mg-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mg-sync .mg-spin,
+.ic.spin {
+  animation: spin 1s linear infinite;
+}
+.mg-sync .mg-left {
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5em;
+}
+.db-card .mg-sync {
+  margin-top: 6px;
+  font-size: 12px;
+  padding: 3px 8px;
 }
 
 /* ---------------------------------------------------------------- πλαίσιο */
@@ -536,6 +518,8 @@ button:focus-visible,
   background: var(--panel);
   cursor: default;
   align-items: flex-start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
 }
 
 .db-card:hover {
@@ -1514,16 +1498,121 @@ button:focus-visible,
   vector-effect: non-scaling-stroke;
 }
 
-.eg-mark.m1 {
-  fill: #56b4e9;
+.eg-hover {
+  stroke: rgba(127, 140, 160, 0.7);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
-.eg-mark.m2 {
-  fill: #e69f00;
+.eg-phase {
+  stroke: rgba(150, 160, 175, 0.75);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
 }
 
-.eg-mark.m3 {
-  fill: #d55e00;
+/* γράφημα με tooltip, κουκκίδες συμβόλων, φάσεις και × (βλ. EvalGraph.tsx) */
+.eval-graph-wrap {
+  position: relative;
+  flex: none;
+}
+
+.eg-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+
+.eg-dot.big {
+  width: 9px;
+  height: 9px;
+}
+
+.eg-dot.q-dubious {
+  background: var(--q-dubious);
+}
+
+.eg-dot.q-mistake {
+  background: var(--q-mistake);
+}
+
+.eg-dot.q-blunder {
+  background: var(--q-blunder);
+}
+
+.eg-dot.q-good {
+  background: var(--q-good);
+}
+
+.eg-dot.q-only {
+  background: var(--q-only);
+}
+
+.eg-dot.q-brilliant {
+  background: var(--q-brilliant);
+}
+
+.eg-phase-label {
+  position: absolute;
+  top: 2px;
+  margin-left: 4px;
+  font-size: 10px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.eg-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  z-index: 5;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.eg-close {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.eval-graph-wrap:hover .eg-close,
+.eg-close:focus-visible {
+  opacity: 1;
+}
+
+.eg-close:hover {
+  background: rgba(255, 255, 255, 0.32);
+  color: #fff;
+}
+
+.eval-graph-wrap.live .eval-graph {
+  cursor: progress;
 }
 
 .mode-banner {
@@ -1786,6 +1875,11 @@ button:focus-visible,
   overflow: auto;
 }
 
+/* μονή στήλη, ανάλυση στην όψη «Προπονητής»: όσο ύψος χρειάζεται το κουτί της Ruru (ως το ύψος του splitter) */
+.bw-panel.compact {
+  height: auto;
+}
+
 .bw-panes > .splitter.horizontal {
   flex-basis: 5px;
 }
@@ -1837,6 +1931,15 @@ button:focus-visible,
   .bw-ptabs > .bw-tb > .chev,
   .bw-ptabs > .kb-sgc > button > svg {
     display: none;
+  }
+
+  /* τέσσερις καρτέλες: σε δύο σειρές αντί να κόβεται η τελευταία */
+  .bw-ptabs > .kb-sgc {
+    flex-wrap: wrap;
+  }
+
+  .bw-ptabs > .kb-sgc > button {
+    padding: 0 10px;
   }
 }
 
@@ -1993,28 +2096,86 @@ button:focus-visible,
   color: rgba(255, 255, 255, 0.8);
 }
 
-/* ποιότητα κίνησης: χρώμα σε κίνηση και σύμβολο (η τρέχουσα κίνηση μένει λευκή στο μπλε, το σήμα είναι στη σκακιέρα) */
-.notation .move:not(.current).q-blunder {
+/* ποιότητα κίνησης: χρώμα μόνο στο σύμβολο (!! ! !? ?! ? ??), η κίνηση μένει στο χρώμα του κειμένου (η τρέχουσα
+   κίνηση μένει λευκή στο μπλε, το σήμα είναι στη σκακιέρα) */
+.notation .move:not(.current).q-blunder .nag {
   color: var(--q-blunder);
 }
-.notation .move:not(.current).q-mistake {
+.notation .move:not(.current).q-mistake .nag {
   color: var(--q-mistake);
 }
-.notation .move:not(.current).q-dubious {
+.notation .move:not(.current).q-dubious .nag {
   color: var(--q-dubious);
 }
-.notation .move:not(.current).q-good {
+.notation .move:not(.current).q-good .nag {
   color: var(--q-good);
 }
-.notation .move:not(.current).q-brilliant {
+.notation .move:not(.current).m-only .nag {
+  color: var(--q-only);
+}
+.notation .move:not(.current).q-brilliant .nag {
   color: var(--q-brilliant);
 }
-.notation .move:not(.current).q-interesting {
+.notation .move:not(.current).q-interesting .nag {
   color: var(--q-interesting);
 }
 .notation .move.q-blunder .nag,
 .notation .move.q-brilliant .nag {
   font-weight: 700;
+}
+
+/* η κατηγορία πάνω στην κίνηση (!! ! ?! ? ?? και η χαμένη νίκη της ανάλυσης): απαλό φόντο στην κίνηση και στο σύμβολό
+   της, όχι στον αριθμό· η τρέχουσα κρατά το δικό της φόντο και παίρνει από κάτω γραμμή στο χρώμα της κατηγορίας.
+   Η ένταση ανά θέμα: --m-tint (Light / Dark / Pattern) */
+.notation {
+  --m-tint: 15%;
+  --m-tint-hover: 26%;
+}
+:root[data-theme='dark'] .notation {
+  --m-tint: 24%;
+  --m-tint-hover: 36%;
+}
+:root[data-patterned='1'] .notation {
+  --m-tint: 30%;
+  --m-tint-hover: 42%;
+}
+.notation .move.m-blunder {
+  --m: var(--q-blunder);
+}
+.notation .move.m-mistake {
+  --m: var(--q-mistake);
+}
+.notation .move.m-dubious {
+  --m: var(--q-dubious);
+}
+.notation .move.m-good {
+  --m: var(--q-good);
+}
+.notation .move.m-only {
+  --m: var(--q-only);
+}
+.notation .move.m-brilliant {
+  --m: var(--q-brilliant);
+}
+.notation .move.m-missed {
+  --m: var(--q-interesting);
+}
+.notation .move.mark .san {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--m) var(--m-tint), transparent);
+}
+.notation .move.mark:hover .san {
+  background: color-mix(in srgb, var(--m) var(--m-tint-hover), transparent);
+}
+.notation .move.mark:not(.current) .san {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) calc(var(--m-tint) + 10%), transparent);
+}
+.notation .move.current.mark {
+  box-shadow: 0 2px 0 0 var(--m);
+}
+.notation .move.current.mark .san {
+  background: transparent;
 }
 
 .notation .nag {
@@ -3255,26 +3416,16 @@ button.support:hover:not(:disabled) {
   color: #a8264a;
 }
 
-:root[data-theme='dark'] button.support {
+:root[data-theme='dark'] button.support,
+:root[data-scheme='dark'] button.support {
   border-color: #e2738f;
   color: #f08ba5;
 }
 
-:root[data-theme='dark'] button.support:hover:not(:disabled) {
+:root[data-theme='dark'] button.support:hover:not(:disabled),
+:root[data-scheme='dark'] button.support:hover:not(:disabled) {
   background: #3a2230;
   color: #f6a9bc;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) button.support {
-    border-color: #e2738f;
-    color: #f08ba5;
-  }
-
-  :root:not([data-theme]) button.support:hover:not(:disabled) {
-    background: #3a2230;
-    color: #f6a9bc;
-  }
 }
 
 .update-banner {
@@ -3463,31 +3614,21 @@ button.support:hover:not(:disabled) {
   color: #2e7d32;
 }
 
-:root[data-theme='dark'] .db-badge.reference {
+:root[data-theme='dark'] .db-badge.reference,
+:root[data-scheme='dark'] .db-badge.reference {
   color: #8fb6ec;
 }
-:root[data-theme='dark'] .db-badge.book {
+:root[data-theme='dark'] .db-badge.book,
+:root[data-scheme='dark'] .db-badge.book {
   color: #c9a2e6;
 }
-:root[data-theme='dark'] .db-badge.mygames {
+:root[data-theme='dark'] .db-badge.mygames,
+:root[data-scheme='dark'] .db-badge.mygames {
   color: #f0c868;
 }
-:root[data-theme='dark'] .db-badge.clipboard {
+:root[data-theme='dark'] .db-badge.clipboard,
+:root[data-scheme='dark'] .db-badge.clipboard {
   color: #8fd694;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .db-badge.reference {
-    color: #8fb6ec;
-  }
-  :root:not([data-theme]) .db-badge.book {
-    color: #c9a2e6;
-  }
-  :root:not([data-theme]) .db-badge.mygames {
-    color: #f0c868;
-  }
-  :root:not([data-theme]) .db-badge.clipboard {
-    color: #8fd694;
-  }
 }
 
 .db-actions-top {
@@ -4750,4 +4891,385 @@ button.support:hover:not(:disabled) {
 }
 .feedback-form p {
   margin: 0;
+}
+
+/* =============================================================
+   Πλαίσια σκακιέρας (Board Frames — ανεξάρτητη ρύθμιση)
+   ============================================================= */
+
+.board-frame {
+  position: relative;
+  width: 100%;
+  display: block;
+  contain: layout style;
+}
+
+.board-frame.frame-wood {
+  padding: 8px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #6e4222 0%, #3d210f 100%);
+  box-shadow: inset 0 0 0 1px rgba(232, 188, 92, 0.45), 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.board-frame.frame-wood .board {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(232, 188, 92, 0.4);
+}
+
+/* Χριστουγεννιάτικο πράσινο πλαίσιο (Έλατο): χειροποίητη διανυσματική γιρλάντα έλατου με κορδέλα, γκι & θερμά λαμπάκια */
+.board-frame.frame-evergreen {
+  padding: 2.7%;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #134a2c 0%, #092c19 52%, #114327 100%);
+  box-shadow:
+    inset 0 0 12px rgba(4, 20, 12, 0.72),
+    0 12px 30px rgba(0, 0, 0, 0.52);
+}
+
+.board-frame.frame-evergreen .board {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(243, 207, 122, 0.45);
+}
+
+.board-frame.frame-evergreen .evergreen-garland {
+  position: absolute;
+  inset: -1.833%;
+  width: 103.666%;
+  height: 103.666%;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+
+/* Μικρές προεπισκοπήσεις σκακιέρας: χωρίς πλαίσιο για μέγιστο χώρο */
+.lib-preview-board .board-frame,
+.preview-board .board-frame,
+.setup-board .board-frame,
+.prep-board .board-frame,
+.op-board .board-frame {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.lib-preview-board .evergreen-garland,
+.preview-board .evergreen-garland,
+.setup-board .evergreen-garland,
+.prep-board .evergreen-garland,
+.op-board .evergreen-garland {
+  display: none;
+}
+
+/* Settings: swatch προεπισκόπησης για ξύλινη υφή */
+.theme-swatch.textured span:first-child {
+  background-image: url('/themes/board/wood-light.webp');
+  background-size: cover;
+}
+
+.theme-swatch.textured span:last-child {
+  background-image: url('/themes/board/wood-dark.webp');
+  background-size: cover;
+}
+
+/* =============================================================
+   Κλασικά Pattern Themes (Βελούδο, Μπαρόκ, Καπιτονέ, Καρό, Διαμάντι)
+   Απομονωμένο GPU layer (.pattern-bg) — 0 blur, 0 animations, 0 lag
+   ============================================================= */
+
+:root[data-patterned='1'] {
+  --text: #f3eee8;
+  --text-2: #d2c6bc;
+  --muted: #a6988e;
+  --accent: #e5bc68;
+  --accent-2: #f3d289;
+  --accent-hover: #f0ca78;
+  --accent-text: #f7d993;
+  --accent-soft: rgba(229, 188, 104, 0.17);
+  --on-accent: #181110;
+  --sel: rgba(229, 188, 104, 0.25);
+  --cursor: rgba(229, 188, 104, 0.16);
+  --danger: #e25858;
+  --ok: #66cc7a;
+  --warn: #ebb24d;
+  --ok-soft: rgba(46, 125, 50, 0.28);
+  --ok-text: #86de90;
+  --warn-soft: rgba(180, 120, 20, 0.28);
+  --warn-text: #f5c978;
+  --danger-soft: rgba(190, 45, 45, 0.3);
+  --danger-text: #ffa2a2;
+  --move-current: #f0c86e;
+  --comment: #95dda6;
+  --var-text: #d0c5bc;
+  --white-wins: #eceae5;
+  --draws: #918a86;
+  --black-wins: #110d0d;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --shadow-sm: none;
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.52);
+  --q-blunder: #ff7a7a;
+  --q-mistake: #ff985c;
+  --q-dubious: #ffc05c;
+  --q-good: #7ce087;
+  --q-only: #4fd1c5;
+  --q-brilliant: #ffdb57;
+  --q-interesting: #82c4ff;
+  --q-best: #b5e86c;
+  color-scheme: dark;
+}
+
+/* 1. Βασιλικό Βελούδο (Crimson Damask) */
+:root[data-theme='velvet'] {
+  --bg: #26060a;
+  --panel: rgba(28, 7, 10, 0.86);
+  --panel-2: rgba(42, 11, 16, 0.88);
+  --border: rgba(232, 184, 120, 0.2);
+  --border-strong: rgba(232, 188, 92, 0.38);
+  --tab-bg: #1c0508;
+  --tab-text: #ebd8cc;
+  --tab-active: rgba(38, 10, 14, 0.94);
+  --pat-tint: rgba(22, 5, 8, 0.84);
+  --pat-page: rgba(22, 5, 8, 0.62);
+}
+
+/* 2. Μπορντό Μπαρόκ (Burgundy Scrollwork) */
+:root[data-theme='baroque'] {
+  --bg: #21070b;
+  --panel: rgba(25, 8, 12, 0.86);
+  --panel-2: rgba(38, 12, 18, 0.88);
+  --border: rgba(228, 182, 130, 0.2);
+  --border-strong: rgba(228, 185, 110, 0.36);
+  --tab-bg: #180508;
+  --tab-text: #e8d5cc;
+  --tab-active: rgba(34, 10, 15, 0.94);
+  --pat-tint: rgba(20, 6, 10, 0.84);
+  --pat-page: rgba(20, 6, 10, 0.6);
+}
+
+/* 3. Καπιτονέ Λέσχης (Tufted Burgundy Club) */
+:root[data-theme='chesterfield'] {
+  --bg: #1f0e13;
+  --panel: rgba(24, 12, 16, 0.87);
+  --panel-2: rgba(36, 18, 24, 0.9);
+  --border: rgba(230, 212, 200, 0.18);
+  --border-strong: rgba(232, 205, 160, 0.36);
+  --accent: #e6c79c;
+  --accent-2: #f3dac0;
+  --accent-hover: #f0d2ac;
+  --accent-text: #f5dec0;
+  --accent-soft: rgba(230, 199, 156, 0.16);
+  --tab-bg: #170a0e;
+  --tab-text: #e6d8d4;
+  --tab-active: rgba(32, 16, 21, 0.95);
+  --pat-tint: rgba(20, 10, 14, 0.85);
+  --pat-page: rgba(20, 10, 14, 0.6);
+}
+
+/* 4. Σκωτσέζικο Καρό (Forest Tartan) */
+:root[data-theme='tartan'] {
+  --bg: #0d1810;
+  --panel: rgba(12, 22, 15, 0.87);
+  --panel-2: rgba(18, 32, 22, 0.9);
+  --border: rgba(176, 214, 182, 0.2);
+  --border-strong: rgba(226, 188, 104, 0.36);
+  --text: #edf3ee;
+  --text-2: #c2d4c5;
+  --muted: #8ea693;
+  --tab-bg: #08100a;
+  --tab-text: #d3e5d7;
+  --tab-active: rgba(16, 29, 20, 0.94);
+  --pat-tint: rgba(10, 19, 13, 0.85);
+  --pat-page: rgba(10, 19, 13, 0.56);
+}
+
+/* 5. Πράσινο Διαμάντι (Emerald Argyle) */
+:root[data-theme='argyle'] {
+  --bg: #132c1e;
+  --panel: rgba(14, 32, 22, 0.87);
+  --panel-2: rgba(20, 44, 31, 0.9);
+  --border: rgba(185, 228, 196, 0.22);
+  --border-strong: rgba(238, 208, 145, 0.42);
+  --text: #eef6f0;
+  --text-2: #c6dccb;
+  --muted: #93b39c;
+  --accent: #eed091;
+  --accent-2: #f7dfb0;
+  --accent-hover: #f5d89e;
+  --accent-text: #fae3b5;
+  --accent-soft: rgba(238, 208, 145, 0.18);
+  --tab-bg: #0d2016;
+  --tab-text: #d8ece0;
+  --tab-active: rgba(18, 40, 28, 0.95);
+  --pat-tint: rgba(12, 28, 19, 0.86);
+  --pat-page: rgba(12, 28, 19, 0.58);
+}
+
+/* 6. Χριστούγεννα — Χειμωνιάτικη Νύχτα (Winter Night & Ruru Owl) */
+:root[data-theme='christmas'] {
+  --bg: #081820;
+  --panel: rgba(11, 27, 29, 0.85);
+  --panel-2: rgba(16, 38, 39, 0.88);
+  --border: rgba(190, 224, 218, 0.2);
+  --border-strong: rgba(240, 208, 136, 0.42);
+  --text: #eef6f4;
+  --text-2: #c4dad5;
+  --muted: #8fb0aa;
+  --accent: #eed091;
+  --accent-2: #f7dfb0;
+  --accent-hover: #f5d89e;
+  --accent-text: #fae3b5;
+  --accent-soft: rgba(238, 208, 145, 0.18);
+  --tab-bg: #07141a;
+  --tab-text: #d6ebe6;
+  --tab-active: rgba(14, 34, 36, 0.94);
+  --pat-tint: rgba(7, 20, 24, 0.62);
+  --pat-page: rgba(8, 22, 25, 0.46);
+}
+
+:root[data-patterned='1'] .tabbar {
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.pattern-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
+  background-color: var(--bg);
+  background-repeat: repeat;
+  background-position: center top;
+}
+
+.pattern-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.pattern-bg.p-velvet {
+  background-image: url('/themes/patterns/velvet.svg');
+  background-size: 128px 160px;
+}
+.pattern-bg.p-baroque {
+  background-image: url('/themes/patterns/baroque.svg');
+  background-size: 160px 160px;
+}
+.pattern-bg.p-chesterfield {
+  background-image: url('/themes/patterns/chesterfield.svg');
+  background-size: 128px 128px;
+}
+.pattern-bg.p-tartan {
+  background-image: url('/themes/patterns/tartan.svg');
+  background-size: 160px 160px;
+}
+.pattern-bg.p-argyle {
+  background-image: url('/themes/patterns/argyle.svg');
+  background-size: 144px 144px;
+}
+.pattern-bg.p-christmas {
+  background-image: url('/themes/patterns/christmas.svg'), url('/themes/patterns/christmas-scene.webp');
+  background-repeat: repeat, no-repeat;
+  background-size: 180px 180px, cover;
+  background-position: center top, center bottom;
+}
+
+:root[data-theme='christmas'] .notation {
+  text-shadow: 0 1px 2px rgba(4, 14, 18, 0.72);
+}
+
+.pattern-bg.p-christmas::after {
+  background: radial-gradient(ellipse at 65% 35%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.18) 100%);
+}
+
+/* Χειμωνιάτικο χιόνι σε ένα μόνο ελαφρύ canvas (pointer-events: none, ~30fps, 0 GPU layer spam) */
+.snow-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  pointer-events: none;
+  contain: strict;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-layer {
+    display: none;
+  }
+}
+
+:root[data-patterned='1'] .window {
+  background: transparent;
+  z-index: 1;
+}
+
+:root[data-patterned='1'] .bw-left {
+  background: transparent;
+  contain: layout style;
+}
+
+:root[data-patterned='1'] .bw-left .nav-bar {
+  background: var(--pat-tint);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+
+:root[data-patterned='1'] .bw-right {
+  background: var(--pat-tint);
+  border-left-color: var(--border);
+  contain: layout style;
+}
+
+:root[data-patterned='1'] .bw-right.is-empty {
+  background: linear-gradient(180deg, var(--pat-tint) 0%, rgba(0, 0, 0, 0.2) 32%, rgba(0, 0, 0, 0.08) 100%);
+}
+
+:root[data-patterned='1'] .bw-right.is-empty .bw-empty {
+  max-width: 340px;
+  margin: auto;
+  flex: 0 0 auto;
+  padding: 22px 24px 18px;
+  border-radius: 14px;
+  background: var(--pat-tint);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-patterned='1'] .library-window,
+:root[data-patterned='1'] .db-window,
+:root[data-patterned='1'] .window:has(> .settings-window),
+:root[data-patterned='1'] .tx,
+:root[data-patterned='1'] .books,
+:root[data-patterned='1'] .kb-wrap,
+:root[data-patterned='1'] .sl-lesson,
+:root[data-patterned='1'] .otb-root {
+  background: var(--pat-page);
+}
+
+:root[data-patterned='1'] .settings-window,
+:root[data-patterned='1'] .otb-list,
+:root[data-patterned='1'] .otb-standalone-scout {
+  background: transparent;
+}
+
+:root[data-patterned='1'] .subpages-switch,
+:root[data-patterned='1'] .tx .imp-nav.imp-sub,
+:root[data-patterned='1'] .fr-panel.tx,
+:root[data-patterned='1'] .fr-signup.tx {
+  background: var(--panel);
+}
+
+:root[data-patterned='1'] .settings-actions,
+:root[data-patterned='1'] .dialog,
+:root[data-patterned='1'] .modal,
+:root[data-patterned='1'] .sound-pop,
+:root[data-patterned='1'] .var-chooser,
+:root[data-patterned='1'] .ctx-menu,
+:root[data-patterned='1'] .help-pop,
+:root[data-patterned='1'] .books-pop,
+:root[data-patterned='1'] .otb-more-menu,
+:root[data-patterned='1'] .otb-region-pop {
+  background: var(--tab-active);
 }

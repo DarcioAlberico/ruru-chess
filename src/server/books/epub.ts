@@ -34,7 +34,7 @@ export type EpubBook = PdfBook & { year?: number };
 /** Όρια ασφαλείας: πλήθος αρχείων, μέγεθος ενός αρχείου και όλων μαζί μετά την αποσυμπίεση. */
 export const ZIP_LIMITS = { entries: 20_000, entry: 100 * 1024 * 1024, total: 1024 * 1024 * 1024 };
 
-const DRM_MSG = 'Το EPUB είναι κλειδωμένο με DRM (προστασία αντιγραφής του καταστήματος) και δεν μπορεί να διαβαστεί. Χρειάζεται αντίγραφο χωρίς DRM.';
+export const DRM_MSG = 'Το EPUB είναι κλειδωμένο με DRM (προστασία αντιγραφής του καταστήματος) και δεν μπορεί να διαβαστεί. Χρειάζεται αντίγραφο χωρίς DRM.';
 const BOMB_MSG = 'Το EPUB είναι πολύ μεγάλο όταν αποσυμπιεστεί (όριο ασφαλείας): δεν διαβάστηκε.';
 
 interface ZipEntry {
@@ -204,7 +204,7 @@ export function* tokens(s: string): Generator<Tok> {
 const local = (name: string) => name.slice(name.lastIndexOf(':') + 1);
 
 /** Διαδρομή μέσα στο ZIP από `href` σχετικό με ένα αρχείο· έξω από τη ρίζα: null. */
-function resolveHref(base: string, href: string): string | null {
+export function resolveHref(base: string, href: string): string | null {
   let h = href.split('#')[0].split('?')[0];
   if (!h || /^[a-z][\w+.-]*:/i.test(h)) return null;
   try {
@@ -226,7 +226,7 @@ function resolveHref(base: string, href: string): string | null {
 // ---------------------------------------------------------------------------
 // Πακέτο: container.xml, OPF, DRM
 
-interface Package {
+export interface Package {
   opf: string;
   title: string;
   author: string;
@@ -234,9 +234,13 @@ interface Package {
   spine: string[];
   /** href → media-type */
   types: Map<string, string>;
+  /** `unique-identifier` του OPF (για IDPF/Adobe font de-obfuscation) */
+  uniqueId?: string;
+  /** όλα τα `dc:identifier` (για fallback UUID στο Adobe font de-obfuscation) */
+  identifiers?: string[];
 }
 
-function readPackage(zip: Zip): Package {
+export function readPackage(zip: Zip): Package {
   if (!zip.has('META-INF/container.xml')) throw new Error('Το αρχείο δεν είναι έγκυρο EPUB (λείπει το META-INF/container.xml).');
   let opf = '';
   for (const t of tokens(zip.text('META-INF/container.xml') ?? ''))
@@ -249,12 +253,15 @@ function readPackage(zip: Zip): Package {
   const pkg: Package = { opf, title: '', author: '', spine: [], types: new Map() };
   const items = new Map<string, { href: string; type: string }>();
   const authors: Array<{ name: string; aut: boolean }> = [];
+  const identifiers: Array<{ id?: string; value: string }> = [];
+  let uniqueIdAttr = '';
   let field: { name: string; attrs: Record<string, string>; text: string } | null = null;
   let date = '';
   for (const t of tokens(xml)) {
     if (t.t === 'open') {
       const n = local(t.name);
-      if (t.name.includes(':') && ['title', 'creator', 'date'].includes(n) && !t.self) field = { name: n, attrs: t.attrs, text: '' };
+      if (n === 'package' && t.attrs['unique-identifier']) uniqueIdAttr = t.attrs['unique-identifier'];
+      else if (t.name.includes(':') && ['title', 'creator', 'date', 'identifier'].includes(n) && !t.self) field = { name: n, attrs: t.attrs, text: '' };
       else if (n === 'item') {
         const href = resolveHref(opf, t.attrs.href ?? '');
         if (href && t.attrs.id) items.set(t.attrs.id, { href, type: t.attrs['media-type'] ?? '' });
@@ -269,8 +276,13 @@ function readPackage(zip: Zip): Package {
       if (field.name === 'title') pkg.title ||= v;
       else if (field.name === 'creator' && v) authors.push({ name: v, aut: /aut/.test(field.attrs['opf:role'] ?? field.attrs.role ?? 'aut') });
       else if (field.name === 'date') date ||= v;
+      else if (field.name === 'identifier' && v) identifiers.push({ id: field.attrs.id, value: v });
       field = null;
     }
+  }
+  if (identifiers.length) {
+    pkg.identifiers = identifiers.map((x) => x.value);
+    pkg.uniqueId = (uniqueIdAttr ? identifiers.find((x) => x.id === uniqueIdAttr)?.value : undefined) ?? identifiers[0].value;
   }
   // (spine με idref πριν από το manifest, ή χωρίς spine: τα XHTML του manifest με τη σειρά τους)
   if (!pkg.spine.length) {

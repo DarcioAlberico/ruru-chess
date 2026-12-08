@@ -1,5 +1,5 @@
 /*
- * «Παίξε με bots»: στυλ από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0), προσαρμοσμένα στο Ruru.
+ * «Παίξε με bots»: στυλ του Ruru για το παιχνίδι με bots.
  * Χρησιμοποιούν τις μεταβλητές του `.tx` (tactics.css), άρα ακολουθούν το φωτεινό και το σκοτεινό θέμα.
  */
 .tx.bots {
@@ -573,6 +573,8 @@
 }
 .tx .eg-card {
   position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 134px;
 }
 .tx .eg-num {
   position: absolute;

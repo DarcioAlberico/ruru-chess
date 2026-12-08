@@ -60,7 +60,8 @@ interface PageGame {
   pgn: string;
   page?: number;
 }
-type PagesResult = { games: PageGame[]; cancelled?: boolean };
+type StartMode = 'auto' | 'board' | 'start';
+type PagesResult = { games: PageGame[]; cancelled?: boolean; usedBoard?: boolean };
 /** η πρόοδος (γεγονός `bookPages` του server)· `upload`: το PDF ανεβαίνει */
 type Progress = { status: 'upload' | 'reading' | 'ocr' | 'parsing'; page: number; pages: number };
 
@@ -122,12 +123,26 @@ async function pngBase64(c: HTMLCanvasElement): Promise<string> {
   });
 }
 
-/** Το PDF στον τοπικό server, για την «Εισαγωγή σελίδων»· η ταυτότητα της συνεδρίας. */
-async function startSession(f: File): Promise<string> {
-  const res = await fetch(`/api/book/pdf-session?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: f });
+/** Το PDF (ή το PDF που βγήκε από EPUB) στον τοπικό server, για την «Εισαγωγή σελίδων» / «Απόκομμα». */
+async function startSession(blob: Blob, name: string): Promise<string> {
+  const res = await fetch(`/api/book/pdf-session?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: blob });
   const data = (await res.json().catch(() => null)) as { sid?: string; error?: string } | null;
   if (!res.ok || !data?.sid) throw new Error(data?.error ?? `HTTP ${res.status}`);
   return data.sid;
+}
+
+/** Μετατροπή EPUB σε ψηφιακό PDF στον τοπικό server (με disk cache). */
+async function convertEpub(f: File): Promise<ArrayBuffer> {
+  const res = await fetch(`/api/book/epub-to-pdf?name=${encodeURIComponent(f.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/epub+zip' },
+    body: f,
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error ?? `HTTP ${res.status}`);
+  }
+  return res.arrayBuffer();
 }
 
 /** Το αντίγραφο του PDF σβήνεται στον server (`keepalive`: φτάνει και όταν κλείνει το παράθυρο). */
@@ -152,6 +167,7 @@ async function detect(c: HTMLCanvasElement, single: boolean): Promise<Found> {
 }
 
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+const isEpub = (f: File) => f.type === 'application/epub+zip' || /\.epub$/i.test(f.name);
 const pageKey = (f: File) => `kb.pdfPage:${f.name}:${f.size}`;
 
 function storedPage(f: File): number {
@@ -222,6 +238,7 @@ export function PdfPanel({
   const [shown, setShown] = useState(1);
   const [width, setWidth] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [busyMsg, setBusyMsg] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   /** τα διαγράμματα κάθε σελίδας που ζητήθηκαν (για το ανοιχτό PDF)· `hidden`: σελίδες με κρυμμένα πλαίσια */
@@ -248,7 +265,8 @@ export function PdfPanel({
   const [snipBusy, setSnipBusy] = useState(false);
   const [snipRun, setSnipRun] = useState<Progress | null>(null);
   const [snipNote, setSnipNote] = useState('');
-  const [fromBoard, setFromBoard] = useState(false);
+  const [snipUsedBoard, setSnipUsedBoard] = useState(false);
+  const [startMode, setStartMode] = useState<StartMode>('auto');
   /** «Μόνο κινήσεις (χωρίς σχόλια)», της «Εισαγωγής σελίδων» και του «Αποκόμματος» */
   const [movesOnly, setMovesOnly] = useState(false);
   /** η ταυτότητα της εισαγωγής αποκομμάτων που τρέχει (για την πρόοδο και την «Ακύρωση») */
@@ -269,6 +287,8 @@ export function PdfPanel({
   const view = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const docRef = useRef<PDFDocumentProxy | null>(null);
+  /** το PDF Blob για ανέβασμα στον server (ίδιο με το αρχείο για PDF, ή το μετατρεμμένο PDF για EPUB) */
+  const pdfBlobRef = useRef<Blob | null>(null);
   const closed = useRef(false);
   /** ροδέλα: η τελευταία κίνησή της και αν η συνέχειά της αγνοείται· `toBottom`: η νέα σελίδα ανοίγει στο κάτω μέρος */
   const wheel = useRef({ last: -Infinity, hold: false });
@@ -311,21 +331,26 @@ export function PdfPanel({
 
   const open = async (f: File | undefined) => {
     if (!f) return;
-    if (!isPdf(f)) {
-      setError(L('Χρειάζεται αρχείο PDF.', 'A PDF file is needed.'));
+    const epub = isEpub(f);
+    if (!isPdf(f) && !epub) {
+      setError(L('Χρειάζεται αρχείο PDF ή EPUB.', 'A PDF or EPUB file is needed.'));
       return;
     }
     setBusy(true);
+    setBusyMsg(epub ? L('Ετοιμάζεται το EPUB…', 'Preparing EPUB…') : L('Άνοιγμα…', 'Opening…'));
     setError('');
     try {
-      const d = await openPdf(new Uint8Array(await f.arrayBuffer()));
+      const buf = epub ? await convertEpub(f) : await f.arrayBuffer();
+      const blob = epub ? new Blob([buf], { type: 'application/pdf' }) : f;
+      const d = await openPdf(new Uint8Array(buf));
       if (closed.current) {
         void d.loadingTask.destroy();
         return;
       }
       void docRef.current?.loadingTask.destroy();
       docRef.current = d;
-      // άλλο PDF: η συνεδρία του προηγούμενου κλείνει (και η ανάγνωσή του σταματά)
+      pdfBlobRef.current = blob;
+      // άλλο βιβλίο: η συνεδρία του προηγούμενου κλείνει (και η ανάγνωσή του σταματά)
       if (sid.current) closeSession(sid.current);
       sid.current = null;
       setImp(null);
@@ -337,13 +362,14 @@ export function PdfPanel({
       setFound({});
       setHidden(new Set());
       setCropping(false);
-      // (τα αποκόμματα είναι του προηγούμενου PDF: η ουρά αδειάζει και η εισαγωγή τους σταματά)
+      // (τα αποκόμματα είναι του προηγούμενου βιβλίου: η ουρά αδειάζει και η εισαγωγή τους σταματά)
       cancelSnips();
       snipId.current = null;
       setSnipRun(null);
       setSnips([]);
       setSnipping(false);
       setSnipNote('');
+      setSnipUsedBoard(false);
       setStudyDb(storedStudyDb(f));
       setSavedAll(new Set());
       setMarks(loadMarks(f));
@@ -352,9 +378,10 @@ export function PdfPanel({
       setBack(null);
       setPage(Math.min(Math.max(1, storedPage(f)), d.numPages));
     } catch (e) {
-      setError(pdfError(e));
+      setError(epub ? (e as Error).message : pdfError(e));
     } finally {
       setBusy(false);
+      setBusyMsg('');
     }
   };
 
@@ -619,8 +646,8 @@ export function PdfPanel({
       let res: PagesResult | null = null;
       for (let tries = 0; !res; tries++) {
         if (!sid.current) {
-          const s = await startSession(file);
-          // άλλο PDF ή κλειστό πάνελ στο μεταξύ
+          const s = await startSession(pdfBlobRef.current ?? file, file.name);
+          // άλλο βιβλίο ή κλειστό πάνελ στο μεταξύ
           if (docRef.current !== d) return closeSession(s);
           sid.current = s;
         }
@@ -678,6 +705,7 @@ export function PdfPanel({
     const id = crypto.randomUUID();
     snipId.current = id;
     setSnipNote('');
+    setSnipUsedBoard(false);
     setGames([]);
     setCurrent(-1);
     setSnipRun({ status: 'upload', page: 0, pages: snips.length });
@@ -685,7 +713,8 @@ export function PdfPanel({
       id,
       name: file?.name ?? '',
       snips: snips.map(({ page: p, png, dpi, box }) => ({ page: p, png, dpi, box })),
-      ...(fromBoard ? { startFen: boardFen() } : {}),
+      startMode,
+      ...(startMode !== 'start' ? { startFen: boardFen() } : {}),
       ...(movesOnly ? { movesOnly: true } : {}),
     };
     const digital = file && snips.some((s) => s.text) ? file : null;
@@ -693,7 +722,7 @@ export function PdfPanel({
       let res: PagesResult | null = null;
       for (let tries = 0; !res; tries++) {
         if (digital && !sid.current) {
-          const s = await startSession(digital);
+          const s = await startSession(pdfBlobRef.current ?? digital, digital.name);
           if (docRef.current !== d) return closeSession(s);
           sid.current = s;
         }
@@ -704,7 +733,10 @@ export function PdfPanel({
           sid.current = null;
         }
       }
-      if (docRef.current === d) setSnipNote(showGames(res, 'snip', L('Δεν βρέθηκαν κινήσεις στα αποκόμματα.', 'No moves were found in the snips.')));
+      if (docRef.current === d) {
+        setSnipUsedBoard(Boolean(res?.usedBoard && res.games.length > 0));
+        setSnipNote(showGames(res, 'snip', L('Δεν βρέθηκαν κινήσεις στα αποκόμματα.', 'No moves were found in the snips.')));
+      }
     } catch (e) {
       if (docRef.current === d) setSnipNote(L(`Η εισαγωγή απέτυχε: ${(e as Error).message}`, `Import failed: ${(e as Error).message}`));
     } finally {
@@ -750,7 +782,7 @@ export function PdfPanel({
     let id: string | null = v || null;
     if (v === NEW_DB) {
       try {
-        const path = (await pickFiles('savedb', { name: `${file.name.replace(/\.pdf$/i, '')}.kbdb` }))[0];
+        const path = (await pickFiles('savedb', { name: `${file.name.replace(/\.(pdf|epub)$/i, '')}.kbdb` }))[0];
         if (!path) return;
         const name = path.split(/[\\/]/).pop()!.replace(/\.(kbdb|skdb)$/i, '');
         const r = await api.post<{ entry: DbInfo }>('/api/library/new', { name, file: path });
@@ -868,7 +900,7 @@ export function PdfPanel({
       <input
         ref={input}
         type="file"
-        accept=".pdf,application/pdf"
+        accept=".pdf,.epub,application/pdf,application/epub+zip"
         hidden
         onChange={(e) => {
           void open(e.target.files?.[0]);
@@ -878,15 +910,20 @@ export function PdfPanel({
       <div className="pdf-head">
         <FileText size={16} aria-hidden />
         <b className="pdf-name" title={file?.name}>
-          {file?.name ?? L('Βιβλίο PDF', 'PDF book')}
+          {file?.name ?? L('Βιβλίο (PDF / EPUB)', 'Book (PDF / EPUB)')}
         </b>
-        <button type="button" className="bw-tb ic" title={L('Άνοιγμα PDF…', 'Open PDF…')} disabled={busy} onClick={() => input.current?.click()}>
+        <button type="button" className="bw-tb ic" title={L('Άνοιγμα PDF ή EPUB…', 'Open PDF or EPUB…')} disabled={busy} onClick={() => input.current?.click()}>
           <FolderOpen size={16} />
         </button>
-        <button type="button" className="bw-tb ic" title={L('Κλείσιμο του PDF', 'Close the PDF')} onClick={onClose}>
+        <button type="button" className="bw-tb ic" title={L('Κλείσιμο του βιβλίου', 'Close the book')} onClick={onClose}>
           <X size={16} />
         </button>
       </div>
+      {doc && busy && busyMsg && (
+        <p className="pdf-note" role="status">
+          <span className="spinner" /> {busyMsg}
+        </p>
+      )}
 
       {doc ? (
         <>
@@ -1185,10 +1222,35 @@ export function PdfPanel({
                 </button>
               </div>
               <div className="pdf-imp-row">
-                <label title={L('Οι κινήσεις των αποκομμάτων ξεκινούν από τη θέση που είναι τώρα στη σκακιέρα (π.χ. ένα διάγραμμα που στήθηκε με κλικ)', 'The moves of the snips start from the position now on the board (e.g. a diagram set up with a click)')}>
-                  <input type="checkbox" checked={fromBoard} disabled={Boolean(snipRun)} onChange={(e) => setFromBoard(e.target.checked)} />
-                  {L('Από τη θέση της σκακιέρας', 'From current board position')}
-                </label>
+                <div
+                  className="pdf-start-mode"
+                  role="radiogroup"
+                  aria-label={L('Αρχική θέση', 'Starting position')}
+                  title={L(
+                    'Αυτόματα: αν υπάρχει θέση στη σκακιέρα και οι κινήσεις δεν αρχίζουν από 1., ξεκινά από τη θέση της σκακιέρας',
+                    'Auto: if there is a position on the board and the moves do not start from 1., starts from the board position',
+                  )}
+                >
+                  {(
+                    [
+                      ['auto', L('Αυτόματο', 'Auto')],
+                      ['board', L('Από σκακιέρα', 'From board')],
+                      ['start', L('Από αρχή', 'From start')],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={startMode === mode}
+                      className={startMode === mode ? 'on' : undefined}
+                      disabled={Boolean(snipRun)}
+                      onClick={() => setStartMode(mode)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 {movesOnlyBox(Boolean(snipRun))}
                 {snipRun ? (
                   <>
@@ -1213,10 +1275,16 @@ export function PdfPanel({
                 )}
               </div>
               <p className="pdf-imp-hint">
-                {snipNote ||
-                  (snips.length >= MAX_SNIPS
-                    ? L(`Ως ${MAX_SNIPS} αποκόμματα κάθε φορά.`, `Up to ${MAX_SNIPS} snips at a time.`)
-                    : L(`Με τη σειρά της παρτίδας · και η συνέχεια στην επόμενη σελίδα · ως ${MAX_SNIPS}`, `In the order of the game · also the continuation on the next page · up to ${MAX_SNIPS}`))}
+                {snipNote ? (
+                  <>
+                    {snipNote}
+                    {snipUsedBoard && <span className="pdf-used-board"> · ✓ {L('Από τη θέση της σκακιέρας', 'From board position')}</span>}
+                  </>
+                ) : snips.length >= MAX_SNIPS ? (
+                  L(`Ως ${MAX_SNIPS} αποκόμματα κάθε φορά.`, `Up to ${MAX_SNIPS} snips at a time.`)
+                ) : (
+                  L(`Με τη σειρά της παρτίδας · και η συνέχεια στην επόμενη σελίδα · ως ${MAX_SNIPS}`, `In the order of the game · also the continuation on the next page · up to ${MAX_SNIPS}`)
+                )}
               </p>
               {gamesFrom === 'snip' && gameList(L('Παρτίδες από τα αποκόμματα', 'Games from the snips'))}
             </div>
@@ -1251,7 +1319,7 @@ export function PdfPanel({
             <div className="pdf-sheet">
               <canvas ref={canvas} aria-label={L(`Σελίδα ${page} από ${pages}`, `Page ${page} of ${pages}`)} />
               <div
-                className={`pdf-layer${cropping || snipping ? ' crop' : ''}`}
+                className={`pdf-layer${cropping ? ' crop cropping' : snipping ? ' crop' : ''}`}
                 onPointerDown={(e) => {
                   if (!cropping && !snipping) {
                     if (e.target === e.currentTarget) setPick(null);
@@ -1293,6 +1361,7 @@ export function PdfPanel({
                     className={`pdf-diagram${shownPick === d ? ' on' : ''}${d.valid ? '' : ' bad'}`}
                     style={pct(d.box)}
                     title={L('Στήσε αυτή τη θέση στη σκακιέρα', 'Set up this position on the board')}
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setPick(shownPick === d ? null : d)}
                   />
                 ))}
@@ -1412,13 +1481,13 @@ export function PdfPanel({
             <span className="kb-drop-ic">
               <Upload size={30} aria-hidden />
             </span>
-            <h2>{dragging ? L('Άφησε το PDF εδώ', 'Drop the PDF here') : L('Σύρε ένα PDF εδώ', 'Drag a PDF here')}</h2>
+            <h2>{dragging ? L('Άφησε το βιβλίο εδώ', 'Drop the book here') : L('Σύρε ένα PDF ή EPUB εδώ', 'Drag a PDF or EPUB here')}</h2>
             <p>{L('ή', 'or')}</p>
             <button type="button" className="kb-btn primary" disabled={busy} onClick={() => input.current?.click()}>
               <FolderOpen aria-hidden />
-              {busy ? L('Άνοιγμα…', 'Opening…') : L('Διάλεξε PDF…', 'Choose PDF…')}
+              {busy ? busyMsg || L('Άνοιγμα…', 'Opening…') : L('Διάλεξε PDF ή EPUB…', 'Choose PDF or EPUB…')}
             </button>
-            <p className="kb-drop-hint">{L('Ψηφιακό ή σκαναρισμένο βιβλίο · ανοίγει τοπικά, χωρίς internet', 'Digital or scanned book · opens locally, no internet needed')}</p>
+            <p className="kb-drop-hint">{L('Ψηφιακό ή σκαναρισμένο PDF, ή EPUB χωρίς DRM · ανοίγει τοπικά, χωρίς internet', 'Digital or scanned PDF, or DRM-free EPUB · opens locally, no internet needed')}</p>
           </div>
         </div>
       )}

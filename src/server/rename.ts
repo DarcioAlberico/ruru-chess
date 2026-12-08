@@ -26,15 +26,57 @@ export const OLD_NAME = 'SkakiBase';
 export const APP_SUBDIR = '.knightbase';
 export const OLD_APP_SUBDIR = '.skakibase';
 
-/** Ο φάκελος Έγγραφα (ή, αν δεν υπάρχει, ο προσωπικός φάκελος). */
-export function documentsDir(): string {
-  const home = os.homedir();
-  const candidates = [path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), path.join(home, 'OneDrive', 'Έγγραφα')];
-  return candidates.find((c) => fs.existsSync(c)) ?? home;
+/** Μεταβλητή περιβάλλοντος του XDG: μόνο απόλυτη διαδρομή (οι σχετικές αγνοούνται, όπως ορίζει η προδιαγραφή). */
+const absolute = (p: string | undefined): string | undefined => (p && path.isAbsolute(p) ? p : undefined);
+
+export type XdgUserDir = 'DOCUMENTS' | 'DESKTOP' | 'DOWNLOAD';
+
+/**
+ * Φάκελος χρήστη στο Linux (xdg-user-dirs), π.χ. `XDG_DOCUMENTS_DIR="$HOME/Έγγραφα"` σε ελληνική εγκατάσταση, από το
+ * `$XDG_CONFIG_HOME/user-dirs.dirs` (ή `~/.config/user-dirs.dirs`). Διαβάζεται το αρχείο, σύγχρονα και χωρίς το
+ * πρόγραμμα `xdg-user-dir`, γιατί το documentsDir() καλείται ήδη στη φόρτωση του paths.ts. undefined: δεν ορίζεται,
+ * είναι απενεργοποιημένος (`"$HOME/"`) ή δεν είναι απόλυτη διαδρομή. Δεν ελέγχει αν υπάρχει στον δίσκο.
+ */
+export function xdgUserDir(name: XdgUserDir, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string | undefined {
+  let text: string;
+  try {
+    text = fs.readFileSync(path.join(absolute(env.XDG_CONFIG_HOME) ?? path.join(home, '.config'), 'user-dirs.dirs'), 'utf8');
+  } catch {
+    return undefined;
+  }
+  let found: string | undefined;
+  // γραμμές της μορφής XDG_xxx_DIR="$HOME/yyy" ή XDG_xxx_DIR="/yyy" (με \" και \\ μέσα)· τα σχόλια (#) δεν ταιριάζουν
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*XDG_([A-Z]+)_DIR\s*=\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(line);
+    if (m?.[1] === name) found = m[2].replace(/\\(.)/g, '$1'); // η τελευταία γραμμή μετρά, όπως στο shell
+  }
+  if (found === undefined) return undefined;
+  const dir = found === '$HOME' || found.startsWith('$HOME/') ? path.join(home, found.slice('$HOME'.length)) : absolute(found);
+  if (!dir || path.resolve(dir) === path.resolve(home)) return undefined;
+  return dir;
 }
 
-export function localAppDataDir(): string {
-  return process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+/**
+ * Ο φάκελος Έγγραφα (ή, αν δεν υπάρχει, ο προσωπικός φάκελος). Windows: και του OneDrive (και με ελληνικό όνομα)·
+ * Linux: ο φάκελος του xdg-user-dirs (π.χ. `~/Έγγραφα`)· macOS: `~/Documents`.
+ */
+export function documentsDir(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
+  const candidates =
+    platform === 'win32'
+      ? [path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), path.join(home, 'OneDrive', 'Έγγραφα')]
+      : [platform === 'darwin' ? undefined : xdgUserDir('DOCUMENTS', env, home), path.join(home, 'Documents')];
+  return candidates.find((c): c is string => c !== undefined && fs.existsSync(c)) ?? home;
+}
+
+/**
+ * Φάκελος τοπικών δεδομένων της εφαρμογής (προφίλ παραθύρων, cache, πακέτα ανάγνωσης βιβλίων), αυστηρά ανά λειτουργικό:
+ * Windows `%LOCALAPPDATA%` (αλλιώς `~/AppData/Local`)· macOS `~/Library/Application Support`· Linux `$XDG_DATA_HOME` (μόνο
+ * απόλυτο) αλλιώς `~/.local/share`. Εκτός Windows το `LOCALAPPDATA` αγνοείται (π.χ. όταν έρχεται από τα Windows μέσω WSLENV).
+ */
+export function localAppDataDir(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
+  if (platform === 'win32') return env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support');
+  return absolute(env.XDG_DATA_HOME) ?? path.join(home, '.local', 'share');
 }
 
 /** Ο φάκελος της εφαρμογής μέσα στο `parent`: ο KnightBase αν υπάρχει, αλλιώς ο Ruru. */
@@ -43,7 +85,7 @@ export function appFolder(parent: string): string {
   return fs.existsSync(prev) ? prev : path.join(parent, APP_NAME);
 }
 
-/** %LOCALAPPDATA%: προφίλ των παραθύρων και προαιρετικά πακέτα ανάγνωσης βιβλίων. */
+/** Στον φάκελο τοπικών δεδομένων (localAppDataDir): προφίλ των παραθύρων και προαιρετικά πακέτα ανάγνωσης βιβλίων. */
 export const appLocalDir = (): string => appFolder(localAppDataDir());
 
 /** Τρέχει ήδη server (παλιά ή νέα έκδοση) στη θύρα; Σύγχρονα, με ένα μικρό node, γιατί όλα αυτά γίνονται πριν φορτωθεί οτιδήποτε. */

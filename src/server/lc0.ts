@@ -1,10 +1,11 @@
 /**
  * Lc0 (Leela Chess Zero, GPL-3.0) με προαιρετική λήψη από τις επίσημες σελίδες: το εκτελέσιμο για CPU, ένα μικρό
  * δίκτυο της Leela (αντίπαλος που παίζει για νίκη και στις ισόπαλες θέσεις, με «contempt») και τα βάρη Maia
- * 1100–1900 (CSSLab, GPL-3.0· παίζουν σαν άνθρωποι αυτού του Elo, με έναν κόμβο ανά κίνηση). Οι έλεγχοι των
- * αρχείων (μέγεθος, sha256, git blob SHA-1) και η ιδέα είναι από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0).
+ * 1100–1900 (CSSLab, GPL-3.0· παίζουν σαν άνθρωποι αυτού του Elo, με έναν κόμβο ανά κίνηση), με έλεγχο των
+ * αρχείων (μέγεθος, sha256, git blob SHA-1).
  * Εγκατάσταση στο <βάσεις>\engines\Lc0· οι μηχανές «Leela» και «Maia 1100»…«Maia 1900» μπαίνουν στις ρυθμίσεις
- * χωρίς να γίνουν προεπιλογή ανάλυσης.
+ * χωρίς να γίνουν προεπιλογή ανάλυσης. Επίσημο εκτελέσιμο του Lc0 υπάρχει μόνο για Windows: σε Linux / macOS
+ * χρησιμοποιείται το lc0 του συστήματος (π.χ. Homebrew) και κατεβαίνουν μόνο το δίκτυο και τα βάρη.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -53,8 +54,41 @@ export const MAIA_WEIGHTS: Record<number, { bytes: number; gitSha1: string }> = 
 
 export const maiaUrl = (elo: number) => `https://github.com/CSSLab/maia-chess/releases/download/v1.0/maia-${elo}.pb.gz`;
 
-/** Περίπου πόσα bytes κατεβαίνουν συνολικά (για την εμφάνιση). */
-export const LC0_DOWNLOAD_BYTES = LC0.bytes + (LEELA_NET.bytes || 35_000_000) + MAIA_LEVELS.reduce((a, l) => a + MAIA_WEIGHTS[l].bytes, 0);
+/**
+ * Περίπου πόσα bytes κατεβαίνουν συνολικά (για την εμφάνιση και την πρόοδο): στα Windows και το Lc0, σε Linux / macOS
+ * μόνο το δίκτυο της Leela και τα βάρη Maia (το lc0 είναι του συστήματος).
+ */
+export const lc0DownloadBytes = (platform: NodeJS.Platform = process.platform) =>
+  (platform === 'win32' ? LC0.bytes : 0) + (LEELA_NET.bytes || 35_000_000) + MAIA_LEVELS.reduce((a, l) => a + MAIA_WEIGHTS[l].bytes, 0);
+
+/** Φάκελοι όπου βρίσκεται συνήθως το lc0 σε Linux / macOS (Homebrew, /usr/local, πακέτα διανομής). */
+const SYSTEM_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/usr/games'];
+
+/**
+ * Το lc0 του συστήματος σε Linux / macOS (επίσημα εκτελέσιμα στο GitHub υπάρχουν μόνο για Windows): `extraDirs`, μετά
+ * το PATH και οι συνηθισμένοι φάκελοι· αρχείο (και μέσω συνδέσμου) με δικαίωμα εκτέλεσης. Στα Windows null.
+ */
+export function findSystemLc0(platform: NodeJS.Platform = process.platform, extraDirs: string[] = []): string | null {
+  if (platform === 'win32') return null;
+  const dirs = [...extraDirs, ...(process.env.PATH ?? '').split(path.delimiter).filter(Boolean), ...SYSTEM_DIRS];
+  for (const d of new Set(dirs)) {
+    const p = path.join(d, 'lc0');
+    try {
+      if (!fs.statSync(p).isFile()) continue;
+      fs.accessSync(p, fs.constants.X_OK);
+      return p;
+    } catch {
+      // δεν υπάρχει εδώ ή δεν εκτελείται
+    }
+  }
+  return null;
+}
+
+/** Τι να κάνει ο χρήστης όταν σε Linux / macOS δεν υπάρχει lc0. */
+export const lc0MissingHint = (platform: NodeJS.Platform) =>
+  platform === 'darwin'
+    ? 'Δεν βρέθηκε το lc0: εγκατέστησέ το με «brew install lc0» και ξαναδοκίμασε.'
+    : 'Δεν βρέθηκε το lc0: εγκατέστησέ το από τη διανομή σου ή από τον κώδικα (github.com/LeelaChessZero/lc0) και ξαναδοκίμασε.';
 
 /**
  * Επιλογές της Leela όταν παίζει: θεωρεί ότι είναι δυνατότερη από τον αντίπαλο (contempt στο μοντέλο WDL), άρα
@@ -74,10 +108,12 @@ export function gitBlobSha1(file: string): string {
 const sha256Of = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 /**
- * Τα βάρη για το Lc0 ως σχετική διαδρομή από τον φάκελό του (εκεί ξεκινά η διεργασία): το Lc0 ανοίγει αρχεία με
- * την κωδικοσελίδα ANSI των Windows, οπότε μια απόλυτη διαδρομή με ελληνικά δεν διαβάζεται.
+ * Τα βάρη για το Lc0. Windows: σχετική διαδρομή από τον φάκελό του (εκεί ξεκινά η διεργασία), γιατί το Lc0 ανοίγει
+ * αρχεία με την κωδικοσελίδα ANSI και μια απόλυτη διαδρομή με ελληνικά δεν διαβάζεται. Linux / macOS: απόλυτη (το lc0
+ * είναι του συστήματος, π.χ. /opt/homebrew/bin, και ένα «../../..» ως τα βάρη θα ήταν εύθραυστο με συνδέσμους).
  */
-export function lc0Rel(exe: string, file: string): string {
+export function lc0Rel(exe: string, file: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32') return file;
   return path.relative(path.dirname(exe), file).split(path.sep).join('/');
 }
 
@@ -118,10 +154,16 @@ async function checkLc0(exe: string, rel: string): Promise<Set<string>> {
 export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager): void {
   let state: Lc0State | null = null;
   let abort: AbortController | null = null;
+  const platform = process.platform;
+  const win = platform === 'win32';
+  /** Linux / macOS: το lc0 του συστήματος (ξαναψάχνεται στο GET /api/lc0 και σε κάθε εγκατάσταση) */
+  let system = findSystemLc0(platform);
+  const busy = () => state?.status === 'downloading' || state?.status === 'installing';
   const paths = () => {
     const root = path.join(lib.settings.databasesDir, 'engines', 'Lc0');
     const bin = path.join(root, LC0.version);
-    return { root, bin, exe: path.join(bin, 'lc0.exe'), nets: path.join(root, 'nets'), maia: path.join(root, 'maia'), tmp: path.join(root, '_tmp'), dl: path.join(root, '_downloads') };
+    const exe = win ? path.join(bin, 'lc0.exe') : (system ?? path.join(bin, 'lc0'));
+    return { root, bin, exe, nets: path.join(root, 'nets'), maia: path.join(root, 'maia'), tmp: path.join(root, '_tmp'), dl: path.join(root, '_downloads') };
   };
   const status = () => {
     const engines = lc0Engines(lib.settings.engines).filter((e) => fs.existsSync(e.path));
@@ -129,7 +171,11 @@ export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager):
       state,
       version: LC0.version,
       net: LEELA_NET.name,
-      bytes: LC0_DOWNLOAD_BYTES,
+      bytes: lc0DownloadBytes(platform),
+      /** Windows: λήψη του Lc0 · Linux / macOS: το lc0 του συστήματος, ή οδηγία εγκατάστασης όταν λείπει */
+      mode: win ? 'download' : system ? 'system' : 'missing',
+      system,
+      os: platform,
       leela: engines.find((e) => e.leela)?.id ?? null,
       maia: engines.filter((e) => e.human).map((e) => ({ id: e.id, elo: e.human!.elo })),
       dir: paths().root,
@@ -138,8 +184,17 @@ export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager):
   const emit = () => r.broadcast('lc0', status());
 
   const install = () => {
-    if (state && (state.status === 'downloading' || state.status === 'installing')) return status();
-    const st: Lc0State = { status: 'downloading', step: 'lc0', got: 0, total: LC0_DOWNLOAD_BYTES };
+    if (busy()) return status();
+    if (!win) {
+      system = findSystemLc0(platform);
+      // χωρίς lc0 του συστήματος δεν κατεβαίνει τίποτα (το Lc0 του GitHub είναι μόνο για Windows)
+      if (!system) {
+        state = { status: 'error', step: 'lc0', got: 0, total: 0, error: lc0MissingHint(platform) };
+        emit();
+        return status();
+      }
+    }
+    const st: Lc0State = { status: 'downloading', step: win ? 'lc0' : 'leela', got: 0, total: lc0DownloadBytes(platform) };
     state = st;
     const ac = new AbortController();
     abort = ac;
@@ -156,8 +211,9 @@ export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager):
     void (async () => {
       try {
         fs.mkdirSync(p.dl, { recursive: true });
-        // 1. Lc0: μέγεθος και sha256, αποσυμπίεση σε προσωρινό φάκελο και μετά στη θέση του (ποτέ μισή εγκατάσταση)
-        if (!fs.existsSync(p.exe)) {
+        // 1. Lc0 (μόνο Windows· αλλού του συστήματος): μέγεθος και sha256, αποσυμπίεση σε προσωρινό φάκελο και μετά στη
+        // θέση του (ποτέ μισή εγκατάσταση)
+        if (win && !fs.existsSync(p.exe)) {
           const zip = path.join(p.dl, LC0.file);
           await download(LC0.url, zip, ac.signal, progress);
           if (fs.statSync(zip).size !== LC0.bytes || sha256Of(zip) !== LC0.sha256) {
@@ -176,7 +232,7 @@ export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager):
           fs.cpSync(inner, p.bin, { recursive: true });
           fs.rmSync(p.tmp, { recursive: true, force: true });
         }
-        done += LC0.bytes;
+        if (win) done += LC0.bytes;
         // 2. το δίκτυο της Leela (μέγεθος και sha256 όταν είναι καρφωμένα)
         st.status = 'downloading';
         st.step = 'leela';
@@ -242,18 +298,22 @@ export function registerLc0(r: Router, lib: Library, analysis: AnalysisManager):
   };
 
   const uninstall = () => {
-    if (state && (state.status === 'downloading' || state.status === 'installing')) throw new HttpError(409, 'Η λήψη του Lc0 τρέχει ακόμη');
+    if (busy()) throw new HttpError(409, 'Η λήψη του Lc0 τρέχει ακόμη');
     const engines = lib.settings.engines.filter((e) => !e.leela && !e.human);
     const def = lib.settings.defaultEngine;
     lib.saveSettings({ engines, defaultEngine: def && engines.some((e) => e.id === def) ? def : (engines[0]?.id ?? null) });
     const { root } = paths();
-    // μόνο ο δικός μας φάκελος (…\engines\Lc0)
+    // μόνο ο δικός μας φάκελος (…\engines\Lc0: δίκτυο, Maia, και στα Windows το Lc0)· ποτέ το lc0 του συστήματος
     if (path.basename(root) === 'Lc0' && path.basename(path.dirname(root)) === 'engines') fs.rmSync(root, { recursive: true, force: true });
     state = null;
     return status();
   };
 
-  r.get('/api/lc0', () => status());
+  r.get('/api/lc0', () => {
+    // ο χρήστης μπορεί να εγκατέστησε στο μεταξύ το lc0 (π.χ. brew install lc0)
+    if (!win && !busy()) system = findSystemLc0(platform);
+    return status();
+  });
   r.post('/api/lc0/install', () => install());
   r.post('/api/lc0/cancel', () => {
     abort?.abort();

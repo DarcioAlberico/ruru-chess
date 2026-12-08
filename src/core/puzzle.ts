@@ -3,7 +3,6 @@
 //   from lila: moveTest, PracticeGoal, practiceSuccess
 // Copyright (c) ornicar (Thibault Duplessis) and the lichess-puzzler contributors (AGPL-3.0),
 //   https://github.com/ornicar/lichess-puzzler: theme rules of tagger/cook.py
-// Adapted through RealChessBase by Lazaros Batsis (GPL-3.0-or-later).
 // Translated to TypeScript and modified for Ruru Chess: 2026-10-27.
 // License texts: LICENSE, licenses/AGPL-3.0.txt, licenses/NOTICES.txt
 /** Λύτης puzzles: επικύρωση, έλεγχος απάντησης (κάθε ματ γίνεται δεκτό), υποδείξεις, θέματα από τη θέση και στόχοι εξάσκησης. */

@@ -18,6 +18,17 @@ import { AboutSection, useAppInfo } from '../components/About.tsx';
 import { MyGamesSetting } from '../components/MyGamesSetting.tsx';
 import { previewSound, soundThemeName, soundThemeNote } from '../components/SoundControl.tsx';
 import { CUSTOM_SLOTS, SOUND_THEMES, playSound, soundConfig, type CustomSlot, type SoundConfig } from '../sounds.ts';
+import { boardFrameOf, snowOf, themeOf } from '../themes.ts';
+
+const BOARD_THEME_LABELS: Record<string, [string, string]> = {
+  'wood-grain': ['Ξύλο (υφή)', 'Wood (textured)'],
+  classic: ['Παλιό Ruru', 'Old Ruru'],
+  blue: ['Μπλε', 'Blue'],
+  green: ['Πράσινη', 'Green'],
+  slate: ['Γαλάζια-γκρι', 'Slate'],
+  wood: ['Ξύλο (επίπεδη)', 'Wood (flat)'],
+  gray: ['Γκρι', 'Gray'],
+};
 
 const PREVIEW_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
 
@@ -69,6 +80,18 @@ export function SettingsWindow() {
       })
       .catch(reportError);
   }, []);
+
+  // συγχρονισμός όταν αλλάζουν ρυθμίσεις απ’ έξω (π.χ. κουμπί ❄ στην πάνω μπάρα) χωρίς εκκρεμείς αλλαγές εδώ
+  useEffect(() => {
+    if (!live || !saved || !draft || previewedRef.current) return;
+    const cur = diff(draft, saved);
+    if (Object.keys(cur.patch).length || Object.keys(cur.ui).length) return;
+    const next = pickDraft(live);
+    if (!same(next, saved)) {
+      setSaved(next);
+      setDraft(next);
+    }
+  }, [live, saved, draft]);
 
   // κλείσιμο χωρίς αποθήκευση μετά από «Εφαρμογή»: όλα τα παράθυρα γυρίζουν στις αποθηκευμένες
   useEffect(() => {
@@ -175,13 +198,45 @@ export function SettingsWindow() {
               <option value="greek">{L('Ελληνικά γράμματα (Ιf3)', 'Greek letters (Ιf3)')}</option>
             </select>
           </Field>
+          <label className="check">
+            <input type="checkbox" checked={ui.showClocks !== false} onChange={(e) => setUi('showClocks', e.target.checked)} />{' '}
+            {L('Χρόνοι ([%clk]) μέσα στην παρτιτούρα', 'Clock times ([%clk]) inside the notation')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={ui.showEvals !== false} onChange={(e) => setUi('showEvals', e.target.checked)} />{' '}
+            {L('Αξιολογήσεις ([%eval]) μέσα στην παρτιτούρα', 'Evaluations ([%eval]) inside the notation')}
+          </label>
           <Field label={L('Θέμα εμφάνισης', 'Appearance')}>
-            <select value={(ui.theme as string) ?? 'light'} onChange={(e) => setUi('theme', e.target.value)}>
+            <select
+              value={themeOf(ui)}
+              onChange={(e) => {
+                const next = e.target.value;
+                const prev = themeOf(ui);
+                if (next === 'christmas') {
+                  set({ ui: { ...ui, theme: 'christmas', boardFrame: 'evergreen', snow: true } });
+                } else if (prev === 'christmas') {
+                  const nextUi: Record<string, unknown> = { ...ui, theme: next, snow: false };
+                  if (boardFrameOf(ui) === 'evergreen') nextUi.boardFrame = 'none';
+                  set({ ui: nextUi });
+                } else {
+                  setUi('theme', next);
+                }
+              }}
+            >
               <option value="light">{L('Φωτεινό', 'Light')}</option>
               <option value="dark">{L('Σκοτεινό', 'Dark')}</option>
-              <option value="system">{L('Όπως το σύστημα', 'System')}</option>
+              <option value="christmas">{L('Χριστούγεννα (Χειμωνιάτικη Νύχτα)', 'Christmas (Winter Night)')}</option>
+              <option value="velvet">{L('Βασιλικό Βελούδο (Μπορντό)', 'Royal Velvet (Crimson)')}</option>
+              <option value="baroque">{L('Μπορντό Μπαρόκ', 'Burgundy Baroque')}</option>
+              <option value="chesterfield">{L('Καπιτονέ Λέσχης', 'Tufted Club')}</option>
+              <option value="tartan">{L('Σκωτσέζικο Καρό (Πράσινο)', 'Forest Tartan')}</option>
+              <option value="argyle">{L('Πράσινο Διαμάντι (Λέσχη)', 'Emerald Argyle')}</option>
             </select>
           </Field>
+          <label className="check">
+            <input type="checkbox" checked={snowOf(ui)} onChange={(e) => setUi('snow', e.target.checked)} />
+            {L('Απαλό χιόνι στο φόντο', 'Gentle falling snow')}
+          </label>
           <Field label={L('Βάση αναφοράς (καρτέλα «Αναφορά»: δέντρο και παρτίδες της θέσης)', 'Reference database (“Reference” tab: tree and games of the position)')}>
             <select value={(ui.referenceDb as string) ?? ''} onChange={(e) => setUi('referenceDb', e.target.value || undefined)}>
               <option value="">{L('— η μεγαλύτερη βάση —', '— the largest database —')}</option>
@@ -225,18 +280,34 @@ export function SettingsWindow() {
       <section>
         <h2>{L('Σκακιέρα', 'Board')}</h2>
         <div className="board-themes">
-          {Object.keys(BOARD_THEMES).map((t) => (
-            <button key={t} className={`theme-swatch${draft.boardTheme === t ? ' on' : ''}`} onClick={() => set({ boardTheme: t })} title={t}>
-              <span style={{ background: BOARD_THEMES[t].light }} />
-              <span style={{ background: BOARD_THEMES[t].dark }} />
-            </button>
-          ))}
+          {Object.keys(BOARD_THEMES).map((t) => {
+            const lbl = BOARD_THEME_LABELS[t];
+            const textured = Boolean(BOARD_THEMES[t].boardImg);
+            return (
+              <button
+                key={t}
+                className={`theme-swatch${textured ? ' textured' : ''}${draft.boardTheme === t ? ' on' : ''}`}
+                onClick={() => set({ boardTheme: t })}
+                title={lbl ? L(lbl[0], lbl[1]) : t}
+              >
+                <span style={{ backgroundColor: BOARD_THEMES[t].light }} />
+                <span style={{ backgroundColor: BOARD_THEMES[t].dark }} />
+              </button>
+            );
+          })}
         </div>
         <div className="form-grid">
           <Field label={L('Κομμάτια', 'Pieces')}>
             <select value={draft.pieceSet} onChange={(e) => set({ pieceSet: e.target.value })}>
               <option value="cburnett">Cburnett</option>
               <option value="merida">Merida</option>
+            </select>
+          </Field>
+          <Field label={L('Πλαίσιο σκακιέρας', 'Board frame')}>
+            <select value={boardFrameOf(ui)} onChange={(e) => setUi('boardFrame', e.target.value)}>
+              <option value="none">{L('Χωρίς', 'None')}</option>
+              <option value="wood">{L('Ξύλινη κορνίζα', 'Wood frame')}</option>
+              <option value="evergreen">{L('Χριστουγεννιάτικο πράσινο (Έλατο)', 'Evergreen holiday frame')}</option>
             </select>
           </Field>
           <label className="check">
@@ -263,7 +334,7 @@ export function SettingsWindow() {
           </Field>
         </div>
         <div className="settings-preview">
-          <Board fen={PREVIEW_FEN || START_FEN} orientation="white" movable="none" theme={draft.boardTheme} pieceSet={draft.pieceSet} coordinates={draft.showCoordinates} />
+          <Board fen={PREVIEW_FEN || START_FEN} orientation="white" movable="none" theme={draft.boardTheme} pieceSet={draft.pieceSet} coordinates={draft.showCoordinates} frame={boardFrameOf(ui)} />
         </div>
       </section>
 
@@ -321,6 +392,7 @@ export function SettingsWindow() {
               <tr key={e.id}>
                 <td title={e.path}>
                   <b>{e.name}</b>
+                  {e.build && <span className="muted small" title={L('Build του επεξεργαστή που διάλεξε η μηχανή', 'CPU build chosen by the engine')}> · {e.build}</span>}
                   <div className="muted tiny">{e.path}</div>
                 </td>
                 <td>
@@ -358,7 +430,7 @@ export function SettingsWindow() {
         <Lc0Install />
         <div className="row gap wrap">
           <button disabled={busy} onClick={() => void addEngine()}>
-            <Plus size={16} /> {L('Προσθήκη μηχανής (.exe)…', 'Add engine (.exe)…')}
+            <Plus size={16} /> {L('Προσθήκη μηχανής…', 'Add engine…')}
           </button>
           {discovered.map((d) => (
             <button key={d} disabled={busy} onClick={() => void addEngine(d)} title={d}>

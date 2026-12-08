@@ -13,8 +13,9 @@ import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { APP_DIR, readPreset } from './paths.ts';
 import type { Router } from './http.ts';
-import { HttpError, type Library } from './library.ts';
-import { addEngine } from './analysis.ts';
+import { HttpError, type EngineConfig, type Library } from './library.ts';
+import { addEngine, probeEngine } from './analysis.ts';
+import { NOT_PROGRAM } from './engine.ts';
 import { VERSION } from './about.ts';
 import { listArchive, sevenZipPath } from './db/importer.ts';
 
@@ -116,30 +117,107 @@ interface EngineDownload {
 
 const STOCKFISH_ID = 'stockfish';
 
+const WIN_X64 = ['windows-x86-64-universal.zip', 'windows-x86-64-bmi2.zip', 'windows-x86-64-avx2.zip', 'windows-x86-64-sse41-popcnt.zip', 'windows-x86-64.zip'];
+
+/** Τα αρχεία του Stockfish ανά λειτουργικό-αρχιτεκτονική, με σειρά προτίμησης (το τέλος του ονόματος, μετά το «-»). */
+const STOCKFISH_ORDER: Record<string, string[]> = {
+  'win32-x64': WIN_X64,
+  // τα Windows σε ARM τρέχουν και x64 (με εξομοίωση) όταν δεν υπάρχει build για ARM
+  'win32-arm64': ['windows-arm64-universal.zip', 'windows-armv8-dotprod.zip', 'windows-armv8.zip', ...WIN_X64],
+  'linux-x64': ['linux-x86-64-universal.tar.gz', 'ubuntu-x86-64-bmi2.tar', 'ubuntu-x86-64-avx2.tar', 'ubuntu-x86-64-sse41-popcnt.tar', 'ubuntu-x86-64.tar'],
+  'linux-arm64': ['linux-arm64-universal.tar.gz'],
+  'linux-riscv64': ['linux-riscv64-universal.tar.gz'],
+  'darwin-arm64': ['macos-universal.tar.gz', 'macos-m1-apple-silicon.tar'],
+  'darwin-x64': ['macos-universal.tar.gz', 'macos-x86-64-bmi2.tar', 'macos-x86-64-avx2.tar', 'macos-x86-64-sse41-popcnt.tar', 'macos-x86-64.tar'],
+};
+
 /**
- * Ποια αρχεία της έκδοσης να δοκιμαστούν, με τη σειρά: η «universal» (από το Stockfish 18 διαλέγει
- * μόνη της τις εντολές του επεξεργαστή) και, για παλαιότερες εκδόσεις, AVX2 → SSE4.1 → απλή x86-64.
+ * Ποια αρχεία της έκδοσης να δοκιμαστούν, με τη σειρά: η «universal» (από το Stockfish 18 ένα εκτελέσιμο που
+ * διαλέγει μόνο του τις εντολές του επεξεργαστή) και, για παλαιότερες εκδόσεις, BMI2 → AVX2 → SSE4.1 → απλή.
  */
-export function stockfishAssets(names: string[], arch: string = process.arch): string[] {
-  const order = [
-    ...(arch === 'arm64' ? [/windows-arm64-universal\.zip$/] : []),
-    /windows-x86-64-universal\.zip$/,
-    /windows-x86-64-avx2\.zip$/,
-    /windows-x86-64-sse41-popcnt\.zip$/,
-    /windows-x86-64\.zip$/,
-  ];
-  return order.flatMap((re) => names.filter((n) => re.test(n)));
+export function stockfishAssets(names: string[], platform: NodeJS.Platform = process.platform, arch: string = process.arch): string[] {
+  return (STOCKFISH_ORDER[`${platform}-${arch}`] ?? []).flatMap((suffix) => names.filter((n) => n.endsWith(`-${suffix}`)));
 }
 
-/** Η τελευταία έκδοση (π.χ. «sf_19») και τα αρχεία της για Windows, από το GitHub. */
+const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { win32: 'Windows', linux: 'Linux', darwin: 'macOS' };
+
+/** Η τελευταία έκδοση (π.χ. «sf_19») και τα αρχεία της για αυτόν τον υπολογιστή, από το GitHub. */
 async function stockfishRelease(): Promise<{ tag: string; assets: Array<{ name: string; url: string }> }> {
   const res = await fetch('https://api.github.com/repos/official-stockfish/Stockfish/releases/latest', { headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' } });
   if (!res.ok) throw new Error(`Δεν βρέθηκε η τελευταία έκδοση του Stockfish (GitHub ${res.status})`);
   const rel = (await res.json()) as { tag_name: string; assets: Array<{ name: string; browser_download_url: string }> };
   const urls = new Map(rel.assets.map((a) => [a.name, a.browser_download_url]));
   const assets = stockfishAssets([...urls.keys()]).map((name) => ({ name, url: urls.get(name)! }));
-  if (!assets.length) throw new Error(`Η έκδοση ${rel.tag_name} του Stockfish δεν έχει αρχείο για Windows`);
+  if (!assets.length) throw new Error(`Η έκδοση ${rel.tag_name} του Stockfish δεν έχει αρχείο για ${OS_NAMES[process.platform] ?? process.platform} ${process.arch}`);
   return { tag: rel.tag_name, assets };
+}
+
+/**
+ * Το `tar` του συστήματος. Στα Windows ρητά αυτό των Windows (bsdtar, System32): ένα GNU tar στο PATH (π.χ. του Git)
+ * διαβάζει το «C:» ως απομακρυσμένο υπολογιστή.
+ */
+function tarCommand(): string {
+  if (process.platform !== 'win32') return 'tar';
+  const sys = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  return fs.existsSync(sys) ? sys : 'tar';
+}
+
+/** Αποσυμπίεση αρχείου μηχανής: .zip με το 7-Zip της εφαρμογής, .tar.gz / .tgz / .tar με το `tar` του συστήματος. */
+export function extractArchive(archive: string, outDir: string): void {
+  fs.mkdirSync(outDir, { recursive: true });
+  if (/\.zip$/i.test(archive)) execFileSync(sevenZipPath(), ['x', '-y', `-o${outDir}`, archive], { stdio: 'ignore', windowsHide: true });
+  else if (/\.(tar\.gz|tgz|tar)$/i.test(archive)) execFileSync(tarCommand(), ['-xf', archive, '-C', outDir], { stdio: 'ignore', windowsHide: true });
+  else throw new Error(`Άγνωστη μορφή αρχείου: ${path.basename(archive)}`);
+}
+
+/**
+ * Το εκτελέσιμο του Stockfish μέσα στο αποσυμπιεσμένο αρχείο. Windows: το .exe με το όνομα του αρχείου ή όποιο
+ * `stockfish*.exe`. Linux / macOS: το όνομα του αρχείου χωρίς .tar.gz / .tgz / .tar, μετά σκέτο `stockfish`, μετά
+ * όποιο `stockfish-…` / `stockfish_…` που δεν είναι κείμενο, κώδικας ή δεδομένα (README, άδεια, manpage, .nnue…).
+ */
+export function findStockfishBinary(dir: string, assetName: string, platform: NodeJS.Platform = process.platform): string | null {
+  if (platform === 'win32') {
+    const own = assetName.replace(/\.zip$/i, '.exe').toLowerCase();
+    return findFile(dir, (n) => n.toLowerCase() === own) ?? findFile(dir, (n) => /^stockfish.*\.exe$/i.test(n));
+  }
+  const own = assetName.replace(/\.(tar\.gz|tgz|tar)$/i, '');
+  return findFile(dir, (n) => n === own) ?? findFile(dir, (n) => n === 'stockfish') ?? findFile(dir, (n) => /^stockfish(?:[-_.].*)?$/i.test(n) && !NOT_PROGRAM.test(n));
+}
+
+/** Linux / macOS: δικαίωμα εκτέλεσης· macOS και χωρίς τη σήμανση «quarantine» (best-effort, ποτέ μοιραίο). */
+export function makeExecutable(exe: string, platform: NodeJS.Platform = process.platform): void {
+  if (platform === 'win32') return;
+  fs.chmodSync(exe, 0o755);
+  if (platform === 'darwin') {
+    try {
+      execFileSync('xattr', ['-dr', 'com.apple.quarantine', path.dirname(exe)], { stdio: 'ignore' });
+    } catch {
+      // χωρίς σήμανση ή χωρίς xattr: τίποτα να γίνει
+    }
+  }
+}
+
+/**
+ * Εγκατάσταση ενός αποσυμπιεσμένου εκτελέσιμου μηχανής: πρώτα ο έλεγχος εκεί όπου αποσυμπιέστηκε (ξεκινά, απαντά στο
+ * «uci», δίνει κίνηση) και μόνο αν περάσει ο φάκελός του αντιγράφεται στο `target` και η μηχανή μπαίνει στις ρυθμίσεις.
+ * Αν ο έλεγχος αποτύχει, ούτε ο `target` ούτε οι ρυθμίσεις αλλάζουν. (Ο `target` δεν είναι ποτέ ο φάκελος της μηχανής
+ * που δουλεύει τώρα: τότε η έκδοση είναι ήδη εγκατεστημένη και δεν γίνεται λήψη.)
+ */
+export async function installEngineFolder(lib: Library, exe: string, target: string, opts: { id: string; makeDefault?: boolean }): Promise<EngineConfig> {
+  const identity = await probeEngine(exe, [], { search: true });
+  try {
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 3 });
+    // ολόκληρος ο φάκελος του εκτελέσιμου (μαζί η άδεια GPL και ό,τι άλλο χρειάζεται)
+    fs.cpSync(path.dirname(exe), target, { recursive: true });
+    const dest = path.join(target, path.basename(exe));
+    makeExecutable(dest);
+    const { engine } = await addEngine(lib, dest, { ...opts, identity });
+    return engine;
+  } catch (e) {
+    // μισή αντιγραφή (π.χ. γέμισε ο δίσκος): ο νέος φάκελος φεύγει, οι ρυθμίσεις δείχνουν ακόμη την προηγούμενη μηχανή
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 3 });
+    throw e;
+  }
 }
 
 function findFile(dir: string, match: (name: string) => boolean): string | null {
@@ -313,14 +391,19 @@ export function registerDownloads(r: Router, lib: Library): void {
         const upToDate = Boolean(current && current.path.startsWith(target + path.sep) && fs.existsSync(current.path));
         if (current && upToDate) {
           if (lib.settings.defaultEngine !== STOCKFISH_ID) lib.saveSettings({ defaultEngine: STOCKFISH_ID });
+          // εγκαταστάθηκε πριν να κρατιέται το build: συμπληρώνεται τώρα (μόνο για εμφάνιση)
+          if (!current.build) {
+            const build = await probeEngine(current.path).then((i) => i.build, () => undefined);
+            if (build) lib.saveSettings({ engines: lib.settings.engines.map((e) => (e.id === STOCKFISH_ID ? { ...e, build } : e)) });
+          }
           st.name = current.name;
           st.upToDate = true;
         }
         for (const asset of upToDate ? [] : rel.assets) {
           st.status = 'downloading';
-          const zip = path.join(dir(), asset.name);
+          const archive = path.join(dir(), asset.name);
           fs.mkdirSync(dir(), { recursive: true });
-          await download(asset.url, zip, new AbortController().signal, (got, total) => {
+          await download(asset.url, archive, new AbortController().signal, (got, total) => {
             st.got = got;
             st.total = total;
             if (Date.now() - last > 400) {
@@ -331,18 +414,15 @@ export function registerDownloads(r: Router, lib: Library): void {
           st.status = 'installing';
           emit();
           fs.rmSync(tmp, { recursive: true, force: true });
-          fs.mkdirSync(tmp, { recursive: true });
-          execFileSync(sevenZipPath(), ['x', '-y', `-o${tmp}`, zip], { stdio: 'ignore', windowsHide: true });
-          fs.rmSync(zip, { force: true });
-          const own = asset.name.replace(/\.zip$/i, '.exe').toLowerCase();
-          const exe = findFile(tmp, (n) => n.toLowerCase() === own) ?? findFile(tmp, (n) => /^stockfish.*\.exe$/i.test(n));
-          if (!exe) throw new Error('Δεν βρέθηκε το stockfish.exe μέσα στο αρχείο');
-          // ολόκληρος ο φάκελος του εκτελέσιμου (μαζί η άδεια GPL και ό,τι άλλο χρειάζεται)
-          fs.rmSync(target, { recursive: true, force: true });
-          fs.cpSync(path.dirname(exe), target, { recursive: true });
-          const dest = path.join(target, path.basename(exe));
+          extractArchive(archive, tmp);
+          fs.rmSync(archive, { force: true });
+          const exe = findStockfishBinary(tmp, asset.name);
+          if (!exe) throw new Error('Δεν βρέθηκε το εκτελέσιμο του Stockfish μέσα στο αρχείο');
+          // Linux / macOS: δικαίωμα εκτέλεσης (και χωρίς quarantine) πριν από τον έλεγχο στον _tmp
+          makeExecutable(exe);
           try {
-            const { engine } = await addEngine(lib, dest, { id: STOCKFISH_ID, makeDefault: true });
+            // έλεγχος στον _tmp πριν αγγίξει τον φάκελο της έκδοσης ή τις ρυθμίσεις
+            const engine = await installEngineFolder(lib, exe, target, { id: STOCKFISH_ID, makeDefault: true });
             st.name = engine.name;
             lastError = null;
             // οι παλαιότερες εκδόσεις (όσες δεν τρέχουν αυτή τη στιγμή)
@@ -356,9 +436,8 @@ export function registerDownloads(r: Router, lib: Library): void {
             }
             break;
           } catch (e) {
-            // δεν τρέχει σε αυτόν τον επεξεργαστή: η επόμενη, πιο συμβατή έκδοση
+            // δεν τρέχει σε αυτόν τον επεξεργαστή: η επόμενη, πιο συμβατή έκδοση (ο target και οι ρυθμίσεις έμειναν ως είχαν)
             lastError = e as Error;
-            fs.rmSync(target, { recursive: true, force: true });
           }
         }
         if (lastError) throw new Error(`Το Stockfish δεν τρέχει σε αυτόν τον υπολογιστή (${lastError.message})`);
@@ -367,7 +446,7 @@ export function registerDownloads(r: Router, lib: Library): void {
         st.status = 'error';
         st.error = (e as Error).message;
       } finally {
-        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
       }
       emit();
     })();

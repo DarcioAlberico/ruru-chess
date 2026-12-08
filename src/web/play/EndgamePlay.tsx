@@ -3,16 +3,15 @@
  * απέναντι στη μηχανή (στο φουλ ή σε χαμηλότερο επίπεδο) ή σε φίλο στην ίδια σκακιέρα· η ιδέα της εξάσκησης
  * είναι να ξαναπαίζεις τις ίδιες θέσεις μέχρι να βγαίνουν. Κάθε θέση κρατά προσπάθειες και επιτυχίες.
  */
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowRight, CircleCheck, LayoutList, ListChecks, RotateCcw, Route, Target } from 'lucide-react';
 import { Position } from '../../core/chess.ts';
 import { Game } from '../../core/game.ts';
 import { writeGame } from '../../core/pgn.ts';
-import { BOARD_THEMES, pieceUrl } from '../components/Board.tsx';
+import { BOARD_THEMES, DEFAULT_BOARD_THEME, pieceUrl } from '../components/Board.tsx';
 import { Segmented } from '../components/ui/Segmented.tsx';
 import { L } from '../i18n.ts';
 import { newTabId, useApp } from '../store.ts';
-import { useBoardSettings } from '../tactics/common.tsx';
 import { setUiLater } from '../tactics/store.ts';
 import { ENGINE_BOTS, LEELA_BOT, maiaBot, type BotSpec } from './bots.ts';
 import { useLc0 } from './lc0.ts';
@@ -43,11 +42,14 @@ function remembered(): Remembered {
 const botOf = (o: Opp): BotSpec =>
   o === 'leela' ? LEELA_BOT : o === 'maia' ? maiaBot(1900) : (ENGINE_BOTS.find((b) => b.id === (o === 'friend' ? 'full' : o)) ?? ENGINE_BOTS[ENGINE_BOTS.length - 1]);
 
-/** Μικρή σκακιέρα χωρίς κινήσεις, για τις κάρτες. */
-export function MiniBoard({ fen, orientation }: { fen: string; orientation: 'white' | 'black' }) {
-  const bs = useBoardSettings();
-  const theme = BOARD_THEMES[bs.theme ?? 'classic'] ?? BOARD_THEMES.classic;
-  const set = bs.pieceSet ?? 'cburnett';
+const EMPTY_REMEMBERED: Remembered = {};
+
+/** Μικρή σκακιέρα χωρίς κινήσεις, για τις κάρτες (memo + scalar selectors: 0 re-renders στις αλλαγές καρτέλας). */
+export const MiniBoard = memo(function MiniBoard({ fen, orientation }: { fen: string; orientation: 'white' | 'black' }) {
+  const boardTheme = useApp((s) => s.settings?.boardTheme);
+  const pieceSet = useApp((s) => s.settings?.pieceSet);
+  const theme = BOARD_THEMES[boardTheme ?? DEFAULT_BOARD_THEME] ?? BOARD_THEMES[DEFAULT_BOARD_THEME];
+  const set = pieceSet ?? 'cburnett';
   const rows = fen.split(' ')[0].split('/');
   const cells: Array<{ piece: number; dark: boolean; key: string }> = [];
   for (let r = 0; r < 8; r++) {
@@ -72,7 +74,7 @@ export function MiniBoard({ fen, orientation }: { fen: string; orientation: 'whi
       ))}
     </div>
   );
-}
+});
 
 export function EndgamePlay({ active, onExercises }: { active: boolean; onExercises?: () => void }) {
   const [game, setGame] = useState<{ p: Playout; opp: Opp; list: Playout[]; seq: number } | null>(null);
@@ -86,8 +88,7 @@ export function EndgamePlay({ active, onExercises }: { active: boolean; onExerci
 }
 
 function PlayoutList({ onStart, onExercises }: { onStart: (p: Playout, opp: Opp, list: Playout[]) => void; onExercises?: () => void }) {
-  const settings = useApp((s) => s.settings);
-  const mem = ((settings?.ui as Record<string, unknown> | undefined)?.playouts ?? {}) as Remembered;
+  const mem = useApp((s) => ((s.settings?.ui as Record<string, unknown> | undefined)?.playouts as Remembered | undefined)) ?? EMPTY_REMEMBERED;
   const stats = mem.stats ?? {};
   const lc0 = useLc0();
   // η Leela και η Maia μόνο όταν έχουν κατέβει
@@ -98,7 +99,7 @@ function PlayoutList({ onStart, onExercises }: { onStart: (p: Playout, opp: Opp,
   const cat = cats ? (mem.cat ?? 'all') : 'all';
   const goal = mem.goal ?? 'all';
   const save = (patch: Partial<Remembered>) => setUiLater({ playouts: { ...remembered(), ...patch } });
-  const noEngine = !(settings?.engines ?? []).length;
+  const noEngine = useApp((s) => !(s.settings?.engines ?? []).length);
 
   const shown = (cats ? PLAYOUTS : MIXED).filter((p) => (cat === 'all' || p.cat === cat) && (goal === 'all' || p.goal === goal));
   const done = PLAYOUTS.filter((p) => (stats[p.id]?.ok ?? 0) > 0).length;

@@ -1,16 +1,15 @@
 /** Διάλογοι του παραθύρου σκακιέρας. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BLACK_BIT, Position, START_FEN, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, chess960Fen } from '../../core/chess.ts';
+import { BLACK_BIT, F_NULL, Position, START_FEN, BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, chess960Fen } from '../../core/chess.ts';
 import type { GameNode } from '../../core/game.ts';
 import { EVAL_NAGS, MOVE_NAGS, NAG_NAMES, OTHER_NAGS, nagGroup, nagSymbol } from '../../core/nag.ts';
 import { MEDALS, medalsToText, textToMedals } from '../../core/medals.ts';
-import { api, onServerEvent, pickFiles, type DbInfo } from '../api.ts';
+import { api, pickFiles, type DbInfo } from '../api.ts';
 import { L, fmtNum, language } from '../i18n.ts';
 import { useApp } from '../store.ts';
 import type { GameController } from '../gameModel.ts';
-import { annotateGame, type GameEval, type PlayerSummary } from '../annotate.ts';
 import { Board, pieceUrl } from './Board.tsx';
-import { Dialog, Field, Progress, WinDialog } from './ui.tsx';
+import { Dialog, Field, WinDialog } from './ui.tsx';
 
 // ---------------------------------------------------------------------------
 // Παλέτα συμβόλων
@@ -278,7 +277,7 @@ export function SetupDialog({ initialFen, onClose, onDone }: { initialFen: strin
     >
       <div className="setup">
         <div className="setup-board">
-          <Board fen={fen} orientation={flipped ? 'black' : 'white'} movable="none" theme={settings?.boardTheme} pieceSet={settings?.pieceSet} onSquareClick={apply} />
+          <Board fen={fen} orientation={flipped ? 'black' : 'white'} movable="none" theme={settings?.boardTheme} pieceSet={settings?.pieceSet} onSquareClick={apply} frame={false} />
         </div>
         <div className="setup-side">
           <div className="palette">
@@ -500,128 +499,14 @@ export function SaveDialog({ ctrl, source, onClose, onSaved }: { ctrl: GameContr
 // ---------------------------------------------------------------------------
 // Πλήρης ανάλυση / έλεγχος λαθών
 
-export function FullAnalysisDialog({ ctrl, onClose, onDone }: { ctrl: GameController; onClose: () => void; onDone: (evals: GameEval[], summary: { white: PlayerSummary; black: PlayerSummary }) => void }) {
-  const settings = useApp((s) => s.settings);
-  const engines = (settings?.engines ?? []).filter((e) => !e.human);
-  const [engineId, setEngineId] = useState(settings?.defaultEngine ?? engines[0]?.id ?? '');
-  const [secs, setSecs] = useState(1);
-  const [variations, setVariations] = useState(true);
-  const [evals, setEvals] = useState(true);
-  const [blundersOnly, setBlundersOnly] = useState(false);
-  const [job, setJob] = useState<{ id: string; done: number; total: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!job) return;
-    return onServerEvent('gameAnalysis', async (ev: { id: string; status: string; done: number; total: number; error?: string }) => {
-      if (ev.id !== job.id) return;
-      setJob({ id: job.id, done: ev.done, total: ev.total });
-      if (ev.status === 'error') setErr(ev.error ?? 'Σφάλμα');
-      if (ev.status === 'done') {
-        const full = await api.get<{ evals: GameEval[] }>(`/api/analysis/game/${job.id}`);
-        const summary = annotateGame(ctrl, full.evals, { variations, evals, blundersOnly });
-        onDone(full.evals, summary);
-        onClose();
-      }
-    });
-  }, [job, ctrl, variations, evals, blundersOnly, onDone, onClose]);
-
-  const start = async () => {
-    setErr(null);
-    const fens = [ctrl.game.root, ...ctrl.game.mainline()].map((n) => n.fen);
-    try {
-      const r = await api.post<{ id: string; total: number }>('/api/analysis/game', { engineId, fens, movetime: Math.round(secs * 1000) });
-      setJob({ id: r.id, done: 0, total: r.total });
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-  };
-
-  const plies = ctrl.game.plyCount();
-  return (
-    <Dialog
-      title={L('Πλήρης ανάλυση (έλεγχος λαθών)', 'Full analysis (blunder check)')}
-      onClose={() => {
-        if (job) void api.post(`/api/analysis/game/${job.id}/cancel`);
-        onClose();
-      }}
-      footer={
-        <>
-          {err && <span className="error-text">{err}</span>}
-          <button className="primary" disabled={Boolean(job) || !engineId || !plies} onClick={() => void start()}>
-            {L('Έναρξη', 'Start')}
-          </button>
-        </>
-      }
-    >
-      <div className="form-grid">
-        <Field label={L('Μηχανή', 'Engine')}>
-          <select value={engineId} onChange={(e) => setEngineId(e.target.value)} disabled={Boolean(job)}>
-            {engines.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={L('Χρόνος ανά θέση (δευτ.)', 'Time per position (s)')}>
-          <select value={secs} onChange={(e) => setSecs(Number(e.target.value))} disabled={Boolean(job)}>
-            {[0.3, 0.5, 1, 2, 3, 5, 10].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={variations} onChange={(e) => setVariations(e.target.checked)} /> {L('Πρόσθεσε βαριάντες με την καλύτερη συνέχεια', 'Add variations with the best line')}
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={evals} onChange={(e) => setEvals(e.target.checked)} /> {L('Γράψε την αξιολόγηση σε κάθε κίνηση', 'Write the evaluation after each move')}
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={blundersOnly} onChange={(e) => setBlundersOnly(e.target.checked)} /> {L('Μόνο λάθη και σοβαρά λάθη (όχι ανακρίβειες)', 'Only mistakes and blunders (no inaccuracies)')}
-      </label>
-      <p className="muted small">
-        {L(`${plies} ημικινήσεις · περίπου ${Math.ceil(((plies + 1) * secs) / 60)} λεπτά`, `${plies} plies · about ${Math.ceil(((plies + 1) * secs) / 60)} min`)}
-      </p>
-      {job && <Progress value={job.total ? job.done / job.total : 0} label={`${job.done} / ${job.total}`} />}
-    </Dialog>
-  );
-}
-
-export function SummaryDialog({ summary, white, black, onClose }: { summary: { white: PlayerSummary; black: PlayerSummary }; white: string; black: string; onClose: () => void }) {
-  const row = (name: string, s: PlayerSummary) => (
-    <tr>
-      <td>{name}</td>
-      <td className="num">{s.accuracy}%</td>
-      <td className="num">{s.acpl}</td>
-      <td className="num">{s.inaccuracies}</td>
-      <td className="num">{s.mistakes}</td>
-      <td className="num">{s.blunders}</td>
-    </tr>
-  );
-  return (
-    <Dialog title={L('Αποτέλεσμα ανάλυσης', 'Analysis result')} onClose={onClose} footer={<button className="primary" onClick={onClose}>OK</button>}>
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>{L('Παίκτης', 'Player')}</th>
-            <th className="num">{L('Ακρίβεια', 'Accuracy')}</th>
-            <th className="num" title={L('Μέση απώλεια σε εκατοστά πιονιού', 'Average centipawn loss')}>ACPL</th>
-            <th className="num">?!</th>
-            <th className="num">?</th>
-            <th className="num">??</th>
-          </tr>
-        </thead>
-        <tbody>
-          {row(white || L('Λευκά', 'White'), summary.white)}
-          {row(black || L('Μαύρα', 'Black'), summary.black)}
-        </tbody>
-      </table>
-    </Dialog>
-  );
+/** Οι κινήσεις της κύριας γραμμής σε UCI (ως την πρώτη κενή κίνηση). */
+export function mainlineUci(ctrl: GameController): string[] {
+  const out: string[] = [];
+  for (const n of ctrl.game.mainline()) {
+    if (n.move & F_NULL || !n.parent) break;
+    out.push(Position.fromFen(n.parent.fen).moveToUci(n.move));
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

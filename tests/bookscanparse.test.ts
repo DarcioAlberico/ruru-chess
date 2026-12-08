@@ -151,9 +151,9 @@ describe('κείμενο από τον αναγνώστη εικόνας: κολ
     expect(mainLine(parse(para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 4.xc6 dxc6 5.0-0`, true)))).toMatch(/4\. Bxc6 dxc6 5\. O-O/);
   });
 
-  it('«Game 2 K.Dolzhikova ■ A.Janovsky» σε μία γραμμή ξεκινά νέα παρτίδα· «1 e4e5» είναι δύο κινήσεις', () => {
+  it('«Game 2 A.Vargas ■ B.Novak» σε μία γραμμή ξεκινά νέα παρτίδα· «1 e4e5» είναι δύο κινήσεις', () => {
     const res = parseBook(
-      [heading('Chapter 1'), para('Game 1'), para(`1 e4 e5 2 ${N}f3 ${N}c6 3 ${B}b5 a6`, true), para('Game 2 K.Dolzhikova ■ A.Janovsky'), para('Kiev 2005'), para(`1 e4e5 2 ${N}f3 d5 3 exd5`, true), para(Array.from({ length: 22 }, (_, k) => `${30 + k} h3`).join(', '))],
+      [heading('Chapter 1'), para('Game 1'), para(`1 e4 e5 2 ${N}f3 ${N}c6 3 ${B}b5 a6`, true), para('Game 2 A.Vargas ■ B.Novak'), para('Prague 2005'), para(`1 e4e5 2 ${N}f3 d5 3 exd5`, true), para(Array.from({ length: 22 }, (_, k) => `${30 + k} h3`).join(', '))],
       { title: 'T', author: '' },
     );
     expect(games(res.pgn).map(moves).join(' | ')).toMatch(/1\. e4 e5 2\. Nf3 d5 3\. exd5/);
@@ -356,6 +356,24 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/2\. Nf3 Nc6 3\. Bb5 a6 4\. Ba4 Nf6/);
   });
 
+  it('και με λεζάντες περιθωρίου «3b: after 10...Nf6» / «6.a3? (3a)»· όχι απλή λίστα πρόζας «(1a)»', () => {
+    const off: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkbnr/pppp1pp1/2n5/4p3/4P3/5N2/PPPP1P2/RNBQKB1R', turn: null } };
+    const flow = [heading('Chapter 1'), para('1.e4 e5 2.Nf3 Nc6', true), off, para('3.Bb5 a6 4.Ba4 Nf6', true)];
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const captions = [para('1a: after 5...Nc6'), para('2b: after 8.Be3'), para('3c: after 10...Nf6')];
+    const resCap = parseBook([...captions, ...flow], opts);
+    expect(resCap.pgn).not.toMatch(/\[FEN /);
+    expect(resCap.pgn).toMatch(/2\. Nf3 Nc6 3\. Bb5 a6 4\. Ba4 Nf6/);
+    const moveRefs = [para('5.d4 (1a)'), para('8.Be3? (2b)'), para('10...Nf6! (3c)')];
+    const resRef = parseBook([...moveRefs, ...flow], opts);
+    expect(resRef.pgn).not.toMatch(/\[FEN /);
+    // αρνητικό: απλή λίστα πρόζας «(1a) …» ή λεζάντα «(diagram 1)» κάτω από εντός ροής διάγραμμα δεν ενεργοποιεί το floating
+    const proseList = [para('(1a) First point.'), para('(2b) Second point.'), para('(3c) Third point.')];
+    expect(parseBook([...proseList, ...flow], opts).pgn).toMatch(/\[FEN "r1bqkbnr\/pppp1pp1/);
+    const inlineCaps = [para('(diagram 1)'), para('(diagram 2)'), para('(diagram 3)')];
+    expect(parseBook([...inlineCaps, ...flow], opts).pgn).toMatch(/\[FEN "r1bqkbnr\/pppp1pp1/);
+  });
+
   it('χωρίς το πακέτο (θέση μόνο από το σχήμα) όχι', () => {
     const res = parseBook(paras, { title: 'T', author: '', trusted: () => true });
     expect(res.pgn).not.toMatch(/40\. e4 Kd7/);
@@ -377,34 +395,34 @@ describe('παρτίδες «Game N» μέσα στα κεφάλαια (αριθ
     heading('Introduction'),
     mixed(['You have played', false], [' 1 e4', true], [' and your opponent has replied', false], [' 1...e5', true], ['. Now', false], [' 2 Nf3', true], [' is best.', false]),
     para('Game 1'),
-    para('G.Lane ■ M.Wojnar', true),
-    para('Queenstown 2006'),
+    para('A.Miller ■ B.Kovac', true),
+    para('Westport 2006'),
     para('1 e4 e5 2 Nf3 f5 3 Nxe5 Qf6 4 d4 d6 5 Nc4 fxe4 6 Be2 Nc6 7 d5 Nd4 8 Nc3 Bf5 9 Ne3 Nxe2 10 Qxe2 0-0-0 11 Qc4 a6 12 b4 1-0', true),
     heading('The Elephant Gambit'),
-    mixed(["Now let's look at the second scariest move after 2 Nf3, which is", false], [' 2...d5.', true], [' This time we grab the pawn with', false], [' 3 exd5', true]),
-    mixed(['If 3...Qxd5? 4 Nc3 Qa5, we have a type of Scandinavian (1 e4 d5 2 exd5 Qxd5 3 Nc3 Qa5 4 Nf3 e5?).', false]),
-    mixed(['But he has the quixotic move', false], [' 3...Bd6!?', true], [' – the Elephant Gambit.', false]),
+    mixed(['Next we examine another direct reply after 2 Nf3, namely', false], [' 2...d5.', true], [' White captures the central pawn with', false], [' 3 exd5', true]),
+    mixed(['After 3...Qxd5? 4 Nc3 Qa5 White leads in development (1 e4 d5 2 exd5 Qxd5 3 Nc3 Qa5 4 Nf3 e5?).', false]),
+    mixed(['Instead Black may play the sharp move', false], [' 3...Bd6!?', true], [' – the Elephant Gambit.', false]),
     para('Game 2'),
     para('G.Greco anonymous', true),
     para('Europe 1620'),
     para('1 e4 e5 2 Nf3 d6 3 Bc4 Bg4 4 h3 Bxf3 5 Qxf3 Qf6 6 Qb3 b6 7 Nc3 c6 8 Nd5 1-0', true),
     heading('Petroff Defence'),
-    para('The Petroff, 1 e4 e5 3 Nf3 Nf6, is a boring, turgid opening line.'),
+    para('The Petroff, 1 e4 e5 3 Nf3 Nf6, is a solid classical opening line.'),
     para('Game 3'),
-    mixed(['A.Timofeev L.Nisipeanu ', true], ['Skanderborg 2005', false]),
+    mixed(['C.Alvarez D.Keller ', true], ['Lucerne 2005', false]),
     para('1 e4 e5 2 Nf3 Nf6 3 Nxe5 d6 4 Nf3 Nxe4 5 Nc3 Nxc3 6 dxc3 Be7 1-0', true),
   ];
   const res = parseBook(book, { title: 'T', author: '' });
   const all = games(res.pgn);
   const byBlack = (b: string) => all.find((g) => g.includes(`[Black "${b}"]`)) ?? '';
 
-  it('οι παίκτες από «G.Lane ■ M.Wojnar» και χωρίς τετράγωνα («G.Greco anonymous»), με τόπο και χρονιά', () => {
-    expect(byBlack('Wojnar, M.')).toContain('[White "Lane, G."]');
-    expect(byBlack('Wojnar, M.')).toContain('[Site "Queenstown"]');
-    expect(byBlack('Wojnar, M.')).toContain('[Date "2006.??.??"]');
+  it('οι παίκτες από «A.Miller ■ B.Kovac» και χωρίς τετράγωνα («G.Greco anonymous»), με τόπο και χρονιά', () => {
+    expect(byBlack('Kovac, B.')).toContain('[White "Miller, A."]');
+    expect(byBlack('Kovac, B.')).toContain('[Site "Westport"]');
+    expect(byBlack('Kovac, B.')).toContain('[Date "2006.??.??"]');
     expect(byBlack('anonymous')).toContain('[White "Greco, G."]');
     expect(byBlack('anonymous')).toContain('[Site "Europe"]');
-    expect(byBlack('Nisipeanu, L.')).toContain('[Site "Skanderborg"]');
+    expect(byBlack('Keller, D.')).toContain('[Site "Lucerne"]');
   });
 
   it('«Chapter One» σε έντονα είναι κεφάλαιο, και η εισαγωγή του δεν λέγεται «Όλο το κεφάλαιο»', () => {
@@ -420,7 +438,7 @@ describe('παρτίδες «Game N» μέσα στα κεφάλαια (αριθ
     expect(moves(elephant)).toMatch(/^1\. e4 e5 .*2\. Nf3 (?:2\.\.\. )?d5 3\. exd5 (?:3\.\.\. )?Bd6/);
     // (η παρένθεση «(1 e4 d5 …)» δεν γίνεται κύρια γραμμή)
     expect(moves(elephant)).not.toMatch(/^1\. e4 d5/);
-    expect(moves(byBlack('Wojnar, M.'))).not.toContain('Bd6');
+    expect(moves(byBlack('Kovac, B.'))).not.toContain('Bd6');
   });
 
   it('λάθος αριθμός μέσα σε σειρά κινήσεων: «1 e4 e5 3 Nf3 Nf6» = 1.e4 e5 2.Nf3 Nf6', () => {
@@ -519,5 +537,835 @@ describe('λάθη του OCR που έσπαγαν ολόκληρες παρτ�
   it('η πρώτη κίνηση χωρίς το «1» στην αρχή της παρτίδας («d4 Nf6 2 Nf3 g6»)', () => {
     const res = parseBook([heading('Chapter 1'), para('Game 1'), para('d4 Nf6 2 Nf3 g6 3 c4 Bg7 4 Nc3 O-O 5 e4 d6', true), image, fill], { title: 'T', author: '' });
     expect(played(res.pgn)).toMatch(/^1\. d4 Nf6 2\. Nf3 g6 3\. c4 Bg7/);
+  });
+
+  it('σαχ «†» διαβασμένο ως «t» μετά από τετράγωνο («6.Bxf7t Ke7»), χωρίς να πειράζει πρόζα', () => {
+    const res = parseBook(
+      [heading('Chapter 1'), para('1.e4 e5 2.Qh5 Nc6 3.Bc4 g6 4.Qf3 Nf6 5.Qb3 Nd4 6.Bxf7t Ke7 7.Qc4', true), para('Note that on the 1st or e4th rank, a1-threat stays intact.'), image],
+      { title: 'T', author: '' },
+    );
+    expect(played(res.pgn)).toMatch(/6\. Bxf7\+ Ke7 7\. Qc4/);
+    expect(res.pgn).toContain('that on the 1st or e4th rank, a1-threat stays intact.');
+  });
+
+  it('«l»/«I» ως «1» σε κινήσεις με γράμματα («6.Rel», «7.Kfl», «8...dxcl»), ποτέ σε «Tal»/«Cal»/«al»/«el»', () => {
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Rel b5 7.Bb3 d6 8.c3 O-O 9.h3 Na5 10.Bc2 c5 11.d4 Qc7 12.Kfl', true),
+        para('In Tal and Cal, al and el are ordinary words.'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(played(res.pgn)).toMatch(/6\. Re1 b5 7\. Bb3 .* 12\. Kf1/);
+    expect(res.pgn).toContain('In Tal and Cal, al and el are ordinary words.');
+    // αιχμαλωσία με «x» («dxcl» / «xcl») και αριθμός κίνησης («1...al=Q»)
+    const cap = parseBook(
+      [
+        heading('Chapter 1'),
+        { page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement: '4k3/8/8/8/8/8/1p6/2R1K3', turn: 'b', label: null, caption: '' } },
+        para('1...bxcl=Q 2.Ke2', true),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(played(cap.pgn)).toMatch(/1\.\.\. bxc1=Q\+ 2\. Ke2/);
+  });
+
+  it('κολλημένα «)42...», «†» πριν από αριθμό και «0-080-0» σε βιβλίο χωρίς τελείες', () => {
+    const res1 = parseBook(
+      [heading('Chapter 1'), para('1.e4 e5 2.Nf3 Nc6 3.Bb5 (3.Bc4 Bc5)3...a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5', true), image],
+      { title: 'T', author: '' },
+    );
+    expect(played(res1.pgn)).toMatch(/3\. Bb5 \(3\. Bc4 Bc5\) 3\.\.\. a6 4\. Ba4 Nf6/);
+    const res2 = parseBook(
+      [heading('Chapter 1'), para('1 d4 g6 2 c4 Bg7 3 e4 d6 4 Nc3 e5 5 Nf3 exd4 6 Nxd4 Ne7 7 Be2 0-080-0 Nbc6 9 Be3', true), image, fill],
+      { title: 'T', author: '' },
+    );
+    expect(played(res2.pgn)).toMatch(/7\. Be2 O-O 8\. O-O Nbc6 9\. Be3/);
+    const res3 = parseBook(
+      [heading('Chapter 1'), para('1.e4 e5 2.d4 exd4 3.c3 dxc3 4.Bc4 cxb2 5.Bxb2 Bb4†6.Nc3 Nf6', true), image],
+      { title: 'T', author: '' },
+    );
+    expect(played(res3.pgn)).toMatch(/5\. Bxb2 Bb4\+ 6\. Nc3 Nf6/);
+  });
+
+  it('σύμβολο κομματιού που ακούμπησε το τετράγωνο και διαβάστηκε «E» («7.Ec1»): γίνεται άγνωστο σύμβολο κομματιού, όχι «E5)»', () => {
+    const res = parseBook(
+      [heading('Chapter 1'), para('1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7 5.e3 O-O 6.Nf3 Nbd7 7.Ec1 c6 8.Bd3', true), para('E5) Every move counts.'), image],
+      { title: 'T', author: '' },
+    );
+    expect(played(res.pgn)).toMatch(/7\. Rc1 c6 8\. Bd3/);
+    expect(res.pgn).toContain('Every move counts.');
+  });
+
+  it('settle(): ≥2 αναρίθμητες κινήσεις πρόζας πριν την πρώτη αριθμημένη δεν κλειδώνουν λάθος FEN ούτε ενεργοποιούν seq· αλλά ακριβώς διπλανή («...Kc5 2.Kb7») ναι', () => {
+    // θέση μετά 1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Nxf6+ exf6 6.c3 (και 6.Bd3 θα ήταν νόμιμο για τα Λευκά!)
+    const pos: BookParagraph = {
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement: 'rnbqkb1r/pp3ppp/2p2p2/8/3P4/2P5/PP3PPP/R1BQKBNR', turn: null, label: null, caption: '', id: 0 },
+    };
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    // σε χωριστή παράγραφο πρόζας («Planning Bd3 and Qc2.» → «6...Bd6 7.Bd3 O-O 8.Qc2»)
+    const res1 = parseBook(
+      [heading('Chapter 1'), pos, para('Planning Bd3 and Qc2. A quiet ...g6 is slow.'), para('6...Bd6 7.Bd3 O-O 8.Qc2', true), image],
+      opts,
+    );
+    expect(res1.pgn).toMatch(/\[FEN "rnbqkb1r\/pp3ppp\/2p2p2\/8\/3P4\/2P5\/PP3PPP\/R1BQKBNR b /);
+    expect(played(res1.pgn)).toMatch(/^6\.\.\. Bd6 7\. Bd3 O-O 8\. Qc2/);
+    expect(res1.stats.unplaced).toBe(0);
+    // στην ίδια παράγραφο: μετά το 'text' του Bd3 το seq μένει false, οπότε ούτε το Qc2 παίζεται ως κίνηση
+    const res2 = parseBook(
+      [heading('Chapter 1'), pos, para('Plans like Bd3 and Qc2 meet 6...Bd6 7.Bd3 O-O 8.Qc2'), image],
+      opts,
+    );
+    expect(res2.pgn).toMatch(/\[FEN "rnbqkb1r\/pp3ppp\/2p2p2\/8\/3P4\/2P5\/PP3PPP\/R1BQKBNR b /);
+    expect(played(res2.pgn)).toMatch(/^6\.\.\. Bd6 7\. Bd3 O-O 8\. Qc2/);
+    expect(res2.stats.unplaced).toBe(0);
+    // αρνητικό (διπλανή κίνηση χωρίς πρόζα ανάμεσα): «...Ke5 2.Kb7» εξακολουθεί να παίζει και τις δύο
+    const adj: BookParagraph = { ...pos, diagram: { ...pos.diagram!, placement: 'n7/P7/2K5/8/3k4/8/8/8', turn: null, id: 1 } };
+    const res3 = parseBook([heading('Chapter 1'), adj, para('...Ke5 2.Kb7 Kd6', true), image], opts);
+    expect(res3.pgn).toMatch(/\[FEN "n7\/P7\/2K5\/8\/3k4\/8\/8\/8 b /);
+    expect(played(res3.pgn)).toMatch(/^1\.\.\. Ke5 2\. Kb7 Kd6/);
+  });
+
+  it('παράκαμψη (detour): επαναφορά σε ετικετοποιημένο πρόγονο («A) 6.Bf4»), μέσα από 1 έντονη υποβαριάντα & επαναληπτικό διάγραμμα, χωρίς ψευδή σύμπτυξη σε νέα ενότητα/1.e4', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const diag = (placement: string, id: number): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement, turn: null, label: null, caption: '', id },
+    });
+    // 1) επιστροφή σε ετικετοποιημένο πρόγονο «A) 6.Bf4» μετά από διάγραμμα υποβαριάντας (6.Be3 Qb6 7.Qe2)
+    const sub1 = diag('rnb1kb1r/pp3ppp/1qp2p2/8/3P4/4B3/PPP1QPPP/R3KBNR', 0);
+    const res1 = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nf6 5.Nxf6+ exf6 6.g3 Bd6 7.Bg2 O-O 8.Ne2', true),
+        sub1,
+        para('7...Bd6 8.O-O-O Qa5'),
+        para('A) 6.Bf4 Bd6 7.Bxd6 Qxd6', true),
+        image,
+      ],
+      opts,
+    );
+    const g1 = games(res1.pgn);
+    expect(g1[0]).not.toMatch(/\[FEN /);
+    expect(g1[0]).toMatch(/6\.\s+Bf4\s+Bd6\s+7\.\s+Bxd6\s+Qxd6/);
+    expect(g1[1]).toMatch(/7\.\.\.\s+Bd6\s+8\.\s+O-O-O\s+Qa5/);
+
+    // 2) 1 έντονη παράγραφος υποβαριάντας + επαναληπτικό διάγραμμα της κύριας γραμμής πριν την επιστροφή
+    const sub2 = diag('r1bqk2r/1ppp1ppp/p1n2n2/4p3/Bb2P3/2N2N2/PPPP1PPP/R1BQK2R', 1); // μετά 5.Nc3 Bb4
+    const recap = diag('r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1', 2); // θέση μετά 5.O-O
+    const res2 = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O', true),
+        sub2,
+        para('6.O-O O-O 7.d3', true),
+        recap,
+        para('5...Be7 6.Re1 b5', true),
+        image,
+      ],
+      opts,
+    );
+    const g2 = games(res2.pgn);
+    expect(g2[0]).not.toMatch(/\[FEN /);
+    expect(g2[0]).toMatch(/5\.\s+O-O\s+Be7\s+6\.\s+Re1\s+b5/);
+    expect(g2[1]).toMatch(/6\.\s+O-O\s+O-O\s+7\.\s+d3/);
+
+    // 3) αρνητικό: νέα ετικετοποιημένη ενότητα «C1)» που δεν δένει στο δέντρο διακόπτει την αναζήτηση παράκαμψης
+    const otherA = diag('r1b1k1nr/pppp1ppp/2n2q2/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R', 3); // 4...Qf6
+    const otherB = diag('r1bqk1nr/pppp1ppp/1bn5/4p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R', 4); // 4...Bb6
+    const res3 = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.c3 d6', true),
+        otherA,
+        para('C1) 5.d4 exd4 6.e5 Qg6', true),
+        otherB,
+        para('5.d4 exd4 6.cxd4 Nf6', true),
+        image,
+      ],
+      opts,
+    );
+    const g3 = games(res3.pgn);
+    // το 5.d4 του otherB πρέπει να μείνει στο δικό του FEN απόσπασμα, όχι να επαναφέρει το 4...d6
+    expect(g3[0]).not.toMatch(/5\. d4 exd4 6\. cxd4 Nf6/);
+    expect(g3.some((g) => /\[FEN "r1bqk1nr\/pppp1ppp\/1bn5/.test(g) && /5\. d4 exd4 6\. cxd4 Nf6/.test(g))).toBe(true);
+  });
+
+  it('reset από «1.» σε fromImage FEN με base >= 2: ξεκινά νέα παρτίδα μόνο σε ≥2 νόμιμες κινήσεις από την αρχή, ποτέ σε base === 0 ή πρόζα/παραπομπή', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const mid: BookParagraph = {
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement: 'rnbq1rk1/pp3ppp/2pb1p2/8/3P4/3B1N2/PPP2PPP/R1BQ1RK1', turn: null, label: null, caption: '', id: 0 },
+    };
+    // θετικό: base >= 2 (8...Bg4) ακολουθούμενο από «1.e4 c6 2.d4 d5»
+    const ok = parseBook(
+      [heading('Chapter 1'), mid, para('8...Bg4 9.h3 Bh5', true), para('1.e4 c6 2.d4 d5 3.Nc3 dxe4', true), image],
+      opts,
+    );
+    const okGames = games(ok.pgn);
+    expect(okGames).toHaveLength(2);
+    expect(okGames[0]).toMatch(/8\.\.\. Bg4 9\. h3 Bh5/);
+    expect(okGames[1]).not.toMatch(/\[FEN /);
+    expect(okGames[1]).toMatch(/1\. e4 c6 2\. d4 d5 3\. Nc3 dxe4/);
+    expect(ok.stats.unplaced).toBe(0);
+
+    // αρνητικό 1: απλή αναφορά πρόζας («1.e4»), παραπομπή («transposes to 1.e4 c6»), ή παρένθεση («(1.e4 c6 2.d4)»)
+    const noProse = parseBook(
+      [
+        heading('Chapter 1'),
+        mid,
+        para('8...Bg4 9.h3 Bh5', true),
+        para('Earlier White opened with 1.e4 and obtained a fine game.'),
+        para('This transposes to 1.e4 c6 2.d4 d5 in many games.'),
+        para('(1.e4 c6 2.d4 d5) 10.c3 Nd7', true),
+        image,
+      ],
+      opts,
+    );
+    expect(games(noProse.pgn)).toHaveLength(1);
+    expect(noProse.pgn).toMatch(/10\. c3 Nd7/);
+
+    // αρνητικό 2: φινάλε με base === 0 (1.Kb7) δεν κάνει reset
+    const end: BookParagraph = { ...mid, diagram: { ...mid.diagram!, placement: 'n7/P7/2K5/8/3k4/8/8/8', id: 1 } };
+    const noEnd = parseBook([heading('Chapter 1'), end, para('1.Kb7 Kc5 2.Kxa8 Kc6', true), para('1.e4 c6 2.d4 d5', true), image], opts);
+    expect(games(noEnd.pgn)).toHaveLength(1);
+  });
+
+  it('imageRepair χαμηλής ανάλυσης: «_» ως αποσιωπητικά, «S»/«$» ως «5» μόνο σε κίνηση (ποτέ σε πρόζα), και διπλό PUA+CJK', () => {
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 d5 2.exdS Nf6 3.d4 3_xdS 4.c4 Nf6 5.Nf3 5._.g6 6.Nc3 Bg7 7.Be2 O-O 8.O-O b$', true),
+        para('As aS and bS or cS cost $50, the eS-square stays plain prose.'),
+        image,
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(played(res.pgn)).toMatch(/2\. exd5 Nf6 3\. d4 Nxd5 4\. c4 Nf6 5\. Nf3 g6 6\. Nc3 Bg7 7\. Be2 O-O 8\. O-O b5/);
+    expect(res.pgn).toContain('As aS and bS or cS cost $50, the eS-square stays plain prose.');
+    // διπλό PUA+CJK πριν από αιχμαλωσία («1 盒xg1») και CJK πριν από «S» («1.点fS!»)
+    const d: BookParagraph = {
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement: '6k1/5ppp/8/8/8/8/5PPP/4R1rK', turn: 'w', label: null, caption: '', id: 0 },
+    };
+    const res2 = parseBook([heading('Chapter 1'), d, para('1.盒xg1 Kf8', true), image], { title: 'T', author: '', trusted: () => true, fixed: () => true });
+    expect(played(res2.pgn)).toMatch(/^1\. Rxg1 Kf8/);
+  });
+
+  it('δομικός καθαρισμός ψεύτικων επικεφαλίδων σε εικόνα (επαναλαμβανόμενο stamp ≥3 σελ., σκουπίδια, πεζή μέση πρότασης) χωρίς να χαλάει 2-γραμμο τίτλο', () => {
+    const h = (text: string, page: number): BookParagraph => ({ page, indent: 0, heading: true, caption: false, runs: [{ text, main: false }], text });
+    const p = (text: string, page: number, main = false): BookParagraph => ({ page, indent: 0, heading: false, caption: false, runs: [{ text, main }], text });
+    const res = parseBook(
+      [
+        h('Chapter 1', 1),
+        h('The Main Plan', 1),
+        h('for White', 1), // 2η γραμμή τίτλου (πεζή, αμέσως μετά από επικεφαλίδα) -> μένει τίτλος
+        p('1.e4 e5 2.Nf3 Nc6', 1, true),
+        h('StampMark', 1),
+        h('△8', 2),
+        h('S', 2),
+        h('following position: StampMark', 2),
+        p('3.Bb5 a6', 2, true),
+        h('StampMark', 2),
+        h('4.Ba4 StampMark', 3),
+        p('4...Nf6 5.O-O Be7', 3, true),
+        h('StampMark', 3),
+        image,
+      ],
+      { title: 'T', author: '' },
+    );
+    const gs = games(res.pgn);
+    expect(gs).toHaveLength(1);
+    expect(gs[0]).toContain('[White "1. The Main Plan for White"]');
+    expect(played(gs[0])).toMatch(/^1\. e4 e5 2\. Nf3 Nc6 3\. Bb5 a6 4\. Ba4 Nf6 5\. O-O Be7/);
+  });
+
+  it('κεφαλίδες παραδειγμάτων «N.M White-Black» (σφιχτή παύλα, μόνο σε imageText): πιάνει παίκτες, ποτέ όρους όπως «Semi-Slav» / «King-side»', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const diag: BookParagraph = {
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement: '6k1/5ppp/8/8/8/8/5PPP/R5K1', turn: 'w', label: null, caption: '', id: 0 },
+    };
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para('6.1 Alpha-Beta City 1924'),
+        diag,
+        para('20.Ra8#', true),
+        para('7.2 C.Gamma-Delta Town 1985'),
+        para('1.d4 d5 2.c4 e6', true),
+        para('1.1 Semi-Slav 1990'),
+        para('2.3 King-side Attack 1995'),
+        image,
+      ],
+      opts,
+    );
+    const gs = games(res.pgn);
+    expect(gs).toHaveLength(2);
+    expect(gs[0]).toContain('[White "Alpha"]');
+    expect(gs[0]).toContain('[Black "Beta"]');
+    expect(gs[0]).toContain('[Site "City"]');
+    expect(gs[0]).toContain('[Date "1924.??.??"]');
+    expect(gs[0]).toContain('[Round "6.1"]');
+    expect(gs[1]).toContain('[White "C.Gamma"]');
+    expect(gs[1]).toContain('[Black "Delta"]');
+    expect(gs[1]).toContain('[Site "Town"]');
+    expect(gs[1]).not.toMatch(/\[White "Semi"/);
+    expect(gs[1]).not.toMatch(/\[White "King"/);
+  });
+
+  it('αιχμαλωσίες χωρίς «x» σε απόσπασμα λίγων διακριτών σελίδων (π.χ. σ.38–39): ενεργοποιεί shortCaptures και για κολλημένες κινήσεις', () => {
+    const pAt = (text: string, page: number, main = false): BookParagraph => ({
+      page,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [{ text, main }],
+      text,
+    });
+    // 2 διακριτές σελίδες (38, 39) με 3 αιχμαλωσίες πιονιών χωρίς «x» (cd4, ed5, cd5) και αιχμαλωσία κομματιού χωρίς «x» (4.Nd4)
+    const slice = parseBook(
+      [
+        { ...heading('Chapter 1'), page: 38 },
+        pAt('1.e4 c5 2.Nf3 e6 3.d4 cd4 4.Nd4 Nc6 5.Nc3 d5 6.ed5 ed5', 38, true),
+        pAt('7.Be2 Nf6 8.O-O Be7', 39, true),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(slice.warnings).toHaveLength(0);
+    expect(played(slice.pgn)).toMatch(/^1\. e4 c5 2\. Nf3 e6 3\. d4 cxd4 4\. Nxd4 Nc6 5\. Nc3 d5 6\. exd5 exd5 7\. Be2 Nf6 8\. O-O Be7/);
+
+    // κολλημένες κινήσεις σε imageText (3.d4cd44.Nd4 + 5...ed5) μετριούνται αφού χωριστούν από το imageRepair
+    const glued = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4c52.Nf3e63.d4cd44.Nd4 d5 5.ed5ed5 6.Bb5+ Bd7', true),
+        image,
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(glued.warnings).toHaveLength(0);
+    expect(played(glued.pgn)).toMatch(/^1\. e4 c5 2\. Nf3 e6 3\. d4 cxd4 4\. Nxd4 d5 5\. exd5 exd5 6\. Bb5\+ Bd7/);
+  });
+
+  it('αιχμαλωσίες χωρίς «x»: αρνητικοί έλεγχοι (Rbc8→bc8 στην 1η/8η γραμμή και κανονικό βιβλίο με «x» δεν ενεργοποιούν shortCaptures)', () => {
+    // bc8 / bc1 χωρίς προαγωγή «=» δεν είναι ποτέ αιχμαλωσία πιονιού
+    const rank18 = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7 5.e3 O-O 6.Nf3 Nbd7 7.Rc1 c6 8.Bd3', true),
+        para('Notes mentioning bc8 and bc1 and fg8 without promotion.'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(rank18.pgn).not.toMatch(/bxc8|bxc1|fxg8/);
+
+    // σε κανονικό απόσπασμα με ρητό «x» (cxd4, exd5), 2 τυχαία ζεύγη δεν ενεργοποιούν shortCaptures
+    const normal = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 c5 2.Nf3 e6 3.d4 cxd4 4.Nxd4 Nc6 5.Nc3 d5 6.exd5 exd5', true),
+        para('Stray tokens bc4 and cd5 in prose should not turn shortCaptures on.'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(normal.pgn).toContain('Stray tokens bc4 and cd5');
+    expect(normal.pgn).not.toContain('bxc4');
+  });
+
+  it('κολλημένο σύμβολο αξιολόγησης πριν από αριθμό κίνησης («Nc6∞6.g3», «d5!=7.f4»): χωρίζει καθαρά στο imageRepair', () => {
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para('1.e4 c5 2.Nf3 e6 3.d4 cd4 4.Nd4 Nc6∞5.Nc3d5!=6.ed5ed5 7.Be2 Nf6↑8.O-O Be7', true),
+        image,
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(res.warnings).toHaveLength(0);
+    expect(played(res.pgn)).toMatch(/^1\. e4 c5 2\. Nf3 e6 3\. d4 cxd4 4\. Nxd4 Nc6 \$13 5\. Nc3 d5 \$1 \$10 6\. exd5 exd5 7\. Be2 Nf6 \$37 8\. O-O Be7/);
+  });
+
+  it('σπασμένη χρονιά σε κεφαλίδα από εικόνα («Sunny Bay 201 1») και κολλημένο επώνυμο σε λύση άσκησης', () => {
+    const diag = (id: number, label: string | null, placement: string, caption = ''): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement, turn: null, label, caption, id },
+    });
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        diag(0, '6', '6k1/5ppp/8/8/8/8/5PPP/R5K1'),
+        para('Alpha – Beta, Old Town 1989'),
+        diag(1, null, '6k1/5ppp/8/8/8/8/5PPP/3R2K1'),
+        diag(2, '8', '6k1/5ppp/8/8/8/8/5PPP/4R1K1'),
+        heading('Solutions'),
+        para('6. Player One – Player Two, Sunny Bay 201 1 White needs more pieces. 20.Ra8#'),
+        para('7. First Alpha – SecondBeta, Old Town 1989 20.Rd8# Note after 201 1.d4 is prose.'),
+        para('8. Player Three – Player Four, New Town 2012 20.Re8#'),
+        image,
+      ],
+      opts,
+    );
+    const gs = games(res.pgn);
+    expect(gs).toHaveLength(3);
+    expect(gs[0]).toContain('[Site "Sunny Bay"]');
+    expect(gs[0]).toContain('[Date "2011.??.??"]');
+    expect(gs[0]).toContain('{White needs more pieces.}');
+    expect(played(gs[0])).toMatch(/20\. Ra8#/);
+    // κολλημένο «SecondBeta» ταίριαξε το άτιτλο διάγραμμα «Alpha – Beta» χωρίς να χαλάσει το «201 1.d4»
+    expect(gs[1]).toContain('[White "Alpha, First"]');
+    expect(gs[1]).toContain('[Black "Beta, Second"]');
+    expect(gs[1]).toContain('[Date "1989.??.??"]');
+    expect(gs[1]).not.toContain('2011.d4');
+    expect(played(gs[1])).toMatch(/20\. Rd8#/);
+  });
+
+  it('εφεδρικό en passant στην πρώτη κίνηση άσκησης (μόνο όταν το διπλό βήμα ήταν νόμιμο) και ελληνικό «διαγράμματος» χωρίς ∓', () => {
+    const exDiag = (label: string, placement: string): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement, turn: null, label, caption: '' },
+    });
+    const solPara = (runs: Array<{ text: string; main: boolean }>): BookParagraph => ({
+      page: 2,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs,
+      text: runs.map((r) => r.text).join(''),
+    });
+    // 1) Νόμιμο en passant: λευκό πιόνι στο f4, μαύρο στο g4, άδεια f3 & f2 -> 20...gxf3?! νόμιμο με ep=f3, και 20...Ke7! κύρια γραμμή
+    // 2) Άκυρο en passant (f2 κατειλημμένο από λευκό ίππο, δεν έγινε f2-f4!) -> απορρίπτεται (loose) και το ελληνικό σχόλιο κρατά «διαγράμματος»
+    // 3) Άκυρο en passant (οριζόντιο κάρφωμα βασιλιά h4 από πύργο a4) -> απορρίπτεται
+    const res = parseBook(
+      [
+        heading('Exercises'),
+        exDiag('1', '4k3/8/8/8/5Pp1/8/6P1/4K3'),
+        exDiag('2', '4k3/8/8/8/5Pp1/8/5NP1/4K3'),
+        exDiag('3', '8/8/8/8/R4Ppk/8/6P1/4K3'),
+        heading('Solutions'),
+        solPara([
+          { text: '1. White A – Black B, City 2012 In the game Black played 20...gxf3?! 21.Kf2 and lost. Better was ', main: false },
+          { text: '20...Ke7! 21.Kf2', main: true },
+          { text: ' with edge μ', main: false },
+        ]),
+        solPara([{ text: '2. White C – Black D, City 2012 20...gxf3?! 21.Kf2', main: false }]),
+        solPara([{ text: '3. White E – Black F, City 2012 20...gxf3?! 21.Kf2', main: false }]),
+      ],
+      { title: 'T', author: '' },
+    );
+    const gs = games(res.pgn);
+    expect(gs).toHaveLength(3);
+    // Άσκηση 1: νόμιμο ep FEN με f3, χωρίς προειδοποίηση loose, και με το μεμονωμένο «μ» ως «∓»
+    expect(gs[0]).toContain('[FEN "4k3/8/8/8/5Pp1/8/6P1/4K3 b - f3 0 20"]');
+    expect(gs[0]).not.toContain('δεν ταιριάζει');
+    expect(gs[0]).toContain('20... gxf3');
+    expect(gs[0]).toContain('20... Ke7');
+    expect(gs[0]).toContain('with edge ∓');
+    // Ασκήσεις 2 & 3: απορρίπτεται το παράνομο en passant, και το «διαγράμματος» δεν γίνεται ποτέ «διαγρά∓∓ατος»
+    expect(gs[1]).toContain('διαγράμματος');
+    expect(gs[1]).not.toContain('διαγρά∓∓ατος');
+    expect(gs[1]).not.toContain(' f3 ');
+    expect(gs[2]).toContain('διαγράμματος');
+    expect(gs[2]).not.toContain(' f3 ');
+  });
+});
+
+describe('μάθηση συμβόλων εικόνας, αναμονές βαριάντας και επανένωση σπασμένης παρτίδας', () => {
+  const diag = (id: number, placement: string, turn: 'w' | 'b' | null = null, page = 1): BookParagraph => ({
+    page,
+    indent: 0,
+    heading: false,
+    caption: false,
+    runs: [],
+    text: '',
+    diagram: { placement, turn, label: null, caption: '', id },
+  });
+
+  it('σαχ («†») ξεχωρίζει αμφίσημο σύμβολο εικόνας (♗h2† vs ♘h2) και το 2ο πέρασμα μαθαίνει τα υπόλοιπα κομμάτια χωρίς «?»', () => {
+    // =N, =B, =K, =Q, =R (οπτικές ομάδες εικόνας U+E000..U+E004)
+    // Στη θέση έναρξης (w), μετά 14.h3: και 14...♘h2 και 14...♗h2† είναι νόμιμες, αλλά μόνο η ♗h2† δίνει σαχ.
+    // Μετά 15.♔h1 (1 ψήφος για =K) 15...♕h4, το 2ο πέρασμα φτάνει τις κινήσεις πύργου 16...fd8, 17.e1 και μαθαίνει =R.
+    const start = '2rq1rk1/pb1n1ppN/3bp3/1pp5/3P2n1/P1NBP3/1PQ2PPP/R1B2RK1';
+    const res = parseBook(
+      [
+        diag(0, start, 'w'),
+        para('14.h3 h2†! 15.h1 h4 16.d5 fd8 17.e2 de5 18.e4!'),
+        para('16.e4 xe4 17.xe4 f5 18.xe6† xh7 19.xd7 cxd4 20.exd4'),
+        para('Note: 21.fe1 is also playable.'),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const g = games(res.pgn)[0];
+    expect(moves(g)).toMatch(/14\. h3 Bh2\+ \$1 15\. Kh1 Qh4 16\. d5/);
+    expect(moves(g)).toMatch(/16\.\.\. Rfd8 17\. Be2 Nde5 18\. e4 \$1/);
+    expect(moves(g)).toMatch(/16\. Be4 Bxe4 17\. Qxe4 f5 18\. Qxe6\+ Kxh7 19\. Qxd7 cxd4 20\. exd4/);
+    // ο πύργος  μαθεύτηκε στο 2ο πέρασμα, άρα καμία εμφάνιση «?» στο σχόλιο
+    expect(g).toContain('21.Rfe1');
+    expect(g.replace(/\[[^\]]*\]/g, '')).not.toContain('?');
+    // αρνητικός έλεγχος: ψευδές «+» σε μη-σαχ κίνηση δεν μπλοκάρει τη νομιμότητα
+    const resFakeCheck = parseBook(
+      [diag(0, start, 'w'), para('14.h3 df6+ 15.xf6† xf6')],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    expect(moves(games(resFakeCheck.pgn)[0])).toMatch(/14\. h3 Ndf6 15\. Nxf6\+ Nxf6/);
+  });
+
+  it('το μεμονωμένο σύμβολο FIG_LONE (U+E0FF) δεν κλειδώνει από 1 μόνο ψήφο', () => {
+    // 1.e4 e5 2.f3 (μόνο N) 2...c6 3.b5 (μόνο B): αν το  κλείδωνε στο N από τη 1η ψήφο, θα απαιτούσε μόνο N
+    const res = parseBook([heading('Chapter 1'), para('1.e4 e5 2.f3 c6 3.b5 a6 4.a4', true)], { title: 'T', author: '' });
+    expect(moves(games(res.pgn)[0])).toMatch(/2\. Nf3 Nc6 3\. Bb5 a6 4\. Ba4/);
+  });
+
+  it('αδελφός κόμβος σε αναμονή (0 παιδιά) κερδίζει όταν η ανάλυση επιστρέφει μετά από παρέκβαση πολλών παραγράφων', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6`, true),
+        // μέσα σε βαριάντα (όχι mainTip!): η 5.0-0 μένει σε αναμονή (0 παιδιά), ενώ η 5.d3 αναλύεται σε 2 παραγράφους
+        para(`4.${B}a4 ${N}f6 5.0-0 5.d3 ${B}c5 6.c3 d6 7.0-0 is a quiet alternative.`),
+        para(`After 7...0-0 8.${N}bd2 b5 9.${B}b3 (5...b5 6.${B}b3 d6) White has a small edge.`),
+        // η 5...Be7 εκτός παρενθέσεων επιστρέφει στην 5.0-0 (που περίμενε με 0 παιδιά), ενώ η (5...b5) μέσα σε παρενθέσεις έμεινε στην 5.d3
+        para(`5...${B}e7 6.Re1 b5 7.${B}b3`),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g = moves(games(res.pgn)[0]);
+    expect(g).toMatch(/5\. O-O \(5\. d3 Bc5 \(5\.\.\. b5 6\. Bb3 d6\) 6\. c3 d6/);
+    expect(g).toMatch(/5\.\.\. Be7 6\. Re1 b5 7\. Bb3/);
+    // αρνητικός έλεγχος: δεν πηδά πάνω από ενδιάμεση αναλυμένη βαριάντα πίσω σε παλιά 0-παιδιών αναφορά
+    const resNoLeap = parseBook(
+      [
+        heading('Chapter 1'),
+        para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6`, true),
+        para(`4.${B}a4 ${N}f6 5.c3 is covered later. 5.d3 ${B}c5 6.c3 d6 7.0-0`),
+        para(`5.Qe2 b5 6.${B}b3 d6 7.c3`),
+        para(`5...${B}e7 6.0-0 0-0`),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g2 = moves(games(resNoLeap.pgn)[0]);
+    expect(g2).toMatch(/\(5\. c3\s*\) \(5\. d3/);
+    expect(g2).toMatch(/5\.\.\. b5 \(5\.\.\. Be7 6\. O-O O-O\)/);
+  });
+
+  it('κείμενο εικόνας: κίνηση χωρίς αριθμό στην αρχή νέας παραγράφου συνεχίζει βαριάντα που κόπηκε σε αλλαγή γραμμής', () => {
+    const N = '\uE000';
+    const Q = '\uE002';
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para(`1.e4 e5 2.${Q}h5 ${N}c6 3.${Q}xf7#`, true),
+        para(`Instead 1.d4 d5 2.c4 e6 3.${N}a3`),
+        para(`Bxa3 4.bxa3`),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(moves(games(res.pgn)[0])).toMatch(/3\. Na3 Bxa3 4\. bxa3/);
+  });
+
+  it('παρτίδα εικόνας με παίκτες που έσπασε από διάγραμμα (startPart + reset) επανενώνεται και κρατά το αποτέλεσμα', () => {
+    const N = '\uE000';
+    // Θέση μετά 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.0-0 Nf6 5.d4 (3 ημικινήσεις, squaresApart=8 > 6 -> αναγκαστικά startPart + reset -> joinGameParts!)
+    const after5d4 = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2BPP3/5N2/PPP2PPP/RNBQ1RK1';
+    // Άσχετη θέση που δεν γεφυρώνεται σε 1..3 ημικινήσεις -> μένει χωριστή
+    const unrelated = '6k1/5ppp/8/8/8/8/5PPP/3R2K1';
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para('Alpha One – Beta Two', true),
+        para('North Town 2010'),
+        para(`1.e4 e5 2.${N}f3 ${N}c6 3.Bc4 Bc5`, true),
+        diag(0, after5d4, null),
+        para(`5...exd4 6.e5 d5 0-1`, true),
+        diag(1, unrelated, 'w'),
+        para(`40.Rd8#`, true),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const gs = games(res.pgn);
+    expect(gs).toHaveLength(2);
+    expect(gs[0]).toContain('[White "One, Alpha"]');
+    expect(gs[0]).toContain('[Black "Two, Beta"]');
+    expect(gs[0]).toContain('[Result "0-1"]');
+    expect(moves(gs[0])).toMatch(/3\. Bc4 Bc5 (?:4\. O-O Nf6 5\. d4|4\. d4 Nf6 5\. O-O) exd4 6\. e5 d5/);
+    expect(moves(gs[1])).toMatch(/40\. Rd8#/);
+  });
+
+  it('αμφίσημο σύμβολο στο τέλος έντονης παραγράφου (c8) βλέπει μπροστά σε μη-έντονες συνέχειες και διαλέγει ♖c8 αντί ♗c8', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    const Q = '\uE002';
+    const K = '\uE003';
+    const res = parseBook(
+      [
+        para(`1.d4 d5 2.c4 c6 3.${N}f3 ${N}f6 4.${N}c3 e6 5.e3 ${N}bd7 6.${B}d3 dxc4 7.${B}xc4 b5 8.${B}d3 ${B}d6 9.0-0 0-0 10.${Q}c2 ${B}b7 11.a3 \uE0FFc8`, true),
+        para('This line was once considered dubious because of:'),
+        para(`12.b4 c5!! 13.bxc5 ${B}xf3 14.cxd6 ${N}d5 15.gxf3 ${Q}g5† 16.${K}h1 ${Q}h5`),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g = games(res.pgn)[0];
+    expect(res.warnings).toHaveLength(0);
+    expect(moves(g)).toMatch(/10\. Qc2 Bb7 11\. a3 Rc8 12\. b4 c5 \$3 13\. bxc5 Bxf3 14\. cxd6 Nd5 15\. gxf3 Qg5\+ 16\. Kh1 Qh5/);
+    expect(g.replace(/\[[^\]]*\]/g, '')).not.toContain('?');
+  });
+
+  it('διάγραμμα που ταιριάζει κόμβο βαριάντας επιβιώνει καθαρής πρόζας και ψευδών έντονων, και καθαρίζει το hint μετά την 1η κίνηση', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    // Θέση μετά 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.0-0
+    const after5OO = 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1';
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6`, true),
+        {
+          page: 1,
+          indent: 0,
+          heading: false,
+          caption: false,
+          runs: [
+            { text: `4.${B}a4 ${N}f6 5.0-0 `, main: false },
+            // ψευδώς έντονη βαριάντα 5.d3 που παίρνει την 1η θέση
+            { text: `5.d3 ${B}c5 6.c3 d6`, main: true },
+          ],
+          text: `4.${B}a4 ${N}f6 5.0-0 5.d3 ${B}c5 6.c3 d6`,
+        },
+        // ακριβές διάγραμμα της 5.0-0, ακολουθούμενο από καθαρή πρόζα και ψευδώς έντονη 5...Be7
+        diag(0, after5OO, null),
+        para('Black has a natural developing move here.'),
+        para(`5...${B}e7 6.Re1 b5`, true),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const g = moves(games(res.pgn)[0]);
+    expect(g).toMatch(/5\. O-O Be7 6\. Re1 b5|5\. d3 Bc5 6\. c3 d6\) 5\.\.\. Be7 6\. Re1 b5/);
+    expect(g).not.toMatch(/5\. d3 Bc5 \(5\.\.\. Be7/);
+  });
+
+  it('ψευδώς έντονη εναλλακτική στην ίδια ημικίνηση δεν κλέβει το mainTip, και άδειο διάγραμμα εισαγωγής μηδενίζεται σε νέο «1.d4 Nf6» με κεφαλίδα παικτών', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    // άδειο διάγραμμα εισαγωγής (η 1.d4 δεν είναι νόμιμη εδώ, ενώ 1.Qa5 θα ήταν)
+    const introBoard = '4k3/8/8/8/3P4/8/8/Q3K3';
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        diag(0, introBoard, null),
+        {
+          page: 1,
+          indent: 0,
+          heading: false,
+          caption: false,
+          runs: [
+            { text: 'Introductory remarks about dynamic play. ', main: false },
+            { text: 'Alpha One – Beta Two', main: true },
+          ],
+          text: 'Introductory remarks about dynamic play. Alpha One – Beta Two',
+        },
+        para('South City 2011'),
+        para(`1.d4 ${N}f6 2.c4 e6 3.${N}c3 ${B}b4 4.${B}g5`, true),
+        // ψευδώς έντονη 4.e3 στο ίδιο ply ενώ 4.Bg5 περιμένει (0 παιδιά) -> δεν κλέβει mainTip, άρα 4...h6 5.Bh4 συνεχίζει 4.Bg5
+        para(`4.e3 c5 5.${N}f3`, true),
+        para(`4...h6 5.${B}h4`, true),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const played = games(res.pgn).find((g) => g.includes('[White "One, Alpha"]'))!;
+    expect(played).toBeDefined();
+    expect(played).toContain('[Black "Two, Beta"]');
+    expect(played).toContain('[Site "South City"]');
+    expect(played).toContain('[Date "2011.??.??"]');
+    expect(moves(played)).toMatch(/4\. Bg5 \(4\. e3 c5 5\. Nf3\) 4\.\.\. h6 5\. Bh4/);
+  });
+
+  it('reconcileMainline: προωθεί την αληθινή συνεχή bold κύρια γραμμή (12.Ng5) πάνω από ψευδώς έντονη 1-move βαριάντα (12.b4)', () => {
+    const N = '\uE0A0';
+    const B = '\uE0B0';
+    const R = '\uE0C0';
+    const Q = '\uE0D0';
+    const mainMoves = (g: string) => {
+      let s = moves(g);
+      for (let prev = ''; prev !== s; ) (prev = s), (s = s.replace(/\([^()]*\)/g, ''));
+      return s.replace(/\s+/g, ' ').trim();
+    };
+    const paraRuns = (...runs: Array<{ text: string; main: boolean }>): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs,
+      text: runs.map((r) => r.text).join(''),
+    });
+    const res = parseBook(
+      [
+        heading('Game 1'),
+        para(`1.d4 d5 2.c4 c6 3.${N}f3 ${N}f6 4.${N}c3 e6 5.e3 ${N}bd7 6.${B}d3 dxc4 7.${B}xc4 b5 8.${B}d3 ${B}d6 9.0-0 0-0 10.${Q}c2 ${B}b7 11.a3 ${R}c8`, true),
+        para('This line was once thought insufficient because of:'),
+        // ψεύτικο bold μόνο στο 12.b4 με non-bold συνέχεια
+        paraRuns({ text: '12.b4 ', main: true }, { text: `c5 13.bxc5 ${B}xf3 14.cxd6`, main: false }),
+        // η αληθινή bold κύρια γραμμή (≥ 3 συνεχόμενοι bold κόμβοι)
+        para(`12.${N}g5 c5!`, true),
+        para(`13.${N}xh7`, true),
+        para(`13...${N}g4!`, true),
+        para(`14.f4`, true),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g = games(res.pgn)[0];
+    expect(mainMoves(g)).toMatch(/11\. a3 Rc8 12\. Ng5\b.*c5.*13\. Nxh7 Ng4.*14\. f4/);
+    expect(moves(g)).toMatch(/\(12\. b4 c5 13\. bxc5 Bxf3 14\. cxd6\)/);
+  });
+
+  it('εισαγωγική φράση βαριάντας («Instead…») δεν κλέβει κύρια γραμμή από υπάρχουσα κίνηση και κρατά τη βαριάντα ενιαία', () => {
+    const N = '\uE0A0';
+    const B = '\uE0B0';
+    const R = '\uE0C0';
+    const paraRuns = (...runs: Array<{ text: string; main: boolean }>): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs,
+      text: runs.map((r) => r.text).join(''),
+    });
+    const res = parseBook(
+      [
+        heading('Game 1'),
+        para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 4.${B}a4 ${N}f6 5.0-0 ${B}e7`, true),
+        paraRuns(
+          { text: `6.${R}e1? Weak. Instead White could play `, main: false },
+          { text: `6.d4 `, main: true },
+          { text: `exd4 7.e5 ${N}e4`, main: false },
+          { text: `. 6...b5 7.${B}b3`, main: false },
+        ),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g = games(res.pgn)[0];
+    expect(moves(g)).toMatch(/6\. Re1 \$2.*\(.*6\. d4 exd4 7\. e5 Ne4\).*6\.\.\. b5 7\. Bb3/);
+  });
+
+  it('multi-candidate scoring: 14...cxd4 15.exd4?! μπαίνει κάτω από το waiting mainTip (14.f4) με diagram/probe lookahead, όχι κάτω από 14.h3', () => {
+    const N = '\uE0A0';
+    const B = '\uE0B0';
+    const R = '\uE0C0';
+    const Q = '\uE0D0';
+    const K = '\uE0E0';
+    const res = parseBook(
+      [
+        heading('Game 1'),
+        para(`1.d4 d5 2.c4 c6 3.${N}f3 ${N}f6 4.${N}c3 e6 5.e3 ${N}bd7 6.${B}d3 dxc4 7.${B}xc4 b5 8.${B}d3 ${B}d6 9.0-0 0-0 10.${Q}c2 ${B}b7 11.a3 ${R}c8 12.${N}g5 c5! 13.${N}xh7 ${N}g4! 14.f4`, true),
+        // βαριάντα 14.h3 με απάντηση 14...Bh2+!
+        para(`14.h3 ${B}h2+! 15.${K}h1 ${Q}h4 16.${B}e4 ${B}xe4 17.${Q}xe4 f5`),
+        // επιστροφή στο 14...cxd4 15.exd4?! (παίζεται και μετά 14.h3 και μετά 14.f4· το 14.f4 περιμένει και ταιριάζει με το b) 16.h3!)
+        para(`14...cxd4 15.exd4?! After this natural move White could also play 15.${N}xf8 ${B}xf8.`),
+        para(`a) 16.exd4? ${N}df6`),
+        para(`b) 16.h3 dxc3 17.hxg4 ${N}f6`),
+      ],
+      { title: 'T', author: '' },
+    );
+    const g = games(res.pgn)[0];
+    expect(moves(g)).not.toMatch(/14\. h3 cxd4/);
+    expect(moves(g)).toMatch(/14\. f4.*14\.\.\. cxd4.*15\. exd4/);
+    expect(moves(g)).toMatch(/16\. h3 dxc3 17\. hxg4 Nf6/);
+    expect(res.stats.unplaced).toBe(0);
+  });
+
+  it('OCR SAN recovery: γυμνό xd4+, αδύνατο πιόνι στην 1η γραμμή (f1 -> Kf1), σαχ «t» (Qh5t=) και χαμένο 1ο ψηφίο (6...Kh8 -> 16...Kh8)', () => {
+    const B = '\uE0B0';
+    const Q = '\uE0D0';
+    const K = '\uE0E0';
+    const diag = (placement: string, turn: 'w' | 'b'): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement, turn, label: null, caption: '' },
+    });
+    // 1) 1η γραμμή «16.f1» -> 16.Kf1 (μοναδικό νόμιμο κομμάτι) + «Qh5t=» -> Qh5+
+    const r2 = parseBook(
+      [
+        diag('r3k3/6pp/8/8/3p4/8/5PPP/3QK3', 'w'),
+        para(`15.${Q}h5t= ${K}f8 16.f1`, true),
+      ],
+      { title: 'R2', author: '' },
+    );
+    expect(r2.pgn).toContain('15. Qh5+');
+    expect(r2.pgn).toContain('16. Kf1');
+
+    // 2) γυμνή αιχμαλωσία «xd4+» + χαμένο 1ο ψηφίο αριθμού κίνησης («6...Kh8 17.Qd2» -> 16...Kh8 17.Qd2)
+    const r3 = parseBook(
+      [
+        diag('6k1/5ppp/8/2b5/3P2b1/8/4B1PP/3Q2K1', 'w'),
+        para(`15.${B}xg4 xd4+ 16.${K}h1 6...${K}h8 17.${Q}d2`, true),
+      ],
+      { title: 'R3', author: '' },
+    );
+    expect(r3.pgn).toContain('15. Bxg4 Bxd4+ 16. Kh1 Kh8 17. Qd2');
+    expect(r3.stats.unplaced).toBe(0);
+  });
+
+  it('scoreImageCands: το οπτικό hint κομματιού σπάει ισοπαλία γονέα (20.Bxc3 20...Nxf3 αντί 19...f5 20.Bxc3 20...Qxf3+)', () => {
+    const N = '\uE0A0';
+    const B = '\uE0B0';
+    const R = '\uE0C0';
+    const Q = '\uE0D0';
+    const K = '\uE0E0';
+    const res = parseBook(
+      [
+        heading('Game 1'),
+        para(`1.d4 d5 2.c4 c6 3.${N}f3 ${N}f6 4.${N}c3 e6 5.e3 ${N}bd7 6.${B}d3 dxc4 7.${B}xc4 b5 8.${B}d3 ${B}d6 9.0-0 0-0 10.${Q}c2 ${B}b7 11.a3 ${R}c8`, true),
+        para(`12.b4 12...c5!! 13.bxc5 ${B}xf3 14.cxd6 14...${N}d5 15.gxf3 ${Q}g5+ 16.${K}h1 ${Q}h5 17.${B}xh7+ 17...${K}h8 18.${B}e4 ${N}xc3 19.${B}d2 Note: Black could play 19...f5 quietly. Better is 19...${N}e5!! 20.dxe5 Sharp. Probably 20.${B}xc3, accepting that 20...${N}xf3 draws, is safer. 20...${N}xe4 21.${Q}xe4 ${R}c4`),
+      ],
+      { title: 'T', author: '' },
+    );
+    const m = moves(games(res.pgn)[0]);
+    expect(res.stats.unplaced).toBe(0);
+    expect(m).toMatch(/19\.\.\. Ne5 \$3 \(\s*19\.\.\. f5\s*\)/);
+    expect(m).toMatch(/20\. dxe5 \(\s*20\. Bxc3 Nxf3\s*\) 20\.\.\. Nxe4/);
+    expect(m).not.toContain('Qxf3');
   });
 });

@@ -203,7 +203,7 @@ describe('διπλές', () => {
 });
 
 describe('FIDE / OTB', () => {
-  const ME = 'Batsis, Lazaros';
+  const ME = 'Papadopoulos, Nikos';
   const ID = '25000001';
 
   it('όλες οι βάσεις μαζί, χωρίς διπλές, συνονόματους και bullet, χωρίς να αγγίζει το «τελευταίο άνοιγμα»', async () => {
@@ -213,7 +213,7 @@ describe('FIDE / OTB', () => {
     add(a, { ...mine, Black: 'Papas, A', Date: '2020.01.05' }, LINES[0]);
     add(b, { ...mine, Black: 'Papas, A', Date: '2020.01.05' }, `{σχόλιο} ${LINES[0]}`); // η ίδια με σχόλιο
     add(b, { ...mine, Black: 'Other, B', Date: '2023.04.01', TimeControl: '90+30' }, LINES[1]);
-    add(b, { White: 'Third, C', Black: 'Batsis Lazaros', BlackFideId: ID, Date: '2019.02.02' }, LINES[2]);
+    add(b, { White: 'Third, C', Black: 'Papadopoulos Nikos', BlackFideId: ID, Date: '2019.02.02' }, LINES[2]);
     add(b, { White: ME, WhiteFideId: '999999', Black: 'Namesake, X', Date: '2020.02.02' }, LINES[3]);
     for (let i = 0; i < 10; i++) add(a, { ...mine, Black: `Player${i}, P`, Date: `2018.03.${String(i + 10)}` }, LINES[4]);
     add(b, { ...mine, Black: 'Fast, F', Date: '2022.01.01', Event: 'Bullet Cup' }, LINES[5]);
@@ -252,13 +252,13 @@ describe('FIDE / OTB', () => {
   it('αρχικό μόνο όταν δεν είναι διφορούμενο', async () => {
     const a = makeDb('A');
     add(a, { White: ME, Black: 'P, Q', Date: '2020.01.01' }, LINES[0]);
-    add(a, { White: 'Batsis, L', Black: 'R, S', Date: '2021.01.01' }, LINES[1]);
+    add(a, { White: 'Papadopoulos, N', Black: 'R, S', Date: '2021.01.01' }, LINES[1]);
     const player = () => routes.get('POST /api/prep/player')!({ body: { name: ME } });
     expect((await player()).games).toBe(2);
-    add(a, { White: 'Batsis, Leonidas', Black: 'T, U', Date: '2022.01.01' }, LINES[2]);
+    add(a, { White: 'Papadopoulos, Nikolaos', Black: 'T, U', Date: '2022.01.01' }, LINES[2]);
     const r = await player();
     expect(r.games).toBe(1);
-    expect(r.maybe.map((m: { name: string }) => m.name)).toContain('Batsis, L');
+    expect(r.maybe.map((m: { name: string }) => m.name)).toContain('Papadopoulos, N');
   });
 
   it('αναζήτηση: με οποιαδήποτε σειρά, πέρα από τα 60 πρώτα αλφαβητικά, χωρίς δίκτυο', async () => {
@@ -280,13 +280,13 @@ describe('FIDE / OTB', () => {
   it('παλιά προετοιμασία: στις βάσεις και στα ονόματά της, χωρίς φίλτρα', async () => {
     const a = makeDb('A');
     const other = makeDb('B');
-    const target = makeDb('Αντίπαλος - Batsis');
-    add(a, { White: 'Batsis, L', Black: 'P, Q', Date: '2001.01.01' }, LINES[0]);
-    add(other, { White: 'Batsis, L', Black: 'R, S', Date: '2002.01.01' }, LINES[1]);
+    const target = makeDb('Αντίπαλος - Papadopoulos');
+    add(a, { White: 'Papadopoulos, N', Black: 'P, Q', Date: '2001.01.01' }, LINES[0]);
+    add(other, { White: 'Papadopoulos, N', Black: 'R, S', Date: '2002.01.01' }, LINES[1]);
     const opts = { speeds: ['bullet'], months: 12, max: 2000, rated: true };
     fs.writeFileSync(
       path.join(dir, 'prep.json'),
-      JSON.stringify([{ id: 'old', name: 'Batsis', dbId: target.id, locals: [{ dbId: a.id, players: ['Batsis, L'] }], opts, counts: { lichess: 0, chesscom: 0, local: 0 }, at: 1 }]),
+      JSON.stringify([{ id: 'old', name: 'Papadopoulos', dbId: target.id, locals: [{ dbId: a.id, players: ['Papadopoulos, N'] }], opts, counts: { lichess: 0, chesscom: 0, local: 0 }, at: 1 }]),
     );
     const prep = await begin({ id: 'old' });
     await finished(prep);

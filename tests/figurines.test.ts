@@ -1,7 +1,30 @@
 // Σύμβολα κομματιών από το σχήμα (`src/server/books/figurines.ts`), με συνθετικές γραμμές: ορθογώνια για γράμματα,
 // γεμάτα σχήματα για κομμάτια. Χωρίς μοντέλο ανάγνωσης: οι «χαρακτήρες του μοντέλου» δίνονται με το χέρι.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { analyseLine, decideFigurines, figChar, glyphsOf, isDotLine, lineText, lineWords, moveDots, FIG_LONE, LONE, type Cand, type PLine, type RecChar } from '../src/server/books/figurines.ts';
+import {
+  analyseLine,
+  decideFigurines,
+  figChar,
+  figHint,
+  glyphsOf,
+  isDotLine,
+  lineText,
+  lineWords,
+  moveDots,
+  FIG_HINT_BASE,
+  FIG_HINT_SLOTS,
+  FIG_LONE,
+  FIG_LONE_HINT_BASE,
+  LONE,
+  type Cand,
+  type PLine,
+  type RecChar,
+} from '../src/server/books/figurines.ts';
+import { resolveFigModel } from '../src/server/books/ppocr.ts';
+import { parseBook, type BookParagraph } from '../src/core/bookparse.ts';
 import type { Gray } from '../src/server/books/vision.ts';
 
 const H = 48;
@@ -130,6 +153,44 @@ describe('figurines: απόφαση σε όλο το βιβλίο', () => {
     expect(Array.from(cluster)).toEqual([0, 0, LONE]);
     expect(figChar(LONE)).toBe(FIG_LONE);
   });
+
+  it('κεφαλαίο εκτός [KQRBN] («E» πάνω σε Πύργο) κρατιέται ως ομάδα συμβόλου, ενώ τα [KQRBNa-hx] απορρίπτονται', () => {
+    const cands: Cand[] = [
+      // σύμβολο Πύργου που το μοντέλο διαβάζει συχνά σίγουρα ως «E»
+      ...moveLine('bishop', ['E', 0.5], 1, 0).cands,
+      ...moveLine('bishop', ['E', 0.6], 1, 1).cands,
+      ...[2, 3, 4, 5].flatMap((ln) => moveLine('bishop', ['E', 0.99], 1, ln).cands),
+      // έγκυρα γράμματα κινήσεων («R», «d», «x»): πρέπει να απορρίπτονται κανονικά ως γράμματα
+      ...moveLine('wide', ['R', 0.5], 2, 0).cands,
+      ...moveLine('wide', ['R', 0.6], 2, 1).cands,
+      ...[2, 3, 4, 5].flatMap((ln) => moveLine('wide', ['R', 0.99], 2, ln).cands),
+      ...moveLine('knight', ['d', 0.5], 3, 0).cands,
+      ...moveLine('knight', ['d', 0.6], 3, 1).cands,
+      ...[2, 3, 4, 5].flatMap((ln) => moveLine('knight', ['d', 0.99], 3, ln).cands),
+    ];
+    const { cluster, clusters } = decideFigurines(cands);
+    expect(clusters).toBe(1);
+    expect(Array.from(cluster.slice(0, 6))).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(Array.from(cluster.slice(6, 12))).toEqual([-1, -1, -1, -1, -1, -1]);
+    expect(Array.from(cluster.slice(12, 18))).toEqual([-1, -1, -1, -1, -1, -1]);
+  });
+
+  it('σπασμένο σύμβολο (span >= 2) που εμφανίζεται 1 φορά μένει LONE αν δεν έχει υπο-σύμβολα (Snip), αλλιώς κερδίζει το υπο-σύμβολο', () => {
+    const vecA = moveLine('knight', null, 1, 0).cands[0].vec;
+    const vecB = moveLine('bishop', null, 1, 1).cands[0].vec;
+    // μόνο 1 εμφάνιση (span = 2) χωρίς υπο-σύμβολο σε ομάδα -> κρατιέται ως LONE
+    const soloSplit: Cand[] = [
+      { page: 0, line: 0, glyph: 2, span: 2, vec: vecA, ch: '', p: 0, move: true },
+    ];
+    expect(Array.from(decideFigurines(soloSplit).cluster)).toEqual([LONE]);
+    // όταν ένα υπο-μέρος του είναι ήδη σύμβολο, το ενωμένο span=2 LONE απορρίπτεται
+    const withPart: Cand[] = [
+      { page: 0, line: 0, glyph: 2, span: 1, vec: vecB, ch: '', p: 0, move: true },
+      { page: 0, line: 1, glyph: 2, span: 1, vec: vecB, ch: '', p: 0, move: true },
+      { page: 0, line: 0, glyph: 2, span: 2, vec: vecA, ch: '', p: 0, move: true },
+    ];
+    expect(Array.from(decideFigurines(withPart).cluster)).toEqual([0, 0, -1]);
+  });
 });
 
 describe('figurines: κείμενο και λέξεις', () => {
@@ -176,6 +237,20 @@ describe('figurines: κείμενο και λέξεις', () => {
     expect(words[1].x0).toBe(BOX.x0 + x0[5]);
     expect(words[1].sw).toBeGreaterThan(2);
     expect(words[1].sw).toBeLessThan(4);
+  });
+
+  it('ψηφίο αριθμού κίνησης πριν από τελεία ή αποσιωπητικά («14.c1», «1...e5») δεν γίνεται ποτέ υποψήφιο figurine, ενώ το σύμβολο μετά την τελεία ναι', () => {
+    // «14.c1» με το «4» φαρδύ όσο σύμβολο κομματιού: το after ξεκινά με «.» άρα απορρίπτεται
+    const { c, mid } = drawLine([['tall', 8], ['wide', 4], ['dot', 4], ['low', 4], ['tall', 3]]);
+    const { cands } = analyseLine(c, chars(c, mid, [['1', 0], ['4', 1, 0.5], ['.', 2], ['c', 3], ['1', 4]]), BOX, 44, 1, 0);
+    expect(cands.some((x) => x.glyph === 1)).toBe(false);
+    // και πριν από αποσιωπητικά («4…e5»)
+    const { c: c2, mid: mid2 } = drawLine([['wide', 4], ['dot', 4], ['low', 4], ['tall', 3]]);
+    const { cands: cands2 } = analyseLine(c2, chars(c2, mid2, [['4', 0, 0.5], ['…', 1], ['e', 2], ['5', 3]]), BOX, 44, 1, 0);
+    expect(cands2.some((x) => x.glyph === 0)).toBe(false);
+    // θετικό: πραγματικό σύμβολο κομματιού ΜΕΤΑ την τελεία («1.♘f3») εξακολουθεί να εντοπίζεται κανονικά
+    const { cands: ok } = moveLine('knight', null);
+    expect(ok.some((x) => x.glyph === 2 && x.span === 1)).toBe(true);
   });
 });
 
@@ -231,5 +306,183 @@ describe('figurines: τα αποσιωπητικά της κίνησης του 
     // δύο γράμματα («oo») δεν είναι κουκκίδες
     const oo = drawLine([['low', 4], ['low', 3]]);
     expect(isDotLine(analyseLine(oo.c, chars(oo.c, oo.mid, [['o', 0], ['o', 1]]), BOX, 44, 1, 0).l)).toBe(false);
+  });
+});
+
+describe('figurines: οπτικά hints ONNX (PUA encoding, OTHER rejection, consensus, fallback)', () => {
+  // Πιθανότητες [N, B, R, Q, K, OTHER]
+  const pOf = (cls: number, conf = 0.96): Float32Array => {
+    const a = new Float32Array(6).fill((1 - conf) / 5);
+    a[cls] = conf;
+    return a;
+  };
+  const withProbs = (cs: Cand[], probs: Float32Array): Cand[] => cs.map((c) => ({ ...c, probs }));
+
+  it('PUA hint encoding/decoding: ανώνυμες ομάδες, ομάδες με hint (E0A0–E0EF) και μοναχικά (E0FA–E0FF)', () => {
+    expect(figHint(figChar(0))).toBeNull();
+    expect(figHint(figChar(0x9f))).toBeNull();
+    expect(figHint(FIG_LONE)).toBeNull();
+    const pieces = ['N', 'B', 'R', 'Q', 'K'] as const;
+    pieces.forEach((p, idx) => {
+      // 16 διακριτές θέσεις ομάδων ανά κομμάτι στο U+E0A0–U+E0EF
+      expect(figHint(figChar(FIG_HINT_BASE + idx * FIG_HINT_SLOTS))).toBe(p);
+      expect(figHint(figChar(FIG_HINT_BASE + idx * FIG_HINT_SLOTS + 15))).toBe(p);
+      // μοναχικό σύμβολο με hint στο U+E0FA–U+E0FE
+      expect(figHint(figChar(FIG_LONE_HINT_BASE + idx))).toBe(p);
+    });
+  });
+
+  it('OTHER rejection: απορρίπτει σπόρους, ομάδες και μοναχικά με υψηλό P(OTHER), χωρίς να σπάει αλγεβρικά [KQRBN]', () => {
+    const cands: Cand[] = [
+      // αδιάβαστοι υποψήφιοι που ο ταξινομητής απορρίπτει ως OTHER (π.χ. θόρυβος/γράμμα)
+      ...withProbs(moveLine('wide', ['x', 0.4], 1, 0).cands, pOf(5, 0.92)),
+      ...withProbs(moveLine('wide', ['x', 0.5], 1, 1).cands, pOf(5, 0.91)),
+      // μοναχικό με P(OTHER) = 0.82 -> απορρίπτεται
+      ...withProbs(moveLine('bishop', null, 1, 2).cands, pOf(5, 0.82)),
+      // γράμμα «N» σε αλγεβρικό βιβλίο (διαβασμένο σίγουρα ως «N»): απορρίπτεται πάντα
+      ...withProbs(moveLine('knight', ['N', 0.5], 2, 0).cands, pOf(0, 0.95)),
+      ...withProbs(moveLine('knight', ['N', 0.6], 2, 1).cands, pOf(0, 0.95)),
+      ...[2, 3, 4, 5].flatMap((ln) => withProbs(moveLine('knight', ['N', 0.99], 2, ln).cands, pOf(0, 0.95))),
+    ];
+    const { cluster, clusters } = decideFigurines(cands);
+    expect(clusters).toBe(0);
+    expect(Array.from(cluster)).toEqual(Array(cands.length).fill(-1));
+  });
+
+  it('cluster consensus + διάσωση σπόρων Snip + hinted singleton', () => {
+    const cands: Cand[] = [
+      // 2 Ιππείς που το OCR διάβασε με σιγουριά ως «2» (p=0.96): σώζονται από το CNN και γίνονται hinted cluster N
+      ...withProbs(moveLine('knight', ['2', 0.96], 1, 0).cands, pOf(0, 0.96)),
+      ...withProbs(moveLine('knight', ['2', 0.95], 1, 1).cands, pOf(0, 0.94)),
+      // 1 μοναχικός Αξιωματικός (LONE) -> hinted singleton B (U+E0FB)
+      ...withProbs(moveLine('bishop', null, 1, 2).cands, pOf(1, 0.92)),
+      // 2 χαμηλής σιγουριάς (0.40/0.35/0.25) -> πέφτουν σε ανώνυμη ομάδα U+E000
+      ...withProbs(moveLine('wide', null, 2, 0).cands, new Float32Array([0.4, 0.35, 0.05, 0.05, 0.05, 0.1])),
+      ...withProbs(moveLine('wide', null, 2, 1).cands, new Float32Array([0.38, 0.37, 0.05, 0.05, 0.05, 0.1])),
+    ];
+    const { cluster, clusters } = decideFigurines(cands);
+    expect(clusters).toBe(2);
+    // ομάδα N στο E0A0..E0AF
+    expect(cluster[0]).toBe(FIG_HINT_BASE);
+    expect(cluster[1]).toBe(FIG_HINT_BASE);
+    expect(figHint(figChar(cluster[0]))).toBe('N');
+    // μοναχικό B στο E0FB
+    expect(cluster[2]).toBe(FIG_LONE_HINT_BASE + 1);
+    expect(figHint(figChar(cluster[2]))).toBe('B');
+    // ανώνυμη ομάδα στο E000
+    expect(cluster[3]).toBe(0);
+    expect(cluster[4]).toBe(0);
+    expect(figHint(figChar(cluster[3]))).toBeNull();
+  });
+
+  it('bookparse: οπτικό hint λύνει ισοπαλία Qc7 έναντι Rc7, αποδίδει σχόλια χωρίς «?» και προαγωγές, ενώ η νομιμότητα υπερισχύει', () => {
+    const para = (text: string, main = true): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [{ text, main }],
+      text,
+    });
+    const diag = (placement: string, turn: 'w' | 'b'): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      runs: [],
+      text: '',
+      diagram: { placement, turn, label: null, caption: '' },
+    });
+    const qHint = figChar(FIG_LONE_HINT_BASE + 3); // U+E0FD = hinted singleton Q
+    const rHint = figChar(FIG_LONE_HINT_BASE + 2); // U+E0FC = hinted singleton R
+    const bHint = figChar(FIG_LONE_HINT_BASE + 1); // U+E0FB = hinted singleton B
+    const kHint = figChar(FIG_LONE_HINT_BASE + 4); // U+E0FE = hinted singleton K
+
+    // 1) Θέση όπου και Qc7 και Rc7 είναι νόμιμες (Μαύρα παίζουν 18...Qc7 19.Rfc1 Rc8 20.Bxh7+ Kh8)
+    // Μαύρα: Kg8, Qd8, Ra7, Rf8 (και Qd8 και Ra7 πάνε στο c7!). Λευκά: Kg1, Bd3, Rf1, Ra1.
+    const posQc7 = '3q1rk1/r4ppp/8/8/8/3B4/5PPP/R4RK1';
+    const res1 = parseBook(
+      [
+        diag(posQc7, 'b'),
+        para(`18...${qHint}c7 19.${rHint}fc1 ${rHint}c8 20.${bHint}xh7+ ${kHint}h8`),
+        para(`Note: after 19.${bHint}a6 black has ${qHint}b6.`, false),
+      ],
+      { title: 't', author: '' },
+    );
+    const body1 = res1.pgn.split('\n\n')[1] ?? '';
+    expect(body1).toContain('18... Qc7');
+    expect(body1).not.toContain('Rc7');
+    expect(body1).not.toContain('?');
+    expect(body1).toContain('Ba6');
+    expect(body1).toContain('Qb6');
+
+    // 2) Legality override σε λάθος οπτικό hint: η θέση επιτρέπει και Qc7 και Rc7, αλλά το hint λέει R,
+    //    ενώ η συνέχεια 19.Ra2 Qxc2 (μόνο αν έπαιξε Qc7!) ή 19.Rfc1 Qa5 (4 κινήσεις) αποδεικνύει Q.
+    //    Εδώ βάζουμε λάθος cluster hint (R) σε ένα ολόκληρο cluster που η νομιμότητα (unambiguous vote) μαθαίνει ως Q!
+    const badCluster = figChar(FIG_HINT_BASE + 2 * FIG_HINT_SLOTS); // U+E0C0 (hint=R)
+    const res2 = parseBook(
+      [
+        diag(posQc7, 'b'),
+        // 18...Qh4 μόνο η βασίλισσα πάει h4 (ο πύργος a7/f8 δεν πάει!) -> learnGlyphs μαθαίνει U+E0C0 = Q!
+        para(`18...${badCluster}h4 19.Rfc1 ${badCluster}d4 20.Rd1 ${badCluster}c5 21.Rac1 ${badCluster}e7`),
+        // 2η θέση με αμφισημία Qc7/Rc7: το learned (Q) υπερισχύει του λάθος οπτικού hint (R)!
+        diag(posQc7, 'b'),
+        para(`18...${badCluster}c7`),
+      ],
+      { title: 't2', author: '' },
+    );
+    expect(res2.pgn).toContain('18... Qh4 19. Rfc1 Qd4 20. Rd1 Qc5 21. Rac1 Qe7');
+    expect(res2.pgn).toContain('18... Qc7');
+    expect(res2.pgn).not.toContain('Rc7');
+
+    // 3) Προαγωγή e8=<hint N> χρησιμοποιεί το οπτικό hint (όχι default Q)
+    const nHint = figChar(FIG_LONE_HINT_BASE + 0); // U+E0FA = hinted singleton N
+    const res3 = parseBook(
+      [diag('7k/4P3/8/8/8/8/8/4K3', 'w'), para(`1.e8=${nHint}`)],
+      { title: 't3', author: '' },
+    );
+    expect(res3.pgn).toContain('1. e8=N');
+
+    // 4) Μοναχικά σύμβολα με hint (U+E0FA–U+E0FE) ΔΕΝ μοιράζονται ψήφους learnGlyphs μεταξύ διαφορετικών θέσεων:
+    //    στην 1η παρτίδα το qHint (U+E0FD) παίζει αναγκαστικά ως R (μόνο πύργος πάει a5), στη 2η όμως όπου και Q και R πάνε c7,
+    //    παραμένει οπτικό hint Q (Qc7) χωρίς να έχει μολυνθεί από ψήφο R της 1ης παρτίδας!
+    const res4 = parseBook(
+      [
+        diag('6k1/8/8/8/8/8/8/R5K1', 'w'),
+        para(`1.${qHint}a5`),
+        diag(posQc7, 'b'),
+        para(`18...${qHint}c7`),
+      ],
+      { title: 't4', author: '' },
+    );
+    expect(res4.pgn).toContain('1. Ra5');
+    expect(res4.pgn).toContain('18... Qc7');
+  });
+
+  it('resolveFigModel: προτεραιότητα KNIGHTBASE_FIG_MODEL (και off/0 fallback) -> ppocr.json -> προεπιλεγμένο figurines.onnx', () => {
+    const prev = process.env.KNIGHTBASE_FIG_MODEL;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-fig-env-'));
+    const custom = path.join(tmp, 'custom.onnx');
+    const manifest = path.join(tmp, 'manifest.onnx');
+    fs.writeFileSync(custom, 'dummy');
+    fs.writeFileSync(manifest, 'dummy');
+    try {
+      process.env.KNIGHTBASE_FIG_MODEL = 'off';
+      expect(resolveFigModel(tmp, 'manifest.onnx')).toBeUndefined();
+      process.env.KNIGHTBASE_FIG_MODEL = '0';
+      expect(resolveFigModel(tmp, 'manifest.onnx')).toBeUndefined();
+      process.env.KNIGHTBASE_FIG_MODEL = path.join(tmp, 'missing.onnx');
+      expect(resolveFigModel(tmp, 'manifest.onnx')).toBeUndefined();
+      process.env.KNIGHTBASE_FIG_MODEL = custom;
+      expect(resolveFigModel(tmp, 'manifest.onnx')).toBe(custom);
+      delete process.env.KNIGHTBASE_FIG_MODEL;
+      expect(resolveFigModel(tmp, 'manifest.onnx')).toBe(manifest);
+      const def = resolveFigModel(tmp);
+      expect(def && def.endsWith('figurines.onnx')).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.KNIGHTBASE_FIG_MODEL;
+      else process.env.KNIGHTBASE_FIG_MODEL = prev;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

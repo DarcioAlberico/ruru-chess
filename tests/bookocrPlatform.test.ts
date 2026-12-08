@@ -1,0 +1,88 @@
+/**
+ * Τεστ: σκαναρισμένα PDF εκτός Windows (PLATFORMS.md §4). Το OCR των Windows (`ocr.ts`) δεν ξεκινά ποτέ PowerShell σε
+ * Linux / macOS, η ανάγνωση συνεχίζει χωρίς αυτό και το σφάλμα της εισαγωγής λέει τι λείπει. Το λειτουργικό αλλάζει
+ * μόνο μέσα στο τεστ (`process.platform`)· το `spawn` παρακολουθείται, χωρίς λήψεις.
+ */
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import * as cp from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+vi.mock('node:child_process', async (orig) => {
+  const m = await orig<typeof import('node:child_process')>();
+  return { ...m, spawn: vi.fn(m.spawn) };
+});
+
+import { WinOcr, winOcrAvailable } from '../src/server/books/ocr.ts';
+import { readPdfBook } from '../src/server/books/pdf.ts';
+import { scannedNoTextError } from '../src/server/books/import.ts';
+import { snipPdf } from '../src/server/books/snip.ts';
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ruru-ocr-platform-'));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+/** Το `fn` με άλλο `process.platform` (και επαναφορά). */
+async function asPlatform<T>(platform: NodeJS.Platform, fn: () => T | Promise<T>): Promise<T> {
+  const desc = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  Object.defineProperty(process, 'platform', { ...desc, value: platform });
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(process, 'platform', desc);
+  }
+}
+
+/** όσες φορές ξεκίνησε PowerShell από την αρχή του τεστ */
+const powershell = () => vi.mocked(cp.spawn).mock.calls.filter(([cmd]) => /powershell/i.test(String(cmd))).length;
+
+describe('OCR των Windows εκτός Windows', () => {
+  it('υπάρχει μόνο στα Windows', () => {
+    expect(winOcrAvailable('win32')).toBe(true);
+    expect(winOcrAvailable('linux')).toBe(false);
+    expect(winOcrAvailable('darwin')).toBe(false);
+  });
+
+  it('ο constructor αποτυγχάνει αμέσως, χωρίς PowerShell', async () => {
+    vi.mocked(cp.spawn).mockClear();
+    for (const p of ['linux', 'darwin'] as const) {
+      await asPlatform(p, () => expect(() => new WinOcr(null)).toThrow(/μόνο στα Windows/));
+    }
+    expect(powershell()).toBe(0);
+  });
+
+  it('σκαναρισμένη σελίδα χωρίς αναγνώστη: καμία διεργασία, κανένα σφάλμα, κανένα κείμενο', async () => {
+    // μία σελίδα που είναι όλη εικόνα (όπως ένα σκαναρισμένο βιβλίο), με λίγο «μελάνι»
+    const img = { w: 300, h: 420, px: new Uint8Array(300 * 420).fill(255) };
+    for (let y = 60; y < 80; y++) img.px.fill(0, y * 300 + 40, y * 300 + 260);
+    const file = path.join(root, 'scan.pdf');
+    fs.writeFileSync(file, snipPdf([{ img, dpi: 100 }]));
+    vi.mocked(cp.spawn).mockClear();
+    let ocr = 0;
+    const book = await asPlatform('linux', () => readPdfBook(file, { ppocr: null, diagramNet: null, vlm: null, onText: (s) => (ocr = s.ocr) }));
+    // (η σελίδα χρειάστηκε OCR, αλλά εκτός Windows δεν υπάρχει χωρίς τον αναγνώστη)
+    expect(ocr).toBe(1);
+    expect(book.pages).toBe(1);
+    expect(book.ocrPages).toBe(0);
+    expect(book.paragraphs.map((p) => p.text).join('')).toBe('');
+    expect(powershell()).toBe(0);
+  }, 30000);
+});
+
+describe('σφάλμα εισαγωγής για σκαναρισμένο PDF χωρίς κείμενο', () => {
+  it('στα Windows όπως πριν, χωρίς κωδικό', () => {
+    const e = scannedNoTextError('win32', true);
+    expect(e.message).toBe('Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο) και το OCR των Windows δεν βρήκε κείμενο σε αυτές.');
+    expect(e.errorCode).toBeUndefined();
+  });
+
+  it('εκτός Windows: τι λείπει, με κωδικό για ελληνικά / αγγλικά, χωρίς «Windows»', () => {
+    const none = scannedNoTextError('linux', false);
+    expect(none.errorCode).toBe('scanned-no-reader');
+    expect(none.message).toMatch(/αναγνώστη σκαναρισμένων, που δεν είναι εγκατεστημένος/);
+    const empty = scannedNoTextError('darwin', true);
+    expect(empty.errorCode).toBe('scanned-reader-empty');
+    expect(empty.message).toMatch(/ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο/);
+    for (const e of [none, empty]) expect(e.message).not.toMatch(/Windows/);
+  });
+});

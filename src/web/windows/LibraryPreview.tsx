@@ -200,7 +200,7 @@ function PreviewGame({ dbId, gameId, startPly, onOpen, stepRef }: { dbId: string
       }}
     >
       <div className="lib-preview-board">
-        <Board fen={fen} orientation="white" movable="none" lastMove={node?.move} theme={settings?.boardTheme} pieceSet={settings?.pieceSet} coordinates={false} />
+        <Board fen={fen} orientation="white" movable="none" lastMove={node?.move} theme={settings?.boardTheme} pieceSet={settings?.pieceSet} coordinates={false} frame={false} />
       </div>
       <div className="lib-preview-nav">
         <button className="icon-btn" title={L('Αρχή (Home)', 'Start (Home)')} aria-label={L('Αρχή', 'Start')} disabled={!ply} onClick={() => go(0)}>

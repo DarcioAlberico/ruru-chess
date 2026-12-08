@@ -1,8 +1,10 @@
 // Έλεγχοι των οθονών (e2e) πριν από κάθε έκδοση: `npm run e2e` (πρώτα `vite build`, μετά αυτό).
 // Όπως το smoke.mjs: δικός του server σε ελεύθερη θύρα με προσωρινό «σπίτι» (USERPROFILE / APPDATA /
-// LOCALAPPDATA), άρα δεν αγγίζει τον server του χρήστη (4747), τις βάσεις ή τις ρυθμίσεις του.
-// Το UI (dist/web) ανοίγει στον εγκατεστημένο Microsoft Edge χωρίς παράθυρο, μέσω του playwright-core
-// (καμία λήψη browser). Όλα σε καρτέλες, χωρίς οδηγό και χωρίς κίνηση κομματιών· καμία τυφλή αναμονή:
+// LOCALAPPDATA στα Windows, HOME / XDG_DATA_HOME / XDG_CONFIG_HOME σε Linux / macOS), άρα δεν αγγίζει τον
+// server του χρήστη (4747), τις βάσεις ή τις ρυθμίσεις του.
+// Το UI (dist/web) ανοίγει χωρίς παράθυρο, μέσω του playwright-core, σε εγκατεστημένο browser (καμία λήψη):
+// Microsoft Edge, αλλιώς Google Chrome, αλλιώς ό,τι βρίσκει το findChromium (Chromium σε Linux, κ.λπ.).
+// Όλα σε καρτέλες, χωρίς οδηγό και χωρίς κίνηση κομματιών· καμία τυφλή αναμονή:
 // κάθε βήμα περιμένει μια συνθήκη (στοιχείο, FEN της σκακιέρας, απάντηση του server).
 // Στο τέλος σταματά τον server και σβήνει τον προσωρινό φάκελο.
 import { spawn } from 'node:child_process';
@@ -65,8 +67,10 @@ const PGN = `[Event "Smoke"]
 const FEN = {
   start: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   e4e5: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+  nf3: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
   f4: 'rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2',
   exf4: 'rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR w KQkq - 0 3',
+  nc6: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
   end: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
   ba4: 'r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4',
   nf6: 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5',
@@ -156,6 +160,9 @@ async function startServer() {
     HOME: home,
     APPDATA: path.join(home, 'AppData', 'Roaming'),
     LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    // Linux: τοπικά δεδομένα και user-dirs.dirs μόνο μέσα στο προσωρινό «σπίτι» (στα Windows / macOS αγνοούνται)
+    XDG_DATA_HOME: path.join(home, '.local', 'share'),
+    XDG_CONFIG_HOME: path.join(home, '.config'),
   };
   server = spawn(process.execPath, [path.join(root, 'src', 'server', 'main.ts')], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   server.stdout.on('data', (d) => (serverLog += d));
@@ -173,6 +180,29 @@ async function startServer() {
       await sleep(250);
     }
   }
+}
+
+/** Browser χωρίς παράθυρο, χωρίς λήψη: Edge, αλλιώς Chrome, αλλιώς ο browser τύπου Chromium του συστήματος (desktop.ts). */
+async function launchBrowser() {
+  const tried = [];
+  const first = (e) => e.message.split('\n')[0];
+  for (const [channel, name] of [['msedge', 'Microsoft Edge'], ['chrome', 'Google Chrome']]) {
+    try {
+      return { browser: await chromium.launch({ channel }), name };
+    } catch (e) {
+      tried.push(`${name} (channel ${channel}): ${first(e)}`);
+    }
+  }
+  const { findChromium } = await import('../src/server/desktop.ts');
+  const exe = findChromium();
+  if (exe) {
+    try {
+      return { browser: await chromium.launch({ executablePath: exe }), name: exe };
+    } catch (e) {
+      tried.push(`${exe}: ${first(e)}`);
+    }
+  } else tried.push('findChromium: δεν βρέθηκε browser τύπου Chromium');
+  throw new Error(`δεν άνοιξε κανένας browser (Edge, Chrome ή Chromium):\n    ${tried.join('\n    ')}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -256,12 +286,9 @@ async function main() {
     watchLive: false,
     ui: { windows: 'tabs', guide: { off: true }, library: { welcomeOff: true }, releaseNotesOff: true },
   });
-  try {
-    browser = await chromium.launch({ channel: 'msedge' });
-  } catch (e) {
-    throw new Error(`δεν άνοιξε ο Microsoft Edge (channel msedge): ${e.message.split('\n')[0]}`);
-  }
-  console.log(`  server ${version.version} στη ${base} · Edge ${browser.version()}`);
+  const launched = await launchBrowser();
+  browser = launched.browser;
+  console.log(`  server ${version.version} στη ${base} · ${launched.name} ${browser.version()}`);
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -323,9 +350,24 @@ async function main() {
     await notation.locator('.move.current', { hasText: '2.f4' }).waitFor();
     await keys('ArrowRight');
     await waitFen(FEN.exf4);
+    // ↑ / ↓: οπτική πλοήγηση ακριβώς στην από πάνω / από κάτω κίνηση της σημειογραφίας (Home / End για αρχή / τέλος)
     await keys('ArrowUp');
-    await waitFen(FEN.start);
+    await waitFen(FEN.nf3);
+    await keys('ArrowUp');
+    await waitFen(FEN.nf3);
     await keys('ArrowDown');
+    await waitFen(FEN.exf4);
+    await keys('ArrowLeft');
+    await waitFen(FEN.f4);
+    await keys('ArrowDown');
+    await waitFen(FEN.nc6);
+    await keys('ArrowDown');
+    await waitFen(FEN.nc6);
+    await keys('ArrowUp');
+    await waitFen(FEN.f4);
+    await keys('Home');
+    await waitFen(FEN.start);
+    await keys('End');
     await waitFen(FEN.end);
   });
 
@@ -363,7 +405,7 @@ async function main() {
     // Ναι: αποθηκεύει και κλείνει
     await page.locator('.tab.active', { hasText: DB_NAME }).waitFor();
     await openGame();
-    await keys('ArrowDown');
+    await keys('End');
     await waitFen(FEN.nf6);
     await drag('b1', 'c3');
     await waitFen(FEN.nc3);

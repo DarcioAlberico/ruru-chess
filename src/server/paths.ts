@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP_SUBDIR, OLD_APP_SUBDIR, OLD_NAME, appFolder, documentsDir } from './rename.ts';
+import { APP_SUBDIR, OLD_APP_SUBDIR, OLD_NAME, type XdgUserDir, appFolder, documentsDir, xdgUserDir } from './rename.ts';
 
 const home = os.homedir();
 
@@ -48,8 +48,9 @@ export const APP_DIR = (() => {
   return path.join(dir, old ? OLD_APP_SUBDIR : APP_SUBDIR);
 })();
 
-/** Μία φορά: αντιγραφή από τον παλιό φάκελο, αν ο νέος δεν έχει ακόμη κατάλογο βάσεων. */
-export function migrateAppDir(): void {
+/** Μία φορά: αντιγραφή από τον παλιό φάκελο, αν ο νέος δεν έχει ακόμη κατάλογο βάσεων. Μόνο Windows (παλιοί χρήστες). */
+export function migrateAppDir(platform: NodeJS.Platform = process.platform): void {
+  if (platform !== 'win32') return;
   if (fs.existsSync(path.join(APP_DIR, 'library.json')) || !fs.existsSync(path.join(LEGACY_APP_DIR, 'library.json'))) return;
   fs.mkdirSync(APP_DIR, { recursive: true });
   fs.cpSync(LEGACY_APP_DIR, APP_DIR, { recursive: true });
@@ -87,19 +88,25 @@ export function ensureDir(dir: string): string {
   return dir;
 }
 
-/** Γνωστοί φάκελοι για γρήγορη πρόσβαση στο παράθυρο «Άνοιγμα». */
-export function quickFolders(): Array<{ name: string; path: string }> {
+/**
+ * Γνωστοί φάκελοι για γρήγορη πρόσβαση στο παράθυρο «Άνοιγμα». Windows: και η Επιφάνεια εργασίας του OneDrive (και με
+ * ελληνικό όνομα)· Linux: οι φάκελοι του xdg-user-dirs (π.χ. `~/Λήψεις`), αλλιώς οι αγγλικοί.
+ */
+export function quickFolders(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, userHome = os.homedir()): Array<{ name: string; path: string }> {
   const out: Array<{ name: string; path: string }> = [];
-  const add = (name: string, p: string) => {
-    if (fs.existsSync(p)) out.push({ name, path: p });
+  const add = (name: string, p: string | undefined) => {
+    if (p && fs.existsSync(p)) out.push({ name, path: p });
   };
-  const desktop = [path.join(home, 'OneDrive', 'Υπολογιστής'), path.join(home, 'OneDrive', 'Desktop'), path.join(home, 'Desktop')].find((p) => fs.existsSync(p));
+  const first = (list: Array<string | undefined>) => list.find((p): p is string => p !== undefined && fs.existsSync(p));
+  const xdg = (name: XdgUserDir, fallback: string) => first([platform === 'win32' || platform === 'darwin' ? undefined : xdgUserDir(name, env, userHome), path.join(userHome, fallback)]);
+  const desktop =
+    platform === 'win32' ? first([path.join(userHome, 'OneDrive', 'Υπολογιστής'), path.join(userHome, 'OneDrive', 'Desktop'), path.join(userHome, 'Desktop')]) : xdg('DESKTOP', 'Desktop');
   if (desktop) {
     add('Επιφάνεια εργασίας', desktop);
     for (const name of ['Σκακι', 'Σκάκι', 'Chess', 'Lumbras']) add(name, path.join(desktop, name));
   }
-  add('Λήψεις', path.join(home, 'Downloads'));
-  add('Έγγραφα', path.join(home, 'Documents'));
+  add('Λήψεις', xdg('DOWNLOAD', 'Downloads'));
+  add('Έγγραφα', xdg('DOCUMENTS', 'Documents'));
   add('Βάσεις Ruru', defaultDatabasesDir());
   return out;
 }

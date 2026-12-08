@@ -2,12 +2,14 @@
  * Πλαίσιο εφαρμογής: καρτέλες παραθύρων (βάσεις, βάση, σκακιέρα, ρυθμίσεις). Με τα
  * ξεχωριστά παράθυρα (προεπιλογή) το κύριο κρατά τη Βιβλιοθήκη και κάθε άλλο έχει μία καρτέλα.
  */
-import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Bot, Database, LayoutGrid, Settings as SettingsIcon, X, Swords, FilePlus2, GraduationCap, TrendingUp, Users, Radio, Eye, Target, Sparkles } from 'lucide-react';
+import { Suspense, lazy, memo, useEffect, useRef, useState } from 'react';
+import { BookOpen, Bot, Database, LayoutGrid, Settings as SettingsIcon, X, Swords, FilePlus2, GraduationCap, TrendingUp, Users, Radio, Eye, Target, Trophy, Sparkles, Snowflake } from 'lucide-react';
 import { START_FEN } from '../core/chess.ts';
 import { L, language } from './i18n.ts';
 import { FIXED_TABS, NOTES_TAB, OPEN_KEY, newTabId, reportError, useApp, type Tab } from './store.ts';
 import { api, onServerEvent } from './api.ts';
+import { isDarkUiTheme, isPatternTheme, snowOf, themeOf } from './themes.ts';
+import { SnowOverlay } from './components/SnowOverlay.tsx';
 import { dropController } from './gameModel.ts';
 import { Toasts } from './components/ui.tsx';
 import { Guide, restartGuide } from './components/Guide.tsx';
@@ -28,6 +30,9 @@ import { FriendWindow } from './windows/FriendWindow.tsx';
 import { ShareWindow } from './windows/ShareWindow.tsx';
 import { WatchWindow } from './watch/WatchWindow.tsx';
 import { PrepWindow } from './prep/PrepWindow.tsx';
+import { OtbErrorBoundary } from './otb/OtbErrorBoundary.tsx';
+
+const LazyOtbWindow = lazy(() => import('./otb/OtbWindow.tsx'));
 import { markEventsSeen, unseenEvents, useBigEvents, useBigEventsPoll } from './watch/events.ts';
 import { ChatDock, SocialNotices } from './social/ChatDock.tsx';
 import { InviteGameDialog } from './social/InviteGame.tsx';
@@ -59,6 +64,8 @@ function fixedTitle(t: Tab): string {
       return L('Ζωντανά', 'Watch Live');
     case 'prep':
       return L('Προετοιμασία', 'Prepare for opponent');
+    case 'otb':
+      return L('Τουρνουά OTB', 'OTB Tournaments');
     case 'notes':
       return L('Εκδόσεις', 'Patch Notes');
     default:
@@ -78,6 +85,7 @@ function TabIcon({ tab }: { tab: Tab }) {
   if (tab.kind === 'share') return <Radio size={15} />;
   if (tab.kind === 'watch') return <Eye size={15} />;
   if (tab.kind === 'prep') return <Target size={15} />;
+  if (tab.kind === 'otb') return <Trophy size={15} />;
   if (tab.kind === 'notes') return <Sparkles size={15} />;
   return <Swords size={15} />;
 }
@@ -114,9 +122,52 @@ function useNewVersion(): boolean {
   return stale;
 }
 
+const TabPane = memo(function TabPane({ tab, isActive, visited }: { tab: Tab; isActive: boolean; visited: boolean }) {
+  return (
+    <section className={`window${isActive ? ' active' : ''}`}>
+      {tab.kind === 'library' && <LibraryWindow />}
+      {tab.kind === 'db' && <DatabaseWindow tab={tab} />}
+      {tab.kind === 'game' && <BoardWindow tab={tab} active={isActive} />}
+      {tab.kind === 'settings' && <SettingsWindow />}
+      {tab.kind === 'trainer' && <TrainerWindow tab={tab} active={isActive} />}
+      {tab.kind === 'tactics' && visited && <ImproveWindow tab={tab} active={isActive} />}
+      {tab.kind === 'bots' && visited && <BotsWindow active={isActive} />}
+      {tab.kind === 'books' && visited && <BooksWindow active={isActive} />}
+      {tab.kind === 'friend' && visited && <FriendWindow active={isActive} />}
+      {tab.kind === 'share' && visited && <ShareWindow active={isActive} />}
+      {tab.kind === 'watch' && visited && <WatchWindow active={isActive} />}
+      {tab.kind === 'prep' && visited && <PrepWindow active={isActive} />}
+      {tab.kind === 'otb' && visited && (
+        <OtbErrorBoundary>
+          <Suspense fallback={<div className="loading-screen">{L('Φόρτωση τουρνουά OTB…', 'Loading OTB Tournaments…')}</div>}>
+            <LazyOtbWindow active={isActive} />
+          </Suspense>
+        </OtbErrorBoundary>
+      )}
+      {tab.kind === 'notes' && visited && <ReleaseNotesWindow active={isActive} />}
+    </section>
+  );
+});
+
 export function App() {
   const newVersion = useNewVersion();
-  const { tabs, active, activate, closeTab, openTab, settings, loadSettings, refreshLibrary } = useApp();
+  // Στοχευμένοι selectors αντί για γυμνό `useApp()`: toasts, jobs, library ή αλλαγές σε άσχετα ui πεδία (π.χ. improvePage) δεν ξαναζωγραφίζουν ολόκληρο το App
+  const tabs = useApp((s) => s.tabs);
+  const active = useApp((s) => s.active);
+  const hasSettings = useApp((s) => Boolean(s.settings));
+  const appLang = useApp((s) => s.settings?.language);
+  const theme = useApp((s) => themeOf(s.settings?.ui as Record<string, unknown> | undefined));
+  const showSnow = useApp((s) => snowOf(s.settings?.ui as Record<string, unknown> | undefined));
+  const soundKey = useApp((s) => JSON.stringify(soundConfig(s.settings?.ui as Record<string, unknown> | undefined)));
+  const socialKey = useApp((s) => {
+    if (!s.settings || OPEN_KEY) return '';
+    const a = accountOf(s.settings.ui as Record<string, unknown> | undefined);
+    return a ? `${a.server}|${a.userId}|${a.key}` : '';
+  });
+  const activate = useApp((s) => s.activate);
+  const openTab = useApp((s) => s.openTab);
+  const loadSettings = useApp((s) => s.loadSettings);
+  const refreshLibrary = useApp((s) => s.refreshLibrary);
   const unseenNotes = useUnseenReleaseNotes();
   useReleaseNotesAutoOpen(() => activate('notes'));
 
@@ -136,17 +187,19 @@ export function App() {
     return () => clearInterval(t);
   }, [loadSettings, refreshLibrary]);
 
-  // «Οι παρτίδες μου» από Lichess / Chess.com: ειδοποίηση όταν μπουν νέες (μόνο στο κύριο παράθυρο)
+  // «Οι παρτίδες μου» από Lichess / Chess.com: όταν μπουν νέες, η Βιβλιοθήκη (και η ανοιχτή βάση, από το πλήθος της)
+  // ανανεώνεται σε κάθε παράθυρο· η ειδοποίηση μόνο στο κύριο
   useEffect(() => {
-    if (OPEN_KEY) return;
-    return onServerEvent('mygames', (e: { added: number }) =>
+    return onServerEvent('mygames', (e: { added: number }) => {
+      void useApp.getState().refreshLibrary();
+      if (OPEN_KEY) return;
       useApp
         .getState()
         .toast(
-          e.added === 1 ? L('1 νέα παρτίδα σου στη βάση «Οι παρτίδες μου».', '1 new game of yours in “My games”.') : L(`${e.added} νέες παρτίδες σου στη βάση «Οι παρτίδες μου».`, `${e.added} new games of yours in “My games”.`),
+          e.added === 1 ? L('Προστέθηκε 1 νέα παρτίδα στη βάση «Οι παρτίδες μου».', '1 new game added to “My games”.') : L(`Προστέθηκαν ${e.added} νέες παρτίδες στη βάση «Οι παρτίδες μου».`, `${e.added} new games added to “My games”.`),
           'ok',
-        ),
-    );
+        );
+    });
   }, []);
 
   // Watch Live: κόκκινη τελεία στην καρτέλα όταν παίζεται μεγάλο event που δεν είδε ακόμη ο χρήστης
@@ -158,40 +211,28 @@ export function App() {
   }, [activeKind, bigEvents]);
 
   // ήχος: διακόπτης, σετ και ένταση από τις ρυθμίσεις (και όταν αλλάξουν σε άλλο παράθυρο)
-  const uiSettings = settings?.ui as Record<string, unknown> | undefined;
-  useEffect(() => setSoundConfig(soundConfig(uiSettings)), [uiSettings]);
+  useEffect(() => {
+    const ui = useApp.getState().settings?.ui as Record<string, unknown> | undefined;
+    setSoundConfig(soundConfig(ui));
+  }, [soundKey]);
 
   // Φίλοι: μία σύνδεση, στο κύριο παράθυρο
-  const social = settings && !OPEN_KEY ? accountOf(uiSettings) : null;
   useEffect(() => {
-    if (settings) connectSocial(social);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(settings), social?.server, social?.userId, social?.key]);
+    if (!hasSettings) return;
+    const ui = useApp.getState().settings?.ui as Record<string, unknown> | undefined;
+    connectSocial(!OPEN_KEY ? accountOf(ui) : null);
+  }, [hasSettings, socialKey]);
 
-  // θέμα εμφάνισης
-  const theme = ((settings?.ui as Record<string, unknown> | undefined)?.theme as string) ?? 'light';
+  // θέμα εμφάνισης (φωτεινό, σκοτεινό & pattern themes) + απαλό χιόνι
+  const hasPatternBg = isPatternTheme(theme);
+  const toggleSnow = () => void useApp.getState().saveUi({ snow: !showSnow }).catch(reportError);
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  // γενικές συντομεύσεις
-  useEffect(() => {
-    const fn = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (e.key === 'n' || e.key === 'N') {
-        e.preventDefault();
-        openTab({ id: newTabId('game'), kind: 'game', title: L('Νέα παρτίδα', 'New game'), fen: START_FEN });
-      } else if (e.key === 'w' || e.key === 'W') {
-        e.preventDefault();
-        const id = useApp.getState().active;
-        close(id);
-      }
-    };
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  });
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-scheme', isDarkUiTheme(theme) ? 'dark' : 'light');
+    if (hasPatternBg) root.setAttribute('data-patterned', '1');
+    else root.removeAttribute('data-patterned');
+  }, [theme, hasPatternBg]);
 
   const close = (id: string) => {
     const tab = useApp.getState().tabs.find((t) => t.id === id);
@@ -202,8 +243,32 @@ export function App() {
       return;
     }
     dropController(id);
-    closeTab(id);
+    useApp.getState().closeTab(id);
   };
+
+  // γενικές συντομεύσεις (σταθερός listener μία φορά)
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        useApp.getState().openTab({ id: newTabId('game'), kind: 'game', title: L('Νέα παρτίδα', 'New game'), fen: START_FEN });
+      } else if (e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        const id = useApp.getState().active;
+        const tab = useApp.getState().tabs.find((t) => t.id === id);
+        if (!tab || (FIXED_TABS.includes(tab.id) && !OPEN_KEY)) return;
+        if (tab.kind === 'game' && tab.title.startsWith('• ')) {
+          useApp.setState({ closeRequest: id, active: id });
+          return;
+        }
+        dropController(id);
+        useApp.getState().closeTab(id);
+      }
+    };
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
 
   // Το × του ίδιου του παραθύρου με αλλαγές: η σελίδα ζητά επιβεβαίωση και ο server (browser.ts)
   // απορρίπτει αμέσως το μήνυμα του browser, οπότε το παράθυρο μένει ανοιχτό και εμφανίζεται μόνο η
@@ -243,10 +308,10 @@ export function App() {
       </div>
     );
   }
-  if (!settings || !tabs.length) return <div className="loading-screen">Ruru…</div>;
+  if (!hasSettings || !tabs.length) return <div className="loading-screen">Ruru…</div>;
 
   return (
-    <div className="app" key={language()}>
+    <div className="app" key={appLang ?? language()}>
       <header className="tabbar">
         <div
           className="brand"
@@ -290,6 +355,16 @@ export function App() {
           ))}
         </div>
         <div className="tabbar-actions">
+          {(theme === 'christmas' || showSnow) && (
+            <button
+              className={`icon-btn${showSnow ? ' on' : ''}`}
+              aria-pressed={showSnow}
+              title={showSnow ? L('Παύση χιονιού', 'Pause snow') : L('Χιόνι στο φόντο', 'Falling snow')}
+              onClick={toggleSnow}
+            >
+              <Snowflake size={16} />
+            </button>
+          )}
           <button className="icon-btn" title={L('Νέα παρτίδα (Ctrl+N)', 'New game (Ctrl+N)')} onClick={() => openTab({ id: newTabId('game'), kind: 'game', title: L('Νέα παρτίδα', 'New game'), fen: START_FEN })}>
             <FilePlus2 size={17} />
           </button>
@@ -318,22 +393,10 @@ export function App() {
         </div>
       )}
       <main className="windows">
+        {hasPatternBg && <div className={`pattern-bg p-${theme}`} aria-hidden="true" />}
+        {showSnow && <SnowOverlay />}
         {tabs.map((t) => (
-          <section key={t.id} className={`window${t.id === active ? ' active' : ''}`}>
-            {t.kind === 'library' && <LibraryWindow />}
-            {t.kind === 'db' && <DatabaseWindow tab={t} />}
-            {t.kind === 'game' && <BoardWindow tab={t} active={t.id === active} />}
-            {t.kind === 'settings' && <SettingsWindow />}
-            {t.kind === 'trainer' && <TrainerWindow tab={t} active={t.id === active} />}
-            {t.kind === 'tactics' && visited.current.has(t.id) && <ImproveWindow tab={t} active={t.id === active} />}
-            {t.kind === 'bots' && visited.current.has(t.id) && <BotsWindow active={t.id === active} />}
-            {t.kind === 'books' && visited.current.has(t.id) && <BooksWindow active={t.id === active} />}
-            {t.kind === 'friend' && visited.current.has(t.id) && <FriendWindow active={t.id === active} />}
-            {t.kind === 'share' && visited.current.has(t.id) && <ShareWindow active={t.id === active} />}
-            {t.kind === 'watch' && visited.current.has(t.id) && <WatchWindow active={t.id === active} />}
-            {t.kind === 'prep' && visited.current.has(t.id) && <PrepWindow active={t.id === active} />}
-            {t.kind === 'notes' && visited.current.has(t.id) && <ReleaseNotesWindow active={t.id === active} />}
-          </section>
+          <TabPane key={t.id} tab={t} isActive={t.id === active} visited={visited.current.has(t.id)} />
         ))}
       </main>
       {SOCIAL && !OPEN_KEY && <ChatDock />}

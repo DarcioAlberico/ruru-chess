@@ -1,0 +1,142 @@
+name: macOS package test
+
+# Φτιάχνει το .dmg (ad-hoc υπογραφή, --draft), το ανοίγει όπως ένας χρήστης και ξεκινά στ' αλήθεια το πακεταρισμένο
+# «Ruru Chess.app». Μόνο με το χέρι ή σε κλάδους ci/mac-*, για να μην καίει λεπτά macOS σε άσχετα push.
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Architecture'
+        type: choice
+        options: [arm64, x64]
+        default: arm64
+  push:
+    branches: ['ci/mac-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-package-${{ github.ref }}-${{ inputs.arch || 'arm64' }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package & launch (macOS ${{ inputs.arch || 'arm64' }})
+    # arm64: Apple Silicon· x64: runner με Intel, για να τρέξει η εφαρμογή χωρίς Rosetta
+    runs-on: ${{ (inputs.arch || 'arm64') == 'x64' && 'macos-15-intel' || 'macos-latest' }}
+    timeout-minutes: 45
+    env:
+      ARCH: ${{ inputs.arch || 'arm64' }}
+      KNIGHTBASE_PORT: '4751'
+      OUT: release/ruru-mac-draft
+      CI_OUT: release/mac-ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Build .app and .dmg
+        run: node scripts/make-release-mac.mjs --draft --arch "$ARCH"
+
+      - name: Mount the .dmg and copy the app
+        run: |
+          set -euo pipefail
+          DMG="$OUT/Ruru-Chess-macOS-$ARCH.dmg"
+          test -f "$DMG"
+          cat "$OUT/SHA256SUMS.txt"
+          MNT="$RUNNER_TEMP/ruru-dmg"
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT"
+          echo "MNT=$MNT" >> "$GITHUB_ENV"
+          ls -la "$MNT"
+          test -L "$MNT/Applications"
+          test "$(readlink "$MNT/Applications")" = /Applications
+          test -f "$MNT/ΔΙΑΒΑΣΕ ΜΕ.txt"
+          grep -qF 'xattr -cr "/Applications/Ruru Chess.app"' "$MNT/README.txt"
+          mkdir -p "$RUNNER_TEMP/apps"
+          APP="$RUNNER_TEMP/apps/Ruru Chess.app"
+          ditto "$MNT/Ruru Chess.app" "$APP"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+
+      - name: Check signature, Info.plist and executable bits
+        run: |
+          set -euo pipefail
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E '^(Identifier|Format|Signature)'
+          plutil -lint "$APP/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")" = 'Ruru Chess'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = 'com.ruruchess.ruru'
+          test -f "$APP/Contents/Resources/Ruru.icns"
+          test ! -e "$APP/Contents/Resources/default_app.asar"
+          R="$APP/Contents/Resources/app"
+          test -x "$APP/Contents/MacOS/Ruru Chess"
+          test -x "$R/node/bin/node"
+          test -x "$R/node_modules/7zip-bin/mac/$ARCH/7za"
+          lipo -archs "$APP/Contents/MacOS/Ruru Chess"
+          "$R/node/bin/node" --version
+          node -e "const p=require(process.argv[1]); if (p.main!=='electron/main.cjs'||p.type!=='module'||!p.version) process.exit(1)" "$R/package.json"
+
+      - name: Launch the packaged app
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/home" "$CI_OUT"
+          HOME="$RUNNER_TEMP/home" "$APP/Contents/MacOS/Ruru Chess" > "$CI_OUT/app.log" 2>&1 &
+          echo "APP_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Check the running app (bundled Node, API, 7za, screenshot)
+        run: node scripts/mac-package-check.mjs "$APP" "$CI_OUT"
+
+      - name: Desktop screenshot
+        continue-on-error: true
+        run: screencapture -x "$CI_OUT/desktop-$ARCH.png"
+
+      - name: Quit with SIGTERM and check that port 4751 is closed
+        run: |
+          set -uo pipefail
+          kill -TERM "$APP_PID"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$APP_PID" 2>/dev/null && ! nc -z 127.0.0.1 "$KNIGHTBASE_PORT" 2>/dev/null; then
+              if pgrep -f 'Resources/app/src/server/main.ts' >/dev/null; then echo "::error::The server process is still running"; exit 1; fi
+              echo "Closed cleanly after $((i / 2)) s"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::The app or its server did not close within 30 s"
+          lsof -nP -iTCP:"$KNIGHTBASE_PORT" || true
+          exit 1
+
+      - name: App log
+        if: always()
+        run: cat "$CI_OUT/app.log" 2>/dev/null || true
+
+      - name: Unmount the .dmg
+        if: always()
+        run: |
+          if [ -n "${APP_PID:-}" ]; then kill -KILL "$APP_PID" 2>/dev/null || true; fi
+          if [ -n "${MNT:-}" ]; then hdiutil detach "$MNT" -force || true; fi
+
+      - name: Upload .dmg, checksums and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ruru-chess-macos-${{ env.ARCH }}
+          path: |
+            ${{ env.OUT }}/Ruru-Chess-macOS-*.dmg
+            ${{ env.OUT }}/SHA256SUMS.txt
+            ${{ env.CI_OUT }}/*.png
+            ${{ env.CI_OUT }}/app.log
+          if-no-files-found: warn
+          retention-days: 7

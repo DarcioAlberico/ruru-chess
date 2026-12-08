@@ -168,10 +168,10 @@ function NoteBody({ note }: { note: ReleaseNote }) {
       )}
 
       <div className="rn-sections">
-        {note.sections.map((sec) => {
+        {note.sections.map((sec, sIdx) => {
           const Icon = CATEGORY_ICON[sec.category];
           return (
-            <section key={sec.category} className="kb-card rn-sec-card">
+            <section key={`${sec.category}-${sIdx}`} className="kb-card rn-sec-card">
               <h2 className="rn-sec-h">
                 <Icon size={17} className="rn-sec-ic" aria-hidden />
                 {t(sec.title)}

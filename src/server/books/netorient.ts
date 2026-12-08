@@ -1,6 +1,8 @@
-// Ο προσανατολισμός των θέσεων του πακέτου διαγραμμάτων (`diagramnet-worker.ts`). Χωρίς συντεταγμένες το πακέτο κρίνει
-// από τα πιόνια αν το διάγραμμα είναι από την πλευρά των Μαύρων· σε φινάλε (π.χ. ένα μαύρο πιόνι στη 2η γραμμή κι ένα
-// λευκό στην 4η) γυρίζει έτσι λάθος όλη τη θέση 180°. Το γύρισμα από τα πιόνια μένει μόνο σε καθαρό άνοιγμα/μέσο παιχνίδι.
+// Ο προσανατολισμός και η επιλογή θέσης του πακέτου διαγραμμάτων (`diagramnet-worker.ts`). Χωρίς συντεταγμένες το
+// πακέτο κρίνει από τα πιόνια αν το διάγραμμα είναι από την πλευρά των Μαύρων· σε φινάλε (π.χ. ένα μαύρο πιόνι στη 2η
+// γραμμή κι ένα λευκό στην 4η) γυρίζει έτσι λάθος όλη τη θέση 180°. Το γύρισμα από τα πιόνια μένει μόνο σε καθαρό
+// άνοιγμα/μέσο παιχνίδι.
+import { validPlacement } from './diagrams.ts';
 
 /** Ό,τι χρειάζεται από την απάντηση του `recognize()` του πακέτου. */
 export interface NetResult {
@@ -10,6 +12,52 @@ export interface NetResult {
   grid?: string[];
   orientation?: string;
   orientationSource?: string;
+}
+
+/** Υποψήφια αναγνώριση θέσης (αυτόματο πλέγμα ή δοσμένο πλέγμα) για επιλογή βάσει πληρότητας τετραγώνων. */
+export interface NetPickCandidate {
+  placement: string;
+  confidence: number;
+  /** οι 8 γραμμές στη σειρά της εικόνας (αν δόθηκαν από το πακέτο) */
+  grid?: string[];
+  orientation?: string;
+}
+
+/**
+ * Επιλογή ανάμεσα στην αυτόματη αναγνώριση (`auto`) και τη δεύτερη προσπάθεια με το δικό μας πλέγμα (`grid`), με βάση
+ * την ανεξάρτητη πληρότητα των 64 τετραγώνων (`occ`, στη σειρά της εικόνας): προηγείται η έγκυρη θέση (`validPlacement`),
+ * έπειτα το μικρότερο άθροισμα αποκλίσεων (`miss` χαμένα κατειλημμένα + `extra` ψευδή κομμάτια σε άδεια τετράγωνα),
+ * και σε ισοπαλία η μεγαλύτερη βεβαιότητα (με προεπιλογή το `auto`).
+ */
+export function pickNetBoard(auto: NetPickCandidate | null, grid: NetPickCandidate | null, occ: readonly boolean[]): NetPickCandidate | null {
+  if (!auto) return grid;
+  if (!grid) return auto;
+  if (auto.placement === grid.placement) return grid.confidence > auto.confidence ? grid : auto;
+  const vA = validPlacement(auto.placement);
+  const vG = validPlacement(grid.placement);
+  if (vA !== vG) return vG ? grid : auto;
+  const eA = occError(auto, occ);
+  const eG = occError(grid, occ);
+  if (eG !== eA) return eG < eA ? grid : auto;
+  return grid.confidence > auto.confidence ? grid : auto;
+}
+
+function imageCells(c: NetPickCandidate): string[] {
+  const g = c.grid;
+  if (Array.isArray(g) && g.length === 8 && g.every((row) => typeof row === 'string' && row.length === 8)) return [...g.join('')];
+  const cells = c.placement.replace(/\//g, '').replace(/[1-8]/g, (d) => '.'.repeat(Number(d))).split('');
+  return c.orientation === 'black' ? cells.reverse() : cells;
+}
+
+function occError(c: NetPickCandidate, occ: readonly boolean[]): number {
+  const cells = imageCells(c);
+  if (cells.length !== 64 || occ.length !== 64) return 128;
+  let err = 0;
+  for (let i = 0; i < 64; i++) {
+    const has = cells[i] !== '.';
+    if (occ[i] !== has) err++;
+  }
+  return err;
 }
 
 /**

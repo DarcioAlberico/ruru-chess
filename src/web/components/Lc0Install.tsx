@@ -3,9 +3,9 @@
  * σαν άνθρωπος): από τις επίσημες σελίδες, με έλεγχο κάθε αρχείου. Χρησιμοποιείται στις Ρυθμίσεις → Μηχανές και,
  * πιο σύντομα, στο «Παίξε με bots» και στο «Παίξε τη θέση».
  */
-import { Download, Trash2, X } from 'lucide-react';
+import { Download, RefreshCw, Trash2, X } from 'lucide-react';
 import { L, fmtNum } from '../i18n.ts';
-import { cancelLc0, installLc0, removeLc0, useLc0 } from '../play/lc0.ts';
+import { cancelLc0, installLc0, refreshLc0, removeLc0, useLc0 } from '../play/lc0.ts';
 
 const MB = (b: number) => fmtNum(Math.round(b / 1_000_000));
 
@@ -25,6 +25,14 @@ export function Lc0Install({ variant = 'settings', compact = false }: { variant?
         : st?.step === 'maia'
           ? L('τα βάρη της Maia', 'the Maia weights')
           : L('έλεγχος', 'checking');
+  // Linux / macOS χωρίς lc0: οδηγία εγκατάστασης αντί για λήψη (το Lc0 του GitHub είναι μόνο για Windows)
+  const missingHint =
+    s.os === 'darwin'
+      ? L('Σε macOS το Lc0 εγκαθίσταται από το Homebrew: τρέξε «brew install lc0» στο Τερματικό και πάτα «Έλεγχος ξανά».', 'On macOS, Lc0 comes from Homebrew: run “brew install lc0” in Terminal, then press “Check again”.')
+      : L(
+          'Σε Linux χρειάζεται το lc0 του συστήματος: εγκατέστησέ το από τη διανομή σου ή από τον κώδικα (github.com/LeelaChessZero/lc0) και πάτα «Έλεγχος ξανά».',
+          'On Linux, Lc0 must be installed on the system: get it from your distribution or build it from source (github.com/LeelaChessZero/lc0), then press “Check again”.',
+        );
 
   if (installed && compact) return null;
   return (
@@ -38,12 +46,22 @@ export function Lc0Install({ variant = 'settings', compact = false }: { variant?
               'Leela is a neural network that plays with a plan and is not content with 0.00: it looks for a win even in drawn positions. Maia plays like a 1100–1900 human, with the same ideas and the same mistakes.',
             )}
           </p>
-          <p className="faint small">
-            {L(
-              `Κατεβαίνουν από τις επίσημες σελίδες, με έλεγχο κάθε αρχείου: Lc0 ${s.version} για CPU (github.com/LeelaChessZero, GPL-3.0), το δίκτυο ${s.net} (storage.lczero.org) και τα βάρη Maia (github.com/CSSLab, GPL-3.0). Περίπου ${MB(s.bytes)} MB.`,
-              `Downloaded from the official pages, with every file checked: Lc0 ${s.version} for CPU (github.com/LeelaChessZero, GPL-3.0), the ${s.net} network (storage.lczero.org) and the Maia weights (github.com/CSSLab, GPL-3.0). About ${MB(s.bytes)} MB.`,
-            )}
-          </p>
+          {s.mode === 'download' && (
+            <p className="faint small">
+              {L(
+                `Κατεβαίνουν από τις επίσημες σελίδες, με έλεγχο κάθε αρχείου: Lc0 ${s.version} για CPU (github.com/LeelaChessZero, GPL-3.0), το δίκτυο ${s.net} (storage.lczero.org) και τα βάρη Maia (github.com/CSSLab, GPL-3.0). Περίπου ${MB(s.bytes)} MB.`,
+                `Downloaded from the official pages, with every file checked: Lc0 ${s.version} for CPU (github.com/LeelaChessZero, GPL-3.0), the ${s.net} network (storage.lczero.org) and the Maia weights (github.com/CSSLab, GPL-3.0). About ${MB(s.bytes)} MB.`,
+              )}
+            </p>
+          )}
+          {s.mode === 'system' && (
+            <p className="faint small">
+              {L(
+                `Χρησιμοποιείται το lc0 του συστήματος (${s.system}). Κατεβαίνουν από τις επίσημες σελίδες, με έλεγχο κάθε αρχείου, μόνο το δίκτυο ${s.net} (storage.lczero.org) και τα βάρη Maia (github.com/CSSLab, GPL-3.0). Περίπου ${MB(s.bytes)} MB.`,
+                `Uses the system lc0 (${s.system}). Only the ${s.net} network (storage.lczero.org) and the Maia weights (github.com/CSSLab, GPL-3.0) are downloaded from the official pages, with every file checked. About ${MB(s.bytes)} MB.`,
+              )}
+            </p>
+          )}
         </>
       )}
       <div className="lc0-row">
@@ -61,6 +79,13 @@ export function Lc0Install({ variant = 'settings', compact = false }: { variant?
             <span className="small tnum">{st?.status === 'installing' ? L(`Εγκατάσταση: ${stepText}…`, `Installing: ${stepText}…`) : L(`Λήψη: ${stepText}… ${pct}%`, `Downloading ${stepText}… ${pct}%`)}</span>
             <button type="button" className={btn('plain')} onClick={cancelLc0}>
               <X size={14} /> {L('Ακύρωση', 'Cancel')}
+            </button>
+          </>
+        ) : s.mode === 'missing' ? (
+          <>
+            <span className="small">{missingHint}</span>
+            <button type="button" className={btn('plain')} onClick={refreshLc0}>
+              <RefreshCw size={14} /> {L('Έλεγχος ξανά', 'Check again')}
             </button>
           </>
         ) : (

@@ -8,8 +8,14 @@ export interface Lc0Status {
   version: string;
   /** το όνομα του δικτύου της Leela */
   net: string;
-  /** περίπου πόσα bytes κατεβαίνουν */
+  /** περίπου πόσα bytes κατεβαίνουν (σε Linux / macOS μόνο το δίκτυο και τα βάρη) */
   bytes: number;
+  /** Windows: λήψη του Lc0 · Linux / macOS: το lc0 του συστήματος, ή «missing» όταν δεν είναι εγκατεστημένο */
+  mode: 'download' | 'system' | 'missing';
+  /** η διαδρομή του lc0 του συστήματος */
+  system: string | null;
+  /** το λειτουργικό του server (process.platform) */
+  os: string;
   /** το id της μηχανής Leela (αν έχει εγκατασταθεί) */
   leela: string | null;
   /** οι μηχανές Maia */
@@ -57,6 +63,14 @@ export function useLc0(): Lc0Status | null {
 export const installLc0 = () => {
   api
     .post<Lc0Status>('/api/lc0/install', {})
+    .then(publish)
+    .catch(reportError);
+};
+
+/** Ξανά έλεγχος (π.χ. αφού ο χρήστης εγκατέστησε το lc0 σε Linux / macOS). */
+export const refreshLc0 = () => {
+  api
+    .get<Lc0Status>('/api/lc0')
     .then(publish)
     .catch(reportError);
 };

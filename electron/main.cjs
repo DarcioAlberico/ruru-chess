@@ -12,9 +12,12 @@ const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
 
 const ROOT = path.resolve(__dirname, '..');
-const ICON_PATH = path.join(ROOT, 'Ruru.ico');
+// το Electron διαβάζει .ico μόνο στα Windows· αλλού PNG (στο macOS το εικονίδιο του παραθύρου δεν χρησιμοποιείται)
+const ICON_PATH = process.platform === 'win32' ? path.join(ROOT, 'Ruru.ico') : path.join(ROOT, 'public', 'icon.png');
 const LAUNCHER_EXE = path.join(ROOT, 'Ruru.exe');
-const BUNDLED_NODE = path.join(ROOT, 'node', 'node.exe');
+const BUNDLED_NODE = process.platform === 'win32' ? path.join(ROOT, 'node', 'node.exe') : path.join(ROOT, 'node', 'bin', 'node');
+/** Δηλώνεται στο /api/window/host: ο server στέλνει διαλόγους / «Εμφάνιση στον φάκελο» μόνο σε host που τα υποστηρίζει. */
+const HOST_CAPS = 'file-dialog,show-item';
 const SERVER_ENTRY = path.join(ROOT, 'src', 'server', 'main.ts');
 const DEFAULT_PORT = Number(process.env.KNIGHTBASE_PORT || 4747);
 const APP_TITLE = 'Ruru Chess';
@@ -115,11 +118,25 @@ async function probeServer(port) {
 }
 
 /**
- * Μήνυμα του server (IPC ή /api/window/host): νέο παράθυρο, ή εξωτερικός σύνδεσμος (ήδη ελεγμένος από τον server).
- * Τον σύνδεσμο τον ανοίγουμε εμείς και όχι ο server: το Electron είναι μπροστά, άρα ο browser έρχεται μπροστά.
+ * Μήνυμα του server (IPC ή /api/window/host): νέο παράθυρο, εξωτερικός σύνδεσμος (ήδη ελεγμένος από τον server), διάλογος
+ * αρχείων ή «Εμφάνιση στον φάκελο». Τον σύνδεσμο τον ανοίγουμε εμείς και όχι ο server: το Electron είναι μπροστά, άρα ο
+ * browser έρχεται μπροστά. `reply`: η απάντηση στον διάλογο, από το ίδιο κανάλι (IPC ή POST /api/window/host/reply).
  */
-function handleServerMessage(msg) {
-  if (!msg || typeof msg.url !== 'string') return;
+function handleServerMessage(msg, reply) {
+  if (!msg) return;
+  if (msg.type === 'print-pdf') {
+    void printHtmlToPdf(msg);
+    return;
+  }
+  if (msg.type === 'file-dialog') {
+    void showFileDialog(msg, reply);
+    return;
+  }
+  if (msg.type === 'show-item') {
+    showItem(msg.path);
+    return;
+  }
+  if (typeof msg.url !== 'string') return;
   if (msg.type === 'open-link') {
     if (isExternalSafe(msg.url)) void shell.openExternal(msg.url);
     return;
@@ -129,6 +146,109 @@ function handleServerMessage(msg) {
     return;
   }
   createWindow(msg.url, msg);
+}
+
+/**
+ * Διάλογος αρχείων πάνω στο παράθυρο της εφαρμογής (modal). Το αίτημα το έχει ετοιμάσει ο server (fileDialog.ts): εδώ μόνο
+ * έλεγχος τύπων. Άκυρο ή σφάλμα: []. Χωρίς σωστό id δεν απαντάμε (ο server δεν θα το αναγνώριζε).
+ */
+async function showFileDialog(msg, reply) {
+  const id = msg.id;
+  if (typeof id !== 'string' || typeof reply !== 'function') return;
+  let paths = [];
+  try {
+    const filters = (Array.isArray(msg.filters) ? msg.filters : [])
+      .filter((f) => f && typeof f.name === 'string' && Array.isArray(f.extensions) && f.extensions.every((e) => typeof e === 'string'))
+      .map((f) => ({ name: f.name, extensions: f.extensions }));
+    const options = { filters };
+    if (typeof msg.defaultPath === 'string' && msg.defaultPath) options.defaultPath = msg.defaultPath;
+    const parent = BrowserWindow.getFocusedWindow() ?? undefined;
+    if (msg.mode === 'save') {
+      // ερώτηση αντικατάστασης: στα Windows / macOS την κάνει ήδη το σύστημα, στο Linux μόνο με αυτό
+      options.properties = ['showOverwriteConfirmation'];
+      const r = parent ? await dialog.showSaveDialog(parent, options) : await dialog.showSaveDialog(options);
+      paths = !r.canceled && r.filePath ? [r.filePath] : [];
+    } else {
+      options.properties = msg.multi === true ? ['openFile', 'multiSelections'] : ['openFile'];
+      const r = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+      paths = r.canceled ? [] : r.filePaths;
+    }
+  } catch {
+    paths = [];
+  }
+  reply({ type: 'host-reply', id, paths });
+}
+
+/**
+ * «Εμφάνιση στον φάκελο»: αρχείο → επιλεγμένο στον φάκελό του· φάκελος → ανοίγει (στο macOS επιλεγμένος στον γονικό του,
+ * γιατί ένας φάκελος .app με openPath θα ξεκινούσε). Ποτέ openPath σε αρχείο (θα το άνοιγε / εκτελούσε).
+ */
+function showItem(p) {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !fs.existsSync(p)) return;
+  let isDir = false;
+  try {
+    isDir = fs.statSync(p).isDirectory();
+  } catch {
+    return;
+  }
+  if (isDir && process.platform !== 'darwin') void shell.openPath(p);
+  else shell.showItemInFolder(p);
+}
+
+/** Απάντηση σε server που δεν ξεκινήσαμε εμείς (μόνο μονόδρομη ροή /api/window/host): POST /api/window/host/reply. */
+function postHostReply(baseUrl, body) {
+  void fetch(`${baseUrl}/api/window/host/reply`, {
+    method: 'POST',
+    headers: { 'X-KnightBase': 'electron', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {
+    // ο server έκλεισε: δεν περιμένει πια απάντηση
+  });
+}
+
+let pdfPrintSessionReady = false;
+/**
+ * Κρυφή offline εκτύπωση τοπικού HTML (από EPUB) σε PDF, με `javascript: false` και μπλοκάρισμα κάθε μη-`file://` αιτήματος.
+ */
+async function printHtmlToPdf(msg) {
+  const id = msg && msg.id;
+  const reply = (ok, error) => {
+    if (serverProc && serverProc.connected) {
+      serverProc.send({ type: 'print-pdf-done', id, ok, ...(error ? { error: String(error) } : {}) });
+    }
+  };
+  let win = null;
+  try {
+    if (typeof msg.htmlPath !== 'string' || typeof msg.pdfPath !== 'string' || !fs.existsSync(msg.htmlPath)) {
+      throw new Error('Δεν βρέθηκε το προσωρινό HTML για εκτύπωση.');
+    }
+    const partition = 'ruru-pdf-print';
+    if (!pdfPrintSessionReady) {
+      pdfPrintSessionReady = true;
+      session.fromPartition(partition).webRequest.onBeforeRequest((details, callback) => {
+        callback({ cancel: !String(details.url || '').startsWith('file://') });
+      });
+    }
+    win = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        javascript: false,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        partition,
+      },
+    });
+    await win.loadFile(msg.htmlPath);
+    const pdfBuf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    fs.writeFileSync(msg.pdfPath, pdfBuf);
+    reply(true);
+  } catch (err) {
+    reply(false, err instanceof Error ? err.message : String(err));
+  } finally {
+    if (win && !win.isDestroyed()) win.destroy();
+  }
 }
 
 /**
@@ -163,7 +283,7 @@ function connectWindowHost(baseUrl) {
   let buf = '';
   const req = http.get(
     `${baseUrl}/api/window/host`,
-    { headers: { 'X-KnightBase': 'electron' } },
+    { headers: { 'X-KnightBase': 'electron', 'X-Ruru-Host-Caps': HOST_CAPS } },
     (res) => {
       if (res.statusCode !== 200) {
         res.resume();
@@ -178,7 +298,7 @@ function connectWindowHost(baseUrl) {
           buf = buf.slice(idx + 1);
           if (!line) continue;
           try {
-            handleServerMessage(JSON.parse(line));
+            handleServerMessage(JSON.parse(line), (body) => postHostReply(baseUrl, body));
           } catch {
             // αγνοούμε μη έγκυρη γραμμή
           }
@@ -190,6 +310,22 @@ function connectWindowHost(baseUrl) {
     // ο server έκλεισε ή αποσυνδέθηκε
   });
   hostReq = req;
+}
+
+/**
+ * Το Node του server: το ενσωματωμένο, αλλιώς του συστήματος. Στο macOS μια εφαρμογή που ανοίγει από το Finder δεν έχει
+ * το PATH του shell: τότε και οι φάκελοι του Homebrew / του /usr/local.
+ */
+function nodeExecutable() {
+  if (fs.existsSync(BUNDLED_NODE)) return BUNDLED_NODE;
+  if (process.platform !== 'win32') {
+    const onPath = (process.env.PATH || '').split(path.delimiter).some((d) => path.isAbsolute(d) && fs.existsSync(path.join(d, 'node')));
+    if (!onPath) {
+      const found = ['/opt/homebrew/bin/node', '/usr/local/bin/node'].find((p) => fs.existsSync(p));
+      if (found) return found;
+    }
+  }
+  return 'node';
 }
 
 async function startOrConnectServer() {
@@ -204,7 +340,7 @@ async function startOrConnectServer() {
     return existing.url;
   }
 
-  const nodeExe = fs.existsSync(BUNDLED_NODE) ? BUNDLED_NODE : 'node';
+  const nodeExe = nodeExecutable();
   // --idle: αν τρέχει εισαγωγή όταν κλείσουν τα παράθυρα, ο server τελειώνει τη δουλειά και κλείνει μόνος του
   const child = spawn(nodeExe, [SERVER_ENTRY, '--idle'], {
     cwd: ROOT,
@@ -228,7 +364,11 @@ async function startOrConnectServer() {
   child.stderr.setEncoding('utf8');
   child.stderr.on('data', (chunk) => process.stderr.write(chunk));
 
-  child.on('message', (msg) => handleServerMessage(msg));
+  child.on('message', (msg) =>
+    handleServerMessage(msg, (body) => {
+      if (child.connected) child.send(body);
+    }),
+  );
 
   child.on('error', (err) => {
     earlyError = err;
@@ -449,7 +589,8 @@ function createWindow(targetUrl, opts = {}) {
   return win;
 }
 
-app.on('second-instance', () => {
+/** Το κύριο παράθυρο (όχι παρτίδας) μπροστά· αν δεν υπάρχει κανένα, ένα καινούργιο (όταν ο server είναι έτοιμος). */
+function focusMainWindow() {
   const wins = BrowserWindow.getAllWindows();
   const mainWin = wins.find((w) => !w.webContents.getURL().includes('#open=')) || wins[0];
   if (mainWin) {
@@ -458,7 +599,12 @@ app.on('second-instance', () => {
   } else if (serverUrl) {
     createWindow(serverUrl, { maximized: true });
   }
-});
+}
+
+app.on('second-instance', focusMainWindow);
+
+// macOS: κλικ στο εικονίδιο του Dock (βγαίνει και στην πρώτη εκκίνηση, πριν από τον server: τότε δεν κάνει τίποτα)
+app.on('activate', focusMainWindow);
 
 app.on('window-all-closed', () => {
   app.quit();
@@ -504,7 +650,17 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 app
   .whenReady()
   .then(async () => {
-    Menu.setApplicationMenu(null);
+    // στο macOS χωρίς μενού δεν δουλεύουν τα Cmd+C/V/X/A/Z/Q/W/M: μόνο τα βασικά (εφαρμογή, επεξεργασία, παράθυρο· το
+    // windowMenu του Electron δεν έχει «Κλείσιμο» στο macOS, γι' αυτό δικό μας υπομενού)
+    Menu.setApplicationMenu(
+      process.platform === 'darwin'
+        ? Menu.buildFromTemplate([
+            { role: 'appMenu' },
+            { role: 'editMenu' },
+            { role: 'windowMenu', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }, { type: 'separator' }, { role: 'front' }] },
+          ])
+        : null,
+    );
     const url = await startOrConnectServer();
     setupSession();
     createWindow(url, { maximized: true });

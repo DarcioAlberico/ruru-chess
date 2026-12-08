@@ -99,6 +99,28 @@ fs.writeFileSync(
     return g && near(g.xs[0], 40) && near(g.ys[0], 40) && near(g.xs[8] - g.xs[0], 400) && near(g.ys[8] - g.ys[0], 400) ? { ok: true, placement: '4k3/8/8/8/8/8/8/R3K2R', confidence: 1 } : { ok: false, error: 'no-board' };
   }`,
 );
+// ψεύτικο πακέτο όπου το αυτόματο πλέγμα χάνει κομμάτια της `img` (e1, e8, d4, c5, h7, a2), ενώ το δοσμένο πλέγμα τα βρίσκει όλα
+const gridBetter = path.join(cdn, 'grid-better');
+fs.mkdirSync(path.join(gridBetter, 'diagram'), { recursive: true });
+fs.writeFileSync(
+  path.join(gridBetter, 'diagram', 'recognize.js'),
+  `let calls = 0;
+  export function recognize(img, opts) {
+    calls++;
+    if (opts?.grid) return { ok: true, placement: '4k3/7p/8/2p5/3P4/8/P7/4K3', confidence: 0.64 };
+    return { ok: true, placement: '4k3/8/8/8/8/8/8/4K3', confidence: 0.65 + calls * 0 };
+  }`,
+);
+// ψεύτικο πακέτο όπου το αυτόματο βρίσκει όλα τα κομμάτια και το δοσμένο πλέγμα τα χάνει
+const autoBetter = path.join(cdn, 'auto-better');
+fs.mkdirSync(path.join(autoBetter, 'diagram'), { recursive: true });
+fs.writeFileSync(
+  path.join(autoBetter, 'diagram', 'recognize.js'),
+  `export function recognize(img, opts) {
+    if (opts?.grid) return { ok: true, placement: '4k3/8/8/8/8/8/8/4K3', confidence: 0.9 };
+    return { ok: true, placement: '4k3/7p/8/2p5/3P4/8/P7/4K3', confidence: 0.61 };
+  }`,
+);
 const was = process.env.KNIGHTBASE_CDN_DIR;
 // χωρίς πακέτο, εκτός από όπου το λέει το τεστ (όχι το εγκατεστημένο του υπολογιστή)
 process.env.KNIGHTBASE_CDN_DIR = path.join(cdn, 'missing');
@@ -191,6 +213,31 @@ describe('διαγράμματα σελίδας με το πακέτο', () => {
       const [d] = await pageDiagrams(img, { read: warmReader() });
       expect(d.source).toBe('net');
       expect(d.placement).toBe('4k3/8/8/8/8/8/8/R3K2R');
+    } finally {
+      closeWarm();
+      process.env.KNIGHTBASE_CDN_DIR = cdn;
+    }
+  }, 30000);
+
+  it('με πληρότητα τετραγώνων (occ): προτιμά το δοσμένο πλέγμα όταν το αυτόματο χάνει κομμάτια, και το αντίστροφο', async () => {
+    process.env.KNIGHTBASE_CDN_DIR = gridBetter;
+    try {
+      const [d] = await pageDiagrams(img, { read: warmReader() });
+      expect(d.source).toBe('net');
+      expect(d.placement).toBe('4k3/7p/8/2p5/3P4/8/P7/4K3');
+      // χωρίς `occ` δεν εκτελείται 2ο πέρασμα με `grid` όταν το αυτόματο επιτυγχάνει
+      const crop = cropGray(img, 60, 110, 540, 590);
+      const line = (from: number, len: number) => Array.from({ length: 9 }, (_, i) => from + (i * len) / 8);
+      const noOcc = await warmReader()!([{ ...crop, grid: { xs: line(40, 400), ys: line(40, 400) } }]);
+      expect(noOcc[0]?.placement).toBe('4k3/8/8/8/8/8/8/4K3');
+    } finally {
+      closeWarm();
+    }
+    process.env.KNIGHTBASE_CDN_DIR = autoBetter;
+    try {
+      const [d] = await pageDiagrams(img, { read: warmReader() });
+      expect(d.source).toBe('net');
+      expect(d.placement).toBe('4k3/7p/8/2p5/3P4/8/P7/4K3');
     } finally {
       closeWarm();
       process.env.KNIGHTBASE_CDN_DIR = cdn;

@@ -31,7 +31,8 @@ export function GameLessons({ active }: { active: boolean }) {
   const [mode, setMode] = useState<GameLessonMode>('lesson');
   const [runKey, setRunKey] = useState(0);
   const progress = useGameProgress();
-  const bs = useBoardSettings();
+  const boardTheme = useApp((s) => s.settings?.boardTheme);
+  const pieceSet = useApp((s) => s.settings?.pieceSet);
   const open = (id: string | null, nextMode: GameLessonMode = 'lesson') => {
     setMode(nextMode);
     if (id) setRunKey((k) => k + 1);
@@ -155,7 +156,7 @@ export function GameLessons({ active }: { active: boolean }) {
                         <li key={g.id} className="kb-card sl-card">
                           <div className="sl-diag">
                             <span className="sl-mini">
-                              <Board fen={g.fen} orientation="white" movable="none" theme={bs.theme} pieceSet={bs.pieceSet} coordinates={false} animationMs={0} />
+                              <Board fen={g.fen} orientation="white" movable="none" theme={boardTheme} pieceSet={pieceSet} coordinates={false} animationMs={0} frame={false} />
                             </span>
                             <span className="sl-turn">
                               <i className={white ? 'w' : 'b'} aria-hidden />

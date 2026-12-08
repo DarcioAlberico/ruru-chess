@@ -1,7 +1,10 @@
 /** Lc0 (Leela και Maia): οι πιθανότητες της Maia από τα στατιστικά του Lc0, οι διαδρομές των βαρών και η επιλογή επιπέδου. */
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { parseVerboseStats, validHistory } from '../src/server/analysis.ts';
-import { LC0, LEELA_NET, MAIA_LEVELS, MAIA_WEIGHTS, lc0Rel, nearestMaia } from '../src/server/lc0.ts';
+import { LC0, LEELA_NET, MAIA_LEVELS, MAIA_WEIGHTS, findSystemLc0, lc0DownloadBytes, lc0Rel, nearestMaia } from '../src/server/lc0.ts';
 import { sampleHuman } from '../src/web/play/bots.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -20,8 +23,23 @@ describe('Lc0', () => {
     expect(sampleHuman(m, () => 0)).toBe('e2e4');
   });
 
-  it('τα βάρη ως σχετική διαδρομή από τον φάκελο του lc0.exe (χωρίς ελληνικά)', () => {
-    expect(lc0Rel('C:/Δοκιμή/engines/Lc0/v0.32.1/lc0.exe', 'C:/Δοκιμή/engines/Lc0/maia/maia-1500.pb.gz')).toBe('../maia/maia-1500.pb.gz');
+  it('Windows: τα βάρη ως σχετική διαδρομή από τον φάκελο του lc0.exe (χωρίς ελληνικά)', () => {
+    expect(lc0Rel('C:/Δοκιμή/engines/Lc0/v0.32.1/lc0.exe', 'C:/Δοκιμή/engines/Lc0/maia/maia-1500.pb.gz', 'win32')).toBe('../maia/maia-1500.pb.gz');
+  });
+
+  it('Linux / macOS: τα βάρη με απόλυτη διαδρομή (το lc0 είναι του συστήματος)', () => {
+    const w = '/home/user/Documents/Ruru/engines/Lc0/maia/maia-1500.pb.gz';
+    expect(lc0Rel('/opt/homebrew/bin/lc0', w, 'darwin')).toBe(w);
+    expect(lc0Rel('/usr/bin/lc0', w, 'linux')).toBe(w);
+  });
+
+  it('μέγεθος λήψης: στα Windows και το Lc0, αλλού μόνο δίκτυο + Maia', () => {
+    const nets = LEELA_NET.bytes + MAIA_LEVELS.reduce((a, l) => a + MAIA_WEIGHTS[l].bytes, 0);
+    expect(lc0DownloadBytes('win32')).toBe(LC0.bytes + nets);
+    expect(lc0DownloadBytes('linux')).toBe(nets);
+    expect(lc0DownloadBytes('darwin')).toBe(nets);
+    expect(nets).toBeGreaterThan(45_000_000);
+    expect(nets).toBeLessThan(55_000_000);
   });
 
   it('η Maia με το πιο κοντινό Elo, και τα καρφωμένα αρχεία', () => {
@@ -39,5 +57,42 @@ describe('Lc0', () => {
     expect(validHistory(START, ['e2e4', 'e7e6'], after)).toBeUndefined();
     expect(validHistory(START, ['e2e5'], after)).toBeUndefined();
     expect(validHistory(START, [], START)).toBeUndefined();
+  });
+});
+
+describe('το lc0 του συστήματος (Linux / macOS)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruru-lc0-'));
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bin = (name: string, kind: 'file' | 'dir' | 'noexec' = 'file') => {
+    const d = path.join(dir, name);
+    fs.mkdirSync(d, { recursive: true });
+    const p = path.join(d, 'lc0');
+    if (kind === 'dir') fs.mkdirSync(p);
+    else fs.writeFileSync(p, '#!/bin/sh\n', { mode: kind === 'noexec' ? 0o644 : 0o755 });
+    return d;
+  };
+
+  it('στα Windows δεν ψάχνει (το Lc0 κατεβαίνει από το GitHub)', () => {
+    expect(findSystemLc0('win32', [bin('win')])).toBeNull();
+  });
+
+  it('βρίσκει το lc0 στους φακέλους που δίνονται πρώτα, και προσπερνά φάκελο με το ίδιο όνομα', () => {
+    const a = bin('a-dir', 'dir');
+    const b = bin('b');
+    expect(findSystemLc0('linux', [a, b])).toBe(path.join(b, 'lc0'));
+    expect(findSystemLc0('darwin', [b])).toBe(path.join(b, 'lc0'));
+  });
+
+  it.runIf(process.platform !== 'win32')('προσπερνά αρχείο χωρίς δικαίωμα εκτέλεσης', () => {
+    const n = bin('noexec', 'noexec');
+    expect(findSystemLc0('linux', [n])).not.toBe(path.join(n, 'lc0'));
+  });
+
+  it.runIf(process.platform !== 'win32')('ακολουθεί συνδέσμους (Homebrew: /opt/homebrew/bin/lc0 → Cellar)', () => {
+    const cellar = bin('cellar');
+    const link = path.join(dir, 'brew-bin');
+    fs.mkdirSync(link);
+    fs.symlinkSync(path.join(cellar, 'lc0'), path.join(link, 'lc0'));
+    expect(findSystemLc0('darwin', [link])).toBe(path.join(link, 'lc0'));
   });
 });

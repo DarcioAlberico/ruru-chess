@@ -623,6 +623,7 @@ function Explorer({ root, color, path, setPath, name, dbId, dbName, fig }: { roo
           lastMove={lastMove || undefined}
           theme={settings?.boardTheme}
           pieceSet={settings?.pieceSet}
+          frame={false}
           onMove={(from, to, promo) => {
             const p = Position.fromFen(fen);
             const m = p.findMove(from, to, promo);

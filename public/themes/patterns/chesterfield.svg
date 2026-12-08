@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <!-- Soft pillow shading gradient for tufted diamond leather/velvet -->
+    <linearGradient id="cushion" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#481f29"/>
+      <stop offset="48%" stop-color="#31131b"/>
+      <stop offset="100%" stop-color="#19080d"/>
+    </linearGradient>
+    <radialGradient id="pearl" cx="35%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#e4d6d2"/>
+      <stop offset="85%" stop-color="#9c8380"/>
+      <stop offset="100%" stop-color="#3c1b22"/>
+    </radialGradient>
+    <g id="diamond">
+      <polygon points="0,-64 64,0 0,64 -64,0" fill="url(#cushion)"/>
+      <!-- Subtle folded crease shadow near top/left edges -->
+      <polyline points="-60,0 0,-60 60,0" fill="none" stroke="#5b2835" stroke-opacity="0.35" stroke-width="1.2"/>
+      <polyline points="-60,0 0,60 60,0" fill="none" stroke="#0d0407" stroke-opacity="0.55" stroke-width="1.5"/>
+    </g>
+    <g id="button">
+      <!-- Subtle dimple shadow -->
+      <circle cx="0" cy="0" r="9" fill="#0c0306" opacity="0.55"/>
+      <circle cx="0" cy="0" r="4.2" fill="url(#pearl)"/>
+    </g>
+  </defs>
+  <rect width="128" height="128" fill="#230c12"/>
+  <!-- 5 tiled diamonds covering exact 128x128 period -->
+  <use href="#diamond" x="64" y="64"/>
+  <use href="#diamond" x="0" y="0"/>
+  <use href="#diamond" x="128" y="0"/>
+  <use href="#diamond" x="0" y="128"/>
+  <use href="#diamond" x="128" y="128"/>
+  <!-- Crisp stitched diagonal crease lines -->
+  <g stroke="#110408" stroke-opacity="0.6" stroke-width="1.2">
+    <line x1="0" y1="64" x2="64" y2="0"/>
+    <line x1="64" y1="0" x2="128" y2="64"/>
+    <line x1="128" y1="64" x2="64" y2="128"/>
+    <line x1="64" y1="128" x2="0" y2="64"/>
+  </g>
+  <!-- Pearl buttons at every seam vertex (wrapping cleanly across edges) -->
+  <use href="#button" x="64" y="0"/>
+  <use href="#button" x="64" y="128"/>
+  <use href="#button" x="0" y="64"/>
+  <use href="#button" x="128" y="64"/>
+</svg>

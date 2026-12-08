@@ -2,7 +2,8 @@
 // σελίδες με ζώνες (κείμενο σε όλο το πλάτος ανάμεσα σε ζώνες δύο στηλών), κεφαλίδες σελίδας με κείμενο που αλλάζει,
 // και τα βιβλία με μία κίνηση ανά γραμμή («3 … f5»), όπου η κύρια γραμμή σώζεται από τη θέση των κινήσεων.
 import { describe, expect, it } from 'vitest';
-import { pageLines, toParagraphs } from '../src/server/books/pdf.ts';
+import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
 /** τέσσερις λέξεις μιας γραμμής στήλης, από το `x0` (λέξη 47, κενό 3) */
@@ -203,5 +204,473 @@ describe('σελίδα με ζώνες όπου οι γραμμές σε όλο 
     const order = first(pageLines(items as never, 1));
     const col = (z: string, side: string) => Array.from({ length: 5 }, (_, r) => `${z}${r}${side}0`);
     expect(order).toEqual([...col('a', 'L'), ...col('a', 'R'), 'Heading', ...Array.from({ length: 10 }, (_, r) => `f${r}w0`), ...col('b', 'L'), ...col('b', 'R')]);
+  });
+});
+
+describe('κεφαλίδα «Game N» σε σελίδες από εικόνα', () => {
+  const ROLES = { ocr: 'prose', 'ocr-b': 'main', 'ocr-h': 'prose' } as const;
+
+  it('χωρίζει πριν και μετά τη γραμμή «Game N» (και σε χωριστά word-segments) κρατώντας τους παίκτες/τόπο/κινήσεις μαζί με lineStarts για το gameHeadOf', () => {
+    const lines = [
+      row(1, 700, [seg('Intro text ending right above the game.', 50)]),
+      // όπως τα βγάζει το PP-OCR: κάθε λέξη σε χωριστό segment χωρίς κενό ανάμεσα
+      row(1, 686, [seg('Game', 80, 'ocr-h'), seg('1', 108, 'ocr-h')]),
+      row(1, 672, [seg('Alice', 75, 'ocr-b'), seg('Alpha', 105, 'ocr-b')]),
+      row(1, 658, [seg('Bob', 75, 'ocr-b'), seg('Beta', 96, 'ocr-b')]),
+      row(1, 644, [seg('Athens', 78), seg('1995', 114)]),
+      row(1, 630, [seg('1.e4', 72, 'ocr-b'), seg('e5', 96, 'ocr-b'), seg('2.Nf3', 112, 'ocr-b'), seg('Nc6', 142, 'ocr-b')]),
+      row(1, 600, [seg('Game', 80, 'ocr-h'), seg('2', 108, 'ocr-h'), seg('–', 118, 'ocr-h'), seg('Carol', 128, 'ocr-h'), seg('Gamma', 160, 'ocr-h')]),
+      row(1, 586, [seg('1.d4', 72, 'ocr-b'), seg('d5', 96, 'ocr-b')]),
+    ];
+    const paras = toParagraphs(lines as never, ROLES as never);
+    expect(paras.map((p) => p.text)).toEqual([
+      'Intro text ending right above the game.',
+      'Game 1',
+      'Alice Alpha Bob Beta Athens 1995 1.e4 e5 2.Nf3 Nc6',
+      'Game 2 – Carol Gamma',
+      '1.d4 d5',
+    ]);
+    expect(gameHeadOf(paras[2])).toMatchObject({ white: 'Alice Alpha', black: 'Bob Beta', site: 'Athens', year: '1995' });
+  });
+
+  it('δεν επηρεάζει ψηφιακές γραμματοσειρές ούτε αναφορές πρόζας σε «Game N»', () => {
+    // ψηφιακές γραμματοσειρές: καμία αλλαγή
+    const dig = [
+      row(1, 700, [seg('Game 1', 80, 'f1')]),
+      row(1, 686, [seg('Alice Alpha', 75, 'f1')]),
+    ];
+    expect(toParagraphs(dig as never, { f1: 'prose' })).toHaveLength(1);
+    // αναφορές μέσα σε πρόζα από εικόνα: δεν σπάνε την παράγραφο
+    const prose = [
+      row(1, 700, [seg('As already shown in the opening notes,', 50)]),
+      row(1, 686, [seg('Game 1 shows how White develops fast.', 50)]),
+      row(1, 672, [seg('Game 1 (Alpha – Beta) illustrates this.', 50)]),
+      row(1, 658, [seg('(See Game 1, Alpha-Beta)', 50)]),
+      row(1, 644, [seg('Game 1.', 50)]),
+    ];
+    expect(toParagraphs(prose as never, ROLES as never)).toHaveLength(1);
+  });
+});
+
+describe('ppBodyPt / ppSizes: σταθερό μέγεθος σε αραιές σελίδες και με διαφορετική κλίμακα DPI', () => {
+  const mkWord = (text: string, x0: number, y0: number, sw: number, em: number) => ({ text, x0, y0, x1: x0 + 60, y1: y0 + em, sw });
+  const heldPage = (page: number, ih: number, lines: Array<{ em: number; text: string; sw?: number; x0?: number; y0?: number }>, areas: Array<[number, number, number, number]> = []): PpHeld => ({
+    job: { page, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+    fr: { x0: 0, y0: 0, w: 600, h: 800 },
+    iw: Math.round(ih * 0.75),
+    ih,
+    boards: { items: [], areas },
+    words: lines.map((l, i) => [mkWord(l.text, l.x0 ?? 50, l.y0 ?? 50 + i * 60, l.sw ?? l.em * 0.09, l.em)]),
+    ems: lines.map((l) => l.em),
+    pending: [],
+  });
+
+  it('αγνοεί γραμμές μέσα σε σκακιέρα και μετατρέπει τη διάμεσο του βιβλίου από PDF points στα pixel αραιής σελίδας με άλλο DPI', () => {
+    // σελίδα 1 (πυκνή, 2000px ύψος → sy = 0,4): 10 γραμμές των 50px (= 20pt)
+    const dense = heldPage(
+      1,
+      2000,
+      Array.from({ length: 10 }, (_, i) => ({ em: 50, text: `Normal body line ${i}` })),
+    );
+    // σελίδα 2 (αραιή, μισό DPI 1000px ύψος → sy = 0,8): 3 κανονικές γραμμές (~25px = 20pt) + 8 τεράστιες μέσα στη σκακιέρα (60px)
+    const sparse = heldPage(
+      2,
+      1000,
+      [
+        { em: 29, text: 'Solution 2', y0: 40 },
+        ...Array.from({ length: 8 }, (_, i) => ({ em: 60, text: 'Piece', x0: 200, y0: 200 + i * 20 })),
+        { em: 19, text: '8.Qd2!', y0: 700 },
+        { em: 25, text: 'Much stronger move.', y0: 750 },
+      ],
+      [[100, 120, 460, 480]],
+    );
+    const bodyPt = ppBodyPt([dense, sparse]);
+    expect(bodyPt).toBeCloseTo(20, 5);
+    // αραιή σελίδα: 20pt / sy(0,8) = 25px (όχι 50px ωμά pixel, ούτε 60px από τη σκακιέρα)
+    const sz = ppSizes(sparse, bodyPt);
+    expect(sz.body).toBeCloseTo(25, 5);
+    expect(sz.em[9]).toBeCloseTo(25, 5);
+  });
+
+  it('πυκνή σελίδα κρατά τη δική της διάμεσο ακόμη και αν διαφέρει από την εφεδρεία του βιβλίου', () => {
+    const denseOther = heldPage(
+      1,
+      2000,
+      Array.from({ length: 10 }, (_, i) => ({ em: 64, text: `Larger scan line ${i}` })),
+    );
+    expect(ppSizes(denseOther, 20).body).toBe(64);
+  });
+
+  it('αυτόνομος μεγάλος αριθμός άσκησης (≥ 1,15·body) δεν κατεβαίνει στο body, ενώ κανονικός αριθμός/πρόζα συνεχίζουν να εξομαλύνονται', () => {
+    // αραιή σελίδα (sy = 0,5 -> fallbackPt 10,8pt = 21,6px): αριθμός άσκησης 27px (= 13,5pt = 1,25·body) κρατά το ύψος του,
+    // ενώ κανονικός αριθμός σελίδας 23,5px (1,09·body) και κανονική γραμμή πρόζας 26px (1,20·body) γίνονται snap στο body
+    const sparse = heldPage(2, 1600, [
+      { em: 27, text: '3', sw: 3.6, y0: 60 },
+      { em: 23.5, text: '24', sw: 2.0, y0: 120 },
+      { em: 26, text: 'White to play', sw: 2.3, y0: 180 },
+      { em: 19.2, text: 'Alpha – Beta, City 2012', sw: 1.8, y0: 240 },
+    ]);
+    const sz = ppSizes(sparse, 10.8);
+    expect(sz.body).toBeCloseTo(21.6, 5);
+    expect(sz.em[0]).toBeCloseTo(27, 5); // μεγάλος αριθμός άσκησης διατηρεί το πραγματικό του μέγεθος
+    expect(sz.em[1]).toBeCloseTo(21.6, 5); // κανονικός αριθμός (≤ 1,14·body) γίνεται snap
+    expect(sz.em[2]).toBeCloseTo(21.6, 5); // γραμμή κειμένου (≤ 1,28·body) γίνεται snap
+    expect(sz.em[3]).toBeCloseTo(21.6, 5); // λεζάντα (≥ 0,78·body) γίνεται snap
+  });
+
+  it('labelsFromImage: σελίδα OCR όπου όλες οι λέξεις καταναλώθηκαν από annotateDiagrams μένει scanned (δεν σβήνονται οι ετικέτες), ενώ ψηφιακή σελίδα όχι', () => {
+    const diagLine = (page: number, id: number, label: string) => ({
+      page,
+      x: 50,
+      y: 600 - id * 10,
+      size: 10,
+      segs: [],
+      diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label, caption: '', x: 50, y: 600, id },
+    });
+    // σελ. 26: μόνο διαγράμματα (0 leftover ocr segs)· σελ. 27: κανονικό ocr κείμενο + διαγράμματα (αρίθμηση ανά κεφάλαιο)
+    const lines = [
+      diagLine(26, 0, '3'),
+      diagLine(26, 1, '4'),
+      diagLine(26, 2, '5'),
+      diagLine(26, 3, '6'),
+      row(27, 740, [seg('Chapter 1', 50, 'ocr')]),
+      diagLine(27, 4, '1'),
+      diagLine(27, 5, '2'),
+      diagLine(27, 6, '3'),
+      diagLine(27, 7, '4'),
+    ];
+    // χωρίς ocrPageSet η σελ. 26 λείπει από fromImage -> false
+    expect(labelsFromImage(lines as never)).toBe(false);
+    // με ocrPageSet = {26, 27} -> true και το dropStrayLabels κρατά όλες τις επαναλαμβανόμενες ετικέτες κεφαλαίων
+    expect(labelsFromImage(lines as never, new Set([26, 27]))).toBe(true);
+    const diags = lines.filter((l): l is ReturnType<typeof diagLine> => 'diagram' in l).map((l) => l.diagram);
+    dropStrayLabels(diags as never, labelsFromImage(lines as never, new Set([26, 27])));
+    expect(diags.map((d) => d.label)).toEqual(['3', '4', '5', '6', '1', '2', '3', '4']);
+    // αρνητικό: σελίδα 30 είναι ψηφιακή (δεν είναι στο ocrPageSet και έχει ψηφιακή γραμματοσειρά) -> false
+    const mixed = [...lines, row(30, 740, [seg('Digital text', 50, 'f1')]), diagLine(30, 8, '5')];
+    expect(labelsFromImage(mixed as never, new Set([26, 27]))).toBe(false);
+  });
+
+  it('καθαρή γραμμή συντεταγμένων («a C e g») ακριβώς κάτω από τη σκακιέρα κόβεται, ενώ γραμμή κινήσεων μένει', () => {
+    // σκακιέρα σε y 100–350 (ύψος περιοχής 250): συντεταγμένες στο y = 356 (~2,4% κάτω από y1) κόβονται, κινήσεις στο y = 356 μένουν
+    const h: PpHeld = {
+      job: { page: 1, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+      fr: { x0: 0, y0: 0, w: 600, h: 800 },
+      iw: 600,
+      ih: 800,
+      boards: { items: [], areas: [[150, 100, 400, 350]] },
+      words: [
+        [
+          { text: 'a', x0: 170, y0: 350, x1: 180, y1: 362, sw: 3 },
+          { text: 'C', x0: 220, y0: 350, x1: 230, y1: 362, sw: 3 },
+          { text: 'e', x0: 270, y0: 350, x1: 280, y1: 362, sw: 3 },
+          { text: 'g', x0: 320, y0: 350, x1: 330, y1: 362, sw: 3 },
+        ],
+        [
+          { text: '16.Nf3', x0: 170, y0: 350, x1: 220, y1: 362, sw: 3 },
+          { text: 'Ne3', x0: 230, y0: 350, x1: 270, y1: 362, sw: 3 },
+        ],
+      ],
+      ems: [18, 12],
+      pending: [],
+    };
+    const items = ppItems(h, 0.09, 12);
+    expect(items.map((it) => it.str)).toEqual(['16.Nf3', 'Ne3']);
+  });
+});
+
+describe('ppWeight & fontRoles: bold-heavy απόκομμα vs πρόζα με χοντρό μελάνι vs πλήρες βιβλίο', () => {
+  const mkHeld = (page: number, words: Array<{ text: string; ratio: number }>): PpHeld => {
+    const em = 40;
+    return {
+      job: { page, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+      fr: { x0: 0, y0: 0, w: 600, h: 800 },
+      iw: 1200,
+      ih: 1600,
+      boards: { items: [], areas: [] },
+      words: words.map((w, i) => [{ text: w.text, x0: 50, y0: 50 + i * 45, x1: 200, y1: 50 + i * 45 + em, sw: w.ratio * em }]),
+      ems: words.map(() => em),
+      pending: [],
+    };
+  };
+
+  it('σε bold-heavy απόκομμα 1 σελίδας ξεχωρίζουν τα έντονα (main) και το fontRoles κρατά την πρόζα σε ocr', () => {
+    const moves = ['1.e4', '2.Nf3', '3.Bc4', '4.d3', '5.Nc3', '6.Bg5', '7.Qd2', '8.O-O', '9.h3', '10.Re1', '11.Nd5', '12.Bb3', '13.c3', '14.d4'];
+    const prose = ['Here', 'starts', 'the', 'main', 'plan', 'for'];
+    const h = mkHeld(1, [...moves.map((t) => ({ text: t, ratio: 0.148 })), ...prose.map((t) => ({ text: t, ratio: 0.09 }))]);
+    const w = ppWeight([h]);
+    expect(w).toBeCloseTo(0.09, 3);
+    const items = ppItems(h, w, ppBodyPt([h]));
+    expect(items.filter((it) => it.font === 'ocr-b')).toHaveLength(moves.length);
+    expect(items.filter((it) => it.font === 'ocr')).toHaveLength(prose.length);
+    const roles = fontRoles(pageLines(items, 1));
+    expect(roles['ocr-b']).toBe('main');
+    expect(roles.ocr).toBe('prose');
+  });
+
+  it('καθαρή πρόζα με χοντρό μελάνι (διάμεσος > 0,11) δεν γίνεται έντονη', () => {
+    const ratios = [0.108, 0.11, 0.111, 0.112, 0.114, 0.115, 0.116, 0.118, 0.119, 0.121, 0.122];
+    const h = mkHeld(1, ratios.map((ratio, i) => ({ text: `word${i}`, ratio })));
+    const w = ppWeight([h]);
+    const items = ppItems(h, w, ppBodyPt([h]));
+    expect(items.every((it) => it.font === 'ocr')).toBe(true);
+  });
+
+  it('σε πλήρες βιβλίο (≥ 3 σελίδες και ≥ 120 λέξεις) επιστρέφει αμετάβλητη τη διάμεσο', () => {
+    const pageWords = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ text: `word${i}`, ratio: i < 15 ? 0.088 : 0.125 }));
+    const pages = [1, 2, 3].map((p) => mkHeld(p, pageWords(45)));
+    expect(ppWeight(pages)).toBeCloseTo(0.125, 5);
+  });
+});
+
+describe('4-στηλα δισέλιδα spreads (depth=1 hints) και εσοχή δεξιάς στήλης σε OCR', () => {
+  const mkCol = (tag: string, x0: number, y: number, font = 'ocr') => [0, 1, 2, 3].map((k) => word(`${tag}${k}`, x0 + k * 45, y, 42, font));
+  const mkSpread = (page: number, rightWideRows = 0) => {
+    const items = [];
+    let y = 700;
+    // αριστερή σελίδα: στήλη 1 (x=50..227) & στήλη 2 (x=250..427), κενό 227..250
+    // μεσαία τσάκιση: 427..560
+    // δεξιά σελίδα: στήλη 3 (x=560..737) & στήλη 4 (x=760..937), κενό 737..760
+    for (let r = 0; r < 18; r++, y -= 14) {
+      items.push(...mkCol(`p${page}c1r${r}_`, 50, y), ...mkCol(`p${page}c2r${r}_`, 250, y));
+      if (r < rightWideRows) {
+        // γραμμή σε όλο το πλάτος της δεξιάς σελίδας (γεφυρώνει το κενό 737..760)
+        for (let k = 0; k < 8; k++) items.push(word(`p${page}w${r}_${k}`, 560 + k * 47, y, 44));
+      } else {
+        items.push(...mkCol(`p${page}c3r${r}_`, 560, y), ...mkCol(`p${page}c4r${r}_`, 760, y));
+      }
+    }
+    return { page, items };
+  };
+
+  it('δεξιά στήλη OCR με εσοχή (+22pt, near ≥ 80%) χωρίζεται, ενώ σε ψηφιακή γραμματοσειρά ή διάσπαρτη μονόστηλη όχι', () => {
+    const build = (font: string, scattered = false) => {
+      const items = [];
+      let y = 700;
+      for (let r = 0; r < 16; r++, y -= 14) {
+        items.push(...mkCol(`L${r}_`, 50, y, font));
+        const rx = scattered ? 255 + (r % 6) * 24 : r < 3 ? 255 : 277; // 3 γραμμές στο περιθώριο (> limit=2) + 13 με +22pt εσοχή
+        items.push(...mkCol(`R${r}_`, rx, y, font));
+      }
+      return items;
+    };
+    // θετικό: σκαναρισμένες λέξεις (ocr) με εσοχή -> σπάει σε 2 στήλες (16 αριστερές + 16 δεξιές)
+    const ocrOrder = first(pageLines(build('ocr') as never, 1));
+    expect(ocrOrder.slice(0, 3)).toEqual(['L0_0', 'L1_0', 'L2_0']);
+    expect(ocrOrder.slice(16, 19)).toEqual(['R0_0', 'R1_0', 'R2_0']);
+    // αρνητικό 1: ίδια γεωμετρία με ψηφιακή γραμματοσειρά -> δεν χαλαρώνει το modeAlign
+    const digLines = pageLines(build('f1') as never, 1);
+    expect(digLines).toHaveLength(16);
+    // αρνητικό 2: διάσπαρτες αρχές δεξιά (near < 80%) -> δεν σπάει
+    const scatLines = pageLines(build('ocr', true) as never, 1);
+    expect(scatLines).toHaveLength(16);
+  });
+
+  it('4-στηλο spread με αδιάσπαστο δεξί μισό σώζεται από το book-wide depth=1 hint σε ωμά x· σε κανονικό 2-στηλο το sub μένει undefined', () => {
+    const spreads = [mkSpread(1), mkSpread(2), mkSpread(3), mkSpread(4, 13)]; // σελ. 4: μόνο 5 δίστηλες γραμμές στη δεξιά σελίδα
+    const hints = bookColumnHints(spreads as never);
+    const hEven = hints[0]!;
+    expect(hEven).not.toBeNull();
+    expect(hEven.sub?.[0]).not.toBeNull();
+    expect(hEven.sub?.[1]).not.toBeNull();
+    // ωμές συντεταγμένες x του δεξιού μισού (~737..760, πριν τη μετατόπιση)
+    expect(hEven.sub![1]!.left).toBeGreaterThan(700);
+    expect(hEven.sub![1]!.right).toBeLessThan(780);
+    // χωρίς hint η δεξιά σελίδα του spread 4 δεν σπάει στις 5 τελευταίες γραμμές· με hint χωρίζουν καθαρά Col 3 και Col 4
+    const withoutHint = first(pageLines(spreads[3].items as never, 4));
+    expect(withoutHint.filter((s) => s.startsWith('p4c4r'))).toHaveLength(0);
+    const withHint = first(pageLines(spreads[3].items as never, 4, 0, hEven));
+    expect(withHint.filter((s) => s.startsWith('p4c1r'))).toHaveLength(18);
+    expect(withHint.filter((s) => s.startsWith('p4c2r'))).toHaveLength(18);
+    expect(withHint.filter((s) => s.startsWith('p4c3r'))).toHaveLength(5);
+    expect(withHint.filter((s) => s.startsWith('p4c4r'))).toHaveLength(5);
+    // Col 3 προηγείται της Col 4
+    expect(withHint.indexOf('p4c3r13_0')).toBeLessThan(withHint.indexOf('p4c4r13_0'));
+
+    // αρνητικό: κανονικό 2-στηλο βιβλίο (6 σελίδες) -> depth=0 hint υπάρχει, αλλά sub είναι undefined
+    const twoCol = [1, 2, 3, 4, 5, 6].map((page) => {
+      const items = [];
+      for (let r = 0, y = 700; r < 18; r++, y -= 14) items.push(...colRow(`a${r}L`, 50, y), ...colRow(`a${r}R`, 257, y));
+      return { page, items };
+    });
+    const twoHints = bookColumnHints(twoCol as never);
+    expect(twoHints[0]).not.toBeNull();
+    expect(twoHints[0]!.sub).toBeUndefined();
+    expect(twoHints[1]!.sub).toBeUndefined();
+  });
+});
+
+describe('ppItems & joinSegs: σταθερότητα έντονων σε μικρότερη bold γραμματοσειρά, άκρα γραμμής, 2-γράμματες κινήσεις και ocr-h', () => {
+  const mkLine = (words: Array<{ text: string; sw: number }>, y = 200) =>
+    words.map((w, i) => ({ text: w.text, x0: 50 + i * 90, y0: y, x1: 120 + i * 90, y1: y + 40, sw: w.sw }));
+  const mkHeld = (lines: Array<{ em: number; words: Array<{ text: string; sw: number }> }>): PpHeld => ({
+    job: { page: 1, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+    fr: { x0: 0, y0: 0, w: 600, h: 800 },
+    iw: 1200,
+    ih: 1600,
+    boards: { items: [], areas: [] },
+    words: lines.map((l, i) => mkLine(l.words, 60 + i * 55)),
+    ems: lines.map((l) => l.em),
+    pending: [],
+  });
+  const bodyLines = (n: number, em = 50, sw = 4.4) =>
+    Array.from({ length: n }, (_, i) => ({
+      em,
+      words: [
+        { text: `Body${i}`, sw },
+        { text: 'regular', sw },
+        { text: 'prose', sw },
+        { text: 'line', sw },
+      ],
+    }));
+
+  it('τοπικό rhoEm: σύντομη bold γραμμή μικρότερης γραμματοσειράς βγαίνει ocr-b χωρίς να αλλάζει size/scale· κανονική πρόζα μένει ocr', () => {
+    // weight = 0,088, body = 50 -> κανονικό sw = 4,4· μικρότερη bold γραμματοσειρά: em = 37..39,1, sw = 4,95..5,8
+    const h = mkHeld([
+      ...bodyLines(10, 50, 4.4),
+      { em: 37, words: [{ text: '11...f5!!', sw: 5.0 }] }, // ≤ 0,78*body, ≥ 3 ψηλοί χαρ., sw/body/w = 1,14 ≥ 1,08 -> ocr-b
+      { em: 39.1, words: [{ text: '10...Qxg2', sw: 5.8 }, { text: '11.Rf1', sw: 4.95 }] }, // 0,782*body, sw/body/w ≥ 1,12 ≥ 1,08 -> ocr-b
+      { em: 37, words: [{ text: '8.0-0-0', sw: 4.4 }] }, // ≤ 0,78*body αλλά κανονικό πάχος (sw/body/w = 1,00 < 1,08) -> ocr
+      { em: 30, words: [{ text: 'a', sw: 4.4 }, { text: 'c', sw: 4.4 }, { text: 'e', sw: 4.4 }] }, // < 3 ψηλοί χαρ. -> μένει body -> ocr
+      { em: 39.1, words: [{ text: 'Regular', sw: 4.4 }, { text: 'Line', sw: 4.4 }] }, // 0,782*body αλλά sw/body/w = 1,00 < 1,08 -> ocr
+    ]);
+    const items = ppItems(h, 0.088);
+    const byStr = (s: string) => items.find((it) => it.str === s)!;
+    expect(byStr('11...f5!!').font).toBe('ocr-b');
+    expect(byStr('11...f5!!').size).toBeCloseTo(25, 5); // 50 * sy(0,5) αμετάβλητο!
+    expect(byStr('10...Qxg2').font).toBe('ocr-b');
+    expect(byStr('11.Rf1').font).toBe('ocr-b');
+    expect(byStr('8.0-0-0').font).toBe('ocr');
+    expect(byStr('a').font).toBe('ocr');
+    expect(byStr('Regular').font).toBe('ocr');
+  });
+
+  it('2-γράμματη κίνηση πιονιού («c5»), bold κίνηση σε άκρο γραμμής («5.d4!:») και sandwiched dropout σε γραμμή κινήσεων', () => {
+    // weight = 0,080, body = 60 -> κανονικό sw = 4,80
+    const h = mkHeld([
+      ...bodyLines(10, 60, 4.8),
+      // 2-γράμματη κίνηση πιονιού «c5» (rho = 1,46, sure) κρατά ocr-b, ενώ «If» (rho = 1,46) μένει ocr
+      { em: 60, words: [{ text: 'c5', sw: 7.0 }, { text: '12...Nxc3', sw: 4.8 }, { text: '13.bxc3', sw: 4.8 }] },
+      { em: 60, words: [{ text: 'If', sw: 7.0 }, { text: 'White', sw: 4.8 }, { text: 'plays', sw: 4.8 }] },
+      // άκρο γραμμής: bold κίνηση «5.d4!:» (rho = 1,34, sw ≥ 1,25*4,8) σώζεται· κανονική «5.d3» (rho = 1,15) & πρόζα «better» (rho = 1,32) μένουν ocr
+      { em: 60, words: [{ text: 'does', sw: 4.8 }, { text: 'not', sw: 4.8 }, { text: 'prevent', sw: 4.6 }, { text: '5.d4!:', sw: 6.45 }] },
+      { em: 60, words: [{ text: 'does', sw: 4.8 }, { text: 'not', sw: 4.8 }, { text: 'prevent', sw: 4.6 }, { text: '5.d3', sw: 5.52 }] },
+      { em: 60, words: [{ text: 'White', sw: 4.8 }, { text: 'stands', sw: 4.8 }, { text: 'clearly', sw: 4.6 }, { text: 'better', sw: 6.35 }] },
+      // sandwiched dropout σε αμιγώς γραμμή κινήσεων (≥ 3 λέξεις) vs παρένθεση υπο-βαριάντας & πρόζα
+      { em: 60, words: [{ text: '44.Bc8', sw: 7.0 }, { text: 'Bc7', sw: 5.1 }, { text: '45.e6', sw: 7.0 }] },
+      { em: 60, words: [{ text: '44.Bd7', sw: 7.0 }, { text: '(44.Bf5)', sw: 5.1 }, { text: '45.f6', sw: 7.0 }] },
+      { em: 60, words: [{ text: '44.Be6', sw: 7.0 }, { text: 'then', sw: 5.1 }, { text: '45.g6', sw: 7.0 }] },
+    ]);
+    const items = ppItems(h, 0.08);
+    const byStr = (s: string) => items.find((it) => it.str === s)!;
+    expect(byStr('c5').font).toBe('ocr-b');
+    expect(byStr('If').font).toBe('ocr');
+    expect(byStr('5.d4!:').font).toBe('ocr-b');
+    expect(byStr('5.d3').font).toBe('ocr');
+    expect(byStr('better').font).toBe('ocr');
+    expect(byStr('Bc7').font).toBe('ocr-b');
+    expect(byStr('(44.Bf5)').font).toBe('ocr');
+    expect(byStr('then').font).toBe('ocr');
+  });
+
+  it('joinSegs: ocr-h κινήσεις μένουν main όταν ocr-b είναι main και ocr-h έπεσε prose· επικεφαλίδες και top δεν επηρεάζονται', () => {
+    const ROLES = { ocr: 'prose', 'ocr-b': 'main', 'ocr-h': 'prose' } as const;
+    const lines = [
+      row(1, 740, [seg('Section', 50, 'ocr-h'), seg('Title', 90, 'ocr-h')]),
+      row(1, 720, [seg('1.e4', 50, 'ocr-h'), seg('c6', 80, 'ocr-h'), seg('2.d4', 100, 'ocr-h')]),
+      row(1, 700, [seg('Game', 80, 'ocr-h'), seg('1', 108, 'ocr-h')]),
+      row(1, 672, [seg('4.Nc3', 50, 'ocr-b'), seg('Nf6', 85, 'ocr-h'), seg('5.d3', 110, 'ocr-b')]),
+      row(1, 658, [seg('16.Qc3', 50, 'ocr-b'), seg('Kb8', 90, 'ocr-h'), seg('17.Kd2', 115, 'ocr-h')]),
+      row(1, 644, [seg('2', 50, 'ocr'), seg('Nf3', 65, 'ocr-h'), seg('Nd7', 90, 'ocr-b')]),
+    ];
+    const paras = toParagraphs(lines as never, ROLES as never);
+    // αυτόνομες γραμμές ocr-h (επικεφαλίδες ή γραμμή καταλόγου χωρίς ocr-b) μένουν μη-κύριες (prose)
+    expect(paras[0].runs.every((r) => !r.main)).toBe(true);
+    expect(paras[1].runs.every((r) => !r.main)).toBe(true);
+    expect(paras[2].runs.every((r) => !r.main)).toBe(true);
+    // οι γραμμές κινήσεων με ocr-b (και το «2» πριν από ocr-h «Nf3») γίνονται όλη κύρια γραμμή
+    const movePara = paras[3];
+    expect(movePara.text).toContain('4.Nc3 Nf6 5.d3');
+    expect(movePara.text).toContain('16.Qc3 Kb8 17.Kd2');
+    expect(movePara.text).toContain('2 Nf3 Nd7');
+    expect(movePara.runs.every((r) => r.main)).toBe(true);
+
+    // 2 επίπεδα (ocr-b = main, ocr-h = top): το top μένει ανέπαφο
+    const topParas = toParagraphs([row(1, 700, [seg('7.Nbd2', 50, 'ocr-h'), seg('a6', 90, 'ocr-h')])] as never, { ocr: 'prose', 'ocr-b': 'main', 'ocr-h': 'top' });
+    expect(topParas[0].runs[0].main).toBe(true);
+    expect(topParas[0].runs[0].top).toBe(true);
+  });
+
+  it('επικεφαλίδες από OCR: σκουπίδια χωρίς γράμματα και γραμμές κινήσεων στη μέση παρτίδας δεν γίνονται heading, ενώ κανονικοί έντονοι τίτλοι μένουν', () => {
+    const ROLES = { ocr: 'prose', 'ocr-b': 'main', 'ocr-l': 'main' } as const;
+    const sized = (y: number, size: number, segs: Array<ReturnType<typeof seg>>) => ({ page: 1, x: segs[0].x, y, size, segs });
+    const lines = [
+      // 8 γραμμές σώματος (size = 10 -> base = 10)
+      ...Array.from({ length: 8 }, (_, k) => sized(760 - k * 14, 10, [seg(`Regular body text line number ${k} in the paragraph.`, 50, 'ocr')])),
+      // κανονικός έντονος τίτλος στο 1,18× -> μένει heading (κρατάμε το όριο 1,12 για τίτλους!)
+      sized(620, 11.8, [seg('1. Main Plan for Attack', 50, 'ocr-b')]),
+      // τεράστια επικεφαλίδα ενότητας 1 κίνησης στο 1,45× -> μένει heading
+      sized(590, 14.5, [seg('6.Bc4', 50, 'ocr-b')]),
+      // σκουπίδι OCR από σκακιέρα χωρίς γράμματα (μόνο ψηφία + CJK) στο 1,6× -> ΟΧΙ heading
+      sized(560, 16, [seg('2 鼻 8', 50, 'ocr-b')]),
+      sized(540, 15, [seg('7 名', 50, 'ocr')]),
+      // γραμμές κινήσεων στη μέση παρτίδας (πολλαπλές κινήσεις στο 1,30–1,38× και μονή κίνηση στο 1,22×) -> ΟΧΙ heading
+      sized(510, 13.0, [seg('20.Ng6', 50, 'ocr-b'), seg('Qf6', 90, 'ocr-b'), seg('21.h3', 115, 'ocr-b')]),
+      sized(490, 13.8, [seg('14...Nd5', 50, 'ocr-l'), seg('15.gxf3', 95, 'ocr-l'), seg('Qg5+', 135, 'ocr-l')]),
+      sized(470, 12.2, [seg('15...Bc5!!', 50, 'ocr-b')]),
+    ];
+    const paras = toParagraphs(lines as never, ROLES as never);
+    const isHead = (sub: string) => paras.find((p) => p.text.includes(sub))?.heading;
+    expect(isHead('1. Main Plan for Attack')).toBe(true);
+    expect(isHead('6.Bc4')).toBe(true);
+    expect(isHead('2 鼻 8')).toBe(false);
+    expect(isHead('7 名')).toBe(false);
+    expect(isHead('20.Ng6')).toBe(false);
+    expect(isHead('14...Nd5')).toBe(false);
+    expect(isHead('15...Bc5!!')).toBe(false);
+  });
+
+  it('ppBoldThreshold (δικορυφικό κατώφλι) και 3ο πέρασμα prose smoothing εξαλείφουν ψεύτικα bold σε πρόζα χωρίς να πειράζουν κινήσεις', () => {
+    // 1) ppBoldThreshold: δικορυφική κατανομή με καθαρή κοιλάδα -> ανεβάζει το κατώφλι (1,25)
+    const bimodalWords = [
+      ...Array.from({ length: 240 }, (_, i) => ({ text: `reg${i}`, sw: 4.0 + (i % 3) * 0.1 })), // rho ~ 0.98..1.05
+      ...Array.from({ length: 24 }, (_, i) => ({ text: `shl${i}`, sw: 4.8 })), // rho = 1.20 (ώμος regular!)
+      ...Array.from({ length: 48 }, (_, i) => ({ text: `bld${i}`, sw: 5.9 + (i % 3) * 0.15 })), // rho ~ 1.48..1.55 (bold peak)
+    ];
+    const linesBi = [];
+    for (let i = 0; i < bimodalWords.length; i += 6) linesBi.push({ em: 40, words: bimodalWords.slice(i, i + 6) });
+    const hBi = mkHeld(linesBi);
+    const wBi = ppWeight([hBi]);
+    const thrBi = ppBoldThreshold([hBi], wBi);
+    expect(thrBi).toBeGreaterThanOrEqual(1.24);
+    expect(thrBi).toBeLessThanOrEqual(1.26);
+
+    // 2) Μονοκορυφική / μικρή σελίδα -> ασφαλές fallback 1,22
+    const hSmall = mkHeld(bodyLines(4, 40, 4.0));
+    expect(ppBoldThreshold([hSmall], 0.1)).toBe(1.22);
+
+    // 3) 3ο πέρασμα prose smoothing: μεμονωμένη οριακή ψευδο-bold λέξη πρόζας εξομαλύνεται (αλλά όχι σκακιστική κίνηση!)
+    const hProse = mkHeld([
+      ...bodyLines(8, 40, 4.0),
+      { em: 40, words: [{ text: '12.Ng5', sw: 5.6 }, { text: 'c5!', sw: 5.6 }] },
+      {
+        em: 40,
+        words: [
+          { text: 'Instead', sw: 4.0 },
+          { text: 'White', sw: 4.0 },
+          { text: 'could', sw: 5.6 }, // isolated marginal prose word -> ocr
+          { text: 'draw', sw: 4.0 },
+          { text: '26.Rg3', sw: 5.6 }, // real bold chess move in prose -> stays ocr-b
+          { text: 'easily', sw: 4.0 },
+        ],
+      },
+    ]);
+    const items = ppItems(hProse, 0.1, 0, 1.25);
+    const byStr = (s: string) => items.find((it) => it.str === s)!;
+    expect(byStr('12.Ng5').font).toBe('ocr-b');
+    expect(byStr('c5!').font).toBe('ocr-b');
+    expect(byStr('could').font).toBe('ocr');
+    expect(byStr('26.Rg3').font).toBe('ocr-b');
   });
 });

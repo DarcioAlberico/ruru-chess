@@ -7,7 +7,19 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
 import { sevenZipPath } from '../src/server/db/importer.ts';
-import { fetchScanPack, unpackScanPack, vcRuntimeMissing } from '../src/server/books/scanpack.ts';
+import { Router } from '../src/server/http.ts';
+import {
+  fetchScanPack,
+  nativeFiles,
+  packTarget,
+  prepareNative,
+  registerScanPack,
+  SCAN_PACK,
+  scanPackFor,
+  unpackScanPack,
+  VC_REDIST_URL,
+  vcRuntimeMissing,
+} from '../src/server/books/scanpack.ts';
 
 // Μικρά πακέτα με τη δομή του αληθινού (ocr/ppocr, diagram/cdn), από τοπικό server
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ruru-scanpack-'));
@@ -84,6 +96,101 @@ describe('πακέτο σκαναρισμένων βιβλίων', () => {
     const system32 = appDir('sys');
     fs.writeFileSync(path.join(system32, 'msvcp140.dll'), '');
     fs.writeFileSync(path.join(system32, 'vcruntime140.dll'), '');
-    expect(vcRuntimeMissing(system32)).toEqual(['msvcp140_1.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140_1.dll']);
+    expect(vcRuntimeMissing(system32, 'win32')).toEqual(['msvcp140_1.dll', 'msvcp140_atomic_wait.dll', 'vcruntime140_1.dll']);
+  });
+
+  it('Visual C++ Redistributable: εκτός Windows κανένας έλεγχος', () => {
+    const empty = appDir('sys-posix');
+    expect(vcRuntimeMissing(empty, 'win32')).toHaveLength(5);
+    expect(vcRuntimeMissing(empty, 'linux')).toEqual([]);
+    expect(vcRuntimeMissing(empty, 'darwin')).toEqual([]);
+  });
+});
+
+describe('πακέτο ανά λειτουργικό', () => {
+  it('μόνο τα Windows x64 έχουν αρχείο για λήψη σήμερα', () => {
+    expect(packTarget('linux', 'x64')).toBe('linux-x64');
+    expect(scanPackFor('win32-x64', '')).toEqual(SCAN_PACK);
+    expect(SCAN_PACK.url).toMatch(/\/Ruru-Chess-Scan-Pack-win-x64\.zip$/);
+    for (const t of ['linux-x64', 'linux-arm64', 'darwin-arm64', 'darwin-x64', 'win32-arm64', 'freebsd-x64']) expect(scanPackFor(t, ''), t).toBeNull();
+  });
+
+  it('KNIGHTBASE_SCANPACK_URL: άλλη διεύθυνση για όποιο λειτουργικό έχει πακέτο (ίδιο μέγεθος και SHA-256)', () => {
+    expect(scanPackFor('win32-x64', 'http://127.0.0.1:9/p.zip')).toEqual({ ...SCAN_PACK, url: 'http://127.0.0.1:9/p.zip' });
+    expect(scanPackFor('linux-x64', 'http://127.0.0.1:9/p.zip')).toBeNull();
+  });
+
+  it('βιβλιοθήκες του αναγνώστη: .node, .so, .so.N, .dylib, μόνο κανονικά αρχεία', () => {
+    const dir = appDir('native');
+    const bin = (p: string) => path.join(dir, 'node_modules', 'onnxruntime-node', 'bin', 'napi-v6', p);
+    const files = [bin('linux/x64/onnxruntime_binding.node'), bin('linux/x64/libonnxruntime.so.1'), bin('linux/x64/libonnxruntime.so'), bin('darwin/arm64/libonnxruntime.1.31.1.dylib')];
+    const other = [bin('win32/x64/onnxruntime.dll'), path.join(dir, 'models', 'det.onnx'), path.join(dir, 'ppocr.json'), path.join(dir, 'notes.so.txt')];
+    for (const f of [...files, ...other]) {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, 'x');
+    }
+    // σύνδεσμος (στο macOS libonnxruntime.1.dylib → libonnxruntime.1.31.1.dylib): έξω· στα Windows χωρίς δικαίωμα συνδέσμων, απλώς λείπει
+    try {
+      fs.symlinkSync('libonnxruntime.1.31.1.dylib', bin('darwin/arm64/libonnxruntime.1.dylib'));
+    } catch {
+      // (Windows χωρίς Developer Mode)
+    }
+    expect(nativeFiles(dir)).toEqual([...files].sort());
+    expect(nativeFiles(path.join(dir, 'missing'))).toEqual([]);
+  });
+
+  it.runIf(process.platform !== 'win32')('Linux / macOS: οι βιβλιοθήκες παίρνουν δικαίωμα εκτέλεσης, τα άλλα αρχεία όχι', () => {
+    const dir = appDir('chmod');
+    const lib = path.join(dir, 'bin', 'onnxruntime_binding.node');
+    const json = path.join(dir, 'ppocr.json');
+    fs.mkdirSync(path.dirname(lib), { recursive: true });
+    fs.writeFileSync(lib, 'x', { mode: 0o644 });
+    fs.writeFileSync(json, '{}', { mode: 0o644 });
+    prepareNative(dir, process.platform);
+    expect(fs.statSync(lib).mode & 0o777).toBe(0o755);
+    expect(fs.statSync(json).mode & 0o777).toBe(0o644);
+  });
+});
+
+describe('API του πακέτου ανά λειτουργικό', () => {
+  const servers: http.Server[] = [];
+  const env = { ppocr: process.env.KNIGHTBASE_PPOCR_DIR, cdn: process.env.KNIGHTBASE_CDN_DIR };
+  beforeAll(() => {
+    // (κανένα εγκατεστημένο πακέτο: άδειοι φάκελοι)
+    process.env.KNIGHTBASE_PPOCR_DIR = appDir('no-ppocr');
+    process.env.KNIGHTBASE_CDN_DIR = appDir('no-cdn');
+  });
+  afterAll(() => {
+    for (const s of servers) s.close();
+    for (const [k, v] of [['KNIGHTBASE_PPOCR_DIR', env.ppocr], ['KNIGHTBASE_CDN_DIR', env.cdn]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  const serve = async (platform: NodeJS.Platform, arch: string) => {
+    const r = new Router();
+    registerScanPack(r, platform, arch);
+    const s = await r.listen(0, '127.0.0.1');
+    servers.push(s);
+    return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  };
+
+  it('χωρίς αρχείο για το λειτουργικό: καθαρή κατάσταση, χωρίς VC++, η λήψη αρνείται χωρίς δίκτυο', async () => {
+    for (const [platform, arch] of [['linux', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64']] as const) {
+      const url = await serve(platform, arch);
+      const info = (await (await fetch(`${url}/api/book/scanpack`)).json()) as Record<string, unknown>;
+      expect(info).toMatchObject({ supported: false, installed: false, target: `${platform}-${arch}`, bytes: 0, vcRedistUrl: null, state: null });
+      const res = await fetch(`${url}/api/book/scanpack/install`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      expect(res.status).toBe(409);
+      const { error } = (await res.json()) as { error: string };
+      expect(error).toContain(`${platform}-${arch}`);
+      expect(error).not.toMatch(/Windows|Visual C\+\+/);
+    }
+  });
+
+  it('Windows x64: όπως πριν (μόνο η κατάσταση, καμία λήψη)', async () => {
+    const url = await serve('win32', 'x64');
+    const info = (await (await fetch(`${url}/api/book/scanpack`)).json()) as Record<string, unknown>;
+    expect(info).toMatchObject({ supported: true, installed: false, target: 'win32-x64', bytes: SCAN_PACK.bytes, vcRedistUrl: VC_REDIST_URL, state: null });
   });
 });

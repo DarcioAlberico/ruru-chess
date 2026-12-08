@@ -37,7 +37,8 @@ export function HelpButton({ canRestartGuide, onRestartGuide, onOpenReleaseNotes
       title: L('Σκακιέρα & πλοήγηση', 'Board & navigation'),
       rows: [
         ['← / →', L('Προηγούμενη / επόμενη κίνηση (σε διακλάδωση: επιλογή βαριάντας)', 'Previous / next move (at a branch: choose variation)')],
-        ['↑ / ↓', L('Αρχή / τέλος παρτίδας', 'Start / end of game')],
+        ['↑ / ↓', L('Πάνω / κάτω σειρά στη σημειογραφία (βαριάντες & γραμμές)', 'Up / down a line in notation (variations & wrapped lines)')],
+        ['Home / End', L('Αρχή / τέλος παρτίδας', 'Start / end of game')],
         ['F', L('Γύρισμα σκακιέρας', 'Flip board')],
         ['Ctrl + Z / Y', L('Αναίρεση / επανάληψη', 'Undo / redo')],
       ],

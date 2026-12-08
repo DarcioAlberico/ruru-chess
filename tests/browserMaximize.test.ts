@@ -91,22 +91,29 @@ describe('παράθυρα μεγιστοποιημένα', () => {
     { targetId: 'T2', url: 'http://127.0.0.1:4747/#closeprompt=xyz' },
   ]);
   let browser: typeof import('../src/server/browser.ts');
-  const oldLocal = process.env.LOCALAPPDATA;
+  const ENV_KEYS = ['HOME', 'USERPROFILE', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME'] as const;
+  const oldEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 
   beforeAll(async () => {
     await new Promise<void>((r) => fake.server.listen(0, '127.0.0.1', r));
     const port = (fake.server.address() as AddressInfo).port;
-    // το προφίλ του browser (DevToolsActivePort) στον προσωρινό φάκελο
-    process.env.LOCALAPPDATA = dir;
-    fs.mkdirSync(path.join(dir, 'KnightBase', 'browser'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'KnightBase', 'browser', 'DevToolsActivePort'), `${port}\n/devtools/browser/test\n`);
+    // το προφίλ του browser (DevToolsActivePort) στον προσωρινό φάκελο, σε κάθε λειτουργικό:
+    // Windows LOCALAPPDATA, Linux XDG_DATA_HOME, macOS ~/Library/Application Support (από το HOME)
+    Object.assign(process.env, { HOME: dir, USERPROFILE: dir, LOCALAPPDATA: dir, XDG_DATA_HOME: dir, XDG_CONFIG_HOME: path.join(dir, '.config') });
+    const { localAppDataDir } = await import('../src/server/rename.ts');
+    const profile = path.join(localAppDataDir(), 'KnightBase', 'browser');
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(path.join(profile, 'DevToolsActivePort'), `${port}\n/devtools/browser/test\n`);
     browser = await import('../src/server/browser.ts');
   });
 
   afterAll(() => {
     fake.server.closeAllConnections();
     fake.server.close();
-    process.env.LOCALAPPDATA = oldLocal;
+    for (const k of ENV_KEYS) {
+      if (oldEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = oldEnv[k];
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

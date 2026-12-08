@@ -36,8 +36,31 @@ describe('βελάκια σε δέντρο PGN', () => {
     expect(pgnStep(d5, 'ArrowUp')).toBe(nf3c5);
     expect(pgnStep(nf3c5, 'ArrowUp')).toBe(e5);
     expect(pgnStep(c5, 'ArrowUp')).toBe(e5);
-    // στην κύρια γραμμή δεν υπάρχει πιο πάνω
+    // στην κύρια γραμμή (και στη ρίζα) δεν υπάρχει πιο πάνω
     expect(pgnStep(e5, 'ArrowUp')).toBe(e5);
+    expect(pgnStep(root, 'ArrowUp')).toBe(root);
+  });
+
+  it('↑ σε βαθιά και διπλά φωλιασμένη βαριάντα: ανεβαίνει διαδοχικά στον κόμβο διακλάδωσης κάθε επιπέδου', () => {
+    const g = parseGames('[Event "?"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 (4... Nc6 5. e3 h6 (5... Ne4 6. Nxe4 dxe4) 6. Bh4 g5) 5. e3 O-O *\n')[0].game;
+    const mainBe7 = g.mainline()[7]; // 4... Be7
+    const nc6 = mainBe7.parent!.children[1]; // 4... Nc6
+    const e3 = nc6.children[0]; // 5. e3
+    const h6 = e3.children[0]; // 5... h6
+    const bh4 = h6.children[0]; // 6. Bh4
+    const g5 = bh4.children[0]; // 6... g5
+    const ne4 = e3.children[1]; // 5... Ne4 (2nd level nested variation)
+    const dxe4 = ne4.children[0].children[0]; // 6... dxe4
+
+    // από απλή βαριάντα (τέλος & μέση) → 4... Be7 στην κύρια γραμμή
+    expect(pgnStep(g5, 'ArrowUp')).toBe(mainBe7);
+    expect(pgnStep(h6, 'ArrowUp')).toBe(mainBe7);
+    // από φωλιασμένη βαριάντα → 1ο ↑ στη γονική βαριάντα (5... h6), 2ο ↑ στην κύρια (4... Be7), 3ο ↑ μένει (κύρια)
+    const up1 = pgnStep(dxe4, 'ArrowUp');
+    expect(up1).toBe(h6);
+    const up2 = pgnStep(up1, 'ArrowUp');
+    expect(up2).toBe(mainBe7);
+    expect(pgnStep(up2, 'ArrowUp')).toBe(mainBe7);
   });
 
   it('η αρχή της πιο εξωτερικής βαριάντας', () => {

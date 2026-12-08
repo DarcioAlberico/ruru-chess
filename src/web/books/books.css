@@ -352,30 +352,74 @@
 /* Λήψη του πακέτου σκαναρισμένων βιβλίων (ScanPack.tsx) */
 .scanpack {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
 .scanpack p {
   margin: 0;
 }
-.scanpack.offer {
-  padding: 10px 12px;
+.scanpack.card {
+  gap: 10px;
+  padding: 15px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  box-shadow: var(--shadow-sm);
+}
+.scanpack.card.offer {
+  border-color: color-mix(in srgb, var(--accent) 56%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel-2));
+}
+.scanpack.done {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border));
   border-radius: var(--r-md);
-  background: var(--panel-2);
+  background: var(--ok-soft);
+}
+.scanpack-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.scanpack-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.scanpack-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.scanpack-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.scanpack-desc {
+  color: var(--text-2);
+  line-height: 1.45;
 }
 .scanpack-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
-.kb-drop .scanpack {
-  justify-items: center;
-  text-align: center;
-}
-.kb-drop .scanpack-row {
-  justify-content: center;
+.scanpack-btn {
+  height: 38px;
+  padding: 0 16px;
+  font-size: var(--fs-md);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 /* (με .scanpack μπροστά: αλλιώς το `.kb-drop p` της περιοχής του PDF κρατά το δικό του χρώμα) */
 .scanpack.ok,
@@ -384,11 +428,18 @@
   align-items: center;
   gap: 6px;
   color: var(--ok-text);
+  font-weight: var(--fw-medium);
 }
 .scanpack .scanpack-error {
   color: var(--danger-text);
 }
+/* εκτός Windows, χωρίς πακέτο για λήψη: ήπια σημείωση */
+.scanpack.muted {
+  color: var(--muted);
+  line-height: 1.45;
+}
 .scanpack .scanpack-note {
+  font-size: var(--fs-micro);
   color: var(--muted);
 }
 .scanpack .scanpack-warn {

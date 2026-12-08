@@ -8,6 +8,10 @@ import { type GameController, useController } from '../gameModel.ts';
 
 export type NotationStyle = 'figurine' | 'letters' | 'greek';
 
+/** Χρωματιστό φόντο πάνω στην κίνηση: !! ! □ ?! ? ?? και (μόνο με ανάλυση) η χαμένη νίκη. */
+export type MoveMark = 'brilliant' | 'good' | 'only' | 'dubious' | 'mistake' | 'blunder' | 'missed';
+const NAG_MARK: Partial<Record<string, MoveMark>> = { brilliant: 'brilliant', good: 'good', dubious: 'dubious', mistake: 'mistake', blunder: 'blunder' };
+
 const FIGURINES: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
 const GREEK: Record<string, string> = { K: 'Ρ', Q: 'Β', R: 'Π', B: 'Α', N: 'Ι' };
 
@@ -26,9 +30,14 @@ interface Props {
   hideFuture?: boolean;
   /** μάθημα: η κύρια γραμμή ως αυτή την ημικίνηση (με τα σχόλια και τις βαριάντες της), η συνέχεια κρυφή */
   revealPly?: number;
+  /** χρόνοι ([%clk]) και αξιολογήσεις ([%eval]) μέσα στο κείμενο (κρυμμένοι μένουν στο tooltip της κίνησης) */
+  showClocks?: boolean;
+  showEvals?: boolean;
+  /** η κατηγορία κάθε κίνησης από την πλήρη ανάλυση (id κόμβου → χρώμα)· χωρίς αυτή, το χρώμα έρχεται από το σύμβολο (NAG) */
+  marks?: ReadonlyMap<number, MoveMark> | null;
 }
 
-export function Notation({ ctrl, style, onMoveContext, onEditComment, hideFuture, revealPly }: Props) {
+export function Notation({ ctrl, style, onMoveContext, onEditComment, hideFuture, revealPly, showClocks = true, showEvals = true, marks }: Props) {
   useController(ctrl);
   const game = ctrl.game;
   const current = ctrl.node;
@@ -63,6 +72,7 @@ export function Notation({ ctrl, style, onMoveContext, onEditComment, hideFuture
     const posNags = n.nags.filter((g) => !isMoveNag(g) && !isPrefixNag(g));
     const preNags = n.nags.filter(isPrefixNag);
     const quality = NAG_QUALITY[qualityNag(n.nags)];
+    const mark = marks?.get(n.id) ?? (quality ? NAG_MARK[quality] : undefined);
     return (
       <Fragment key={n.id}>
         {n.preComment && (
@@ -76,32 +86,35 @@ export function Notation({ ctrl, style, onMoveContext, onEditComment, hideFuture
           </span>
         ))}
         <span
-          className={`move${n === current ? ' current' : ''}${n.isMainline() ? ' main' : ''}${quality ? ` q-${quality}` : ''}`}
+          className={`move${n === current ? ' current' : ''}${n.isMainline() ? ' main' : ''}${quality ? ` q-${quality}` : ''}${mark ? ` mark m-${mark}` : ''}`}
+          data-node-id={n.id}
           onClick={() => ctrl.goTo(n)}
           onContextMenu={(e) => {
             e.preventDefault();
             ctrl.goTo(n);
             onMoveContext?.(n, e.clientX, e.clientY);
           }}
-          title={n.evalText ? `[%eval ${n.evalText}]` : undefined}
+          title={[n.evalText && `[%eval ${n.evalText}]`, n.clock && `⏱ ${n.clock}`].filter(Boolean).join('  ') || undefined}
         >
           {label && <span className="num">{label}</span>}
-          {displaySan(n.san, style)}
-          {moveNags.map((g) => (
-            <span key={g} className="nag">
-              {nagSymbol(g)}
-            </span>
-          ))}
+          <span className="san">
+            {displaySan(n.san, style)}
+            {moveNags.map((g) => (
+              <span key={g} className="nag">
+                {nagSymbol(g)}
+              </span>
+            ))}
+          </span>
         </span>
         {posNags.map((g) => (
           <span key={g} className="nag pos">
             {nagSymbol(g)}
           </span>
         ))}
-        {(n.comment || n.clock || n.evalText) && (
+        {(n.comment || (showClocks && n.clock) || (showEvals && n.evalText)) && (
           <span className="comment" onDoubleClick={() => onEditComment?.(n, false)}>
-            {n.evalText && <span className="eval-tag">{formatEvalTag(n.evalText)}</span>}
-            {n.clock && <span className="clock-tag">⏱ {n.clock}</span>}
+            {showEvals && n.evalText && <span className="eval-tag">{formatEvalTag(n.evalText)}</span>}
+            {showClocks && n.clock && <span className="clock-tag">⏱ {n.clock}</span>}
             {n.comment}
           </span>
         )}{' '}
@@ -201,4 +214,101 @@ function formatEvalTag(e: string): string {
   if (!Number.isFinite(v)) return e;
   const pawns = e.includes(',') ? v / 100 : v;
   return (pawns > 0 ? '+' : '') + pawns.toFixed(2);
+}
+
+export interface MoveBox {
+  node: GameNode;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface VerticalStepResult {
+  node: GameNode;
+  /** Διατηρείται σε συνεχόμενα ↑ / ↓ ώστε να μένουμε στην ίδια οριζόντια στήλη ακόμη κι όταν περνάμε από πιο κοντή σειρά. */
+  goalX: number;
+}
+
+/**
+ * Οπτική πλοήγηση σειρά-σειρά στη σημειογραφία (↓ / ↑):
+ * Μετακινείται στην ακριβώς από κάτω ή από πάνω οπτική σειρά, στην κίνηση που βρίσκεται πιο κοντά στην ίδια
+ * οριζόντια θέση (X), κρατώντας σταθερή στήλη (goalX) σε συνεχόμενα πατήματα. Στην πρώτη / τελευταία σειρά
+ * επιστρέφει null (αρχή και τέλος μένουν στα Home / End).
+ */
+export function pickNotationRowTarget(
+  boxes: readonly MoveBox[],
+  current: GameNode,
+  dir: 1 | -1,
+  goalX?: number,
+): VerticalStepResult | null {
+  if (!boxes.length) return null;
+
+  const rows: Array<{ cy: number; h: number; items: MoveBox[] }> = [];
+  for (const b of boxes) {
+    const cy = (b.top + b.bottom) / 2;
+    const h = Math.max(1, b.bottom - b.top);
+    let row = rows.find((r) => Math.abs(cy - r.cy) <= Math.max(6, Math.min(h, r.h) * 0.5));
+    if (!row) {
+      row = { cy, h, items: [] };
+      rows.push(row);
+    }
+    row.items.push(b);
+  }
+  rows.sort((a, b) => a.cy - b.cy);
+  for (const r of rows) r.items.sort((a, b) => a.left - b.left);
+
+  const rowIdx = rows.findIndex((r) => r.items.some((b) => b.node === current));
+  if (rowIdx < 0) return null;
+  const targetIdx = rowIdx + dir;
+  if (targetIdx < 0 || targetIdx >= rows.length) return null;
+
+  const curRow = rows[rowIdx].items;
+  const targetRow = rows[targetIdx].items;
+  const curBox = curRow.find((b) => b.node === current)!;
+
+  const refX = goalX ?? (curBox.left + curBox.right) / 2;
+  const score = (b: MoveBox) => {
+    const edge = refX < b.left ? b.left - refX : refX > b.right ? refX - b.right : 0;
+    const center = Math.abs((b.left + b.right) / 2 - refX);
+    return [edge, center] as const;
+  };
+  let best = targetRow[0];
+  let [bestEdge, bestCenter] = score(best);
+  for (let i = 1; i < targetRow.length; i++) {
+    const [edge, center] = score(targetRow[i]);
+    if (edge < bestEdge || (edge === bestEdge && center < bestCenter)) {
+      best = targetRow[i];
+      bestEdge = edge;
+      bestCenter = center;
+    }
+  }
+  return { node: best.node, goalX: refX };
+}
+
+/** Μετρά τις ορατές κινήσεις μέσα στο container της σημειογραφίας και επιστρέφει την από πάνω/κάτω κίνηση. */
+export function stepNotationRow(
+  container: HTMLElement | null,
+  root: GameNode,
+  current: GameNode,
+  dir: 1 | -1,
+  goalX?: number,
+): VerticalStepResult | null {
+  if (!container || current.isRoot) return null;
+  const byId = new Map<number, GameNode>();
+  const stack: GameNode[] = [...root.children];
+  while (stack.length) {
+    const n = stack.pop()!;
+    byId.set(n.id, n);
+    for (const c of n.children) stack.push(c);
+  }
+  const boxes: MoveBox[] = [];
+  for (const el of container.querySelectorAll<HTMLElement>('.move[data-node-id]')) {
+    const node = byId.get(Number(el.dataset.nodeId));
+    if (!node) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    boxes.push({ node, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+  }
+  return pickNotationRowTarget(boxes, current, dir, goalX);
 }

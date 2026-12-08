@@ -62,6 +62,8 @@ export interface EngineConfig {
   human?: { elo: number };
   /** η Leela (Lc0 με κανονικό δίκτυο) */
   leela?: boolean;
+  /** το build του Stockfish (π.χ. «BMI2 / AVX2»), μόνο για εμφάνιση */
+  build?: string;
 }
 
 export interface Settings {
@@ -151,7 +153,7 @@ export class Library {
       databasesDir: defaultDatabasesDir(),
       engines: [],
       defaultEngine: null,
-      boardTheme: 'classic',
+      boardTheme: 'wood-grain',
       pieceSet: 'cburnett',
       showCoordinates: true,
       animationMs: 150,

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { findDiagramNet, readDiagrams } from '../src/server/books/diagramnet.ts';
-import { netPlacement } from '../src/server/books/netorient.ts';
+import { netPlacement, pickNetBoard } from '../src/server/books/netorient.ts';
 import { placements, type BookBoards } from '../src/server/books/pieces.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-cdn-'));
@@ -72,5 +72,65 @@ describe('προσανατολισμός των θέσεων του πακέτο
     const grid = ['RNBKQBNR', 'PPP.PPPP', '........', '...P....', '...p....', '........', 'ppp.pppp', 'rnbkqbnr'];
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR';
     expect(netPlacement({ grid, orientation: 'black', orientationSource: 'pawns', placement: fen })).toBe(fen);
+  });
+});
+
+describe('επιλογή ανάμεσα σε αυτόματο πλέγμα και δοσμένο πλέγμα βάσει πληρότητας', () => {
+  const occOf = (pl: string): boolean[] =>
+    pl
+      .replace(/\//g, '')
+      .replace(/[1-8]/g, (d) => '.'.repeat(Number(d)))
+      .split('')
+      .map((c) => c !== '.');
+
+  const full = 'r1bqkbnr/pp3ppp/2np4/1N2p3/4PB2/8/PPP2PPP/RN1QKB1R';
+  const drop5 = 'r1bqkbn1/1p3p1p/2n5/1N6/4PB2/8/PPP2PPP/RN1QKB1R';
+  const extra3 = 'r1bqkbnr/pp3ppp/2np4/1N2p3/4PB2/1P1P1P2/PPP2PPP/RN1QKB1R';
+  const noBlackKing = 'r1bq1bnr/pp3ppp/2np4/1N2p3/4PB2/8/PPP2PPP/RN1QKB1R';
+  const occFull = occOf(full);
+
+  it('προτιμά το δοσμένο πλέγμα όταν το αυτόματο χάνει κατειλημμένα τετράγωνα, ακόμα και με ελαφρώς υψηλότερη βεβαιότητα', () => {
+    const picked = pickNetBoard({ placement: drop5, confidence: 0.65 }, { placement: full, confidence: 0.64 }, occFull);
+    expect(picked?.placement).toBe(full);
+  });
+
+  it('κρατά το αυτόματο όταν το δοσμένο πλέγμα χάνει κομμάτια', () => {
+    const picked = pickNetBoard({ placement: full, confidence: 0.61 }, { placement: drop5, confidence: 0.85 }, occFull);
+    expect(picked?.placement).toBe(full);
+  });
+
+  it('τιμωρεί και τα επιπλέον ψευδή κομμάτια σε άδεια τετράγωνα', () => {
+    // το grid βάζει 3 ψευδή κομμάτια σε άδεια τετράγωνα (err=3) έναντι 0 του auto
+    const picked = pickNetBoard({ placement: full, confidence: 0.55 }, { placement: extra3, confidence: 0.95 }, occFull);
+    expect(picked?.placement).toBe(full);
+  });
+
+  it('προηγείται η έγκυρη θέση (validPlacement) έναντι άκυρης με καλύτερη πληρότητα', () => {
+    const occMissingKing = occOf(noBlackKing);
+    const picked = pickNetBoard({ placement: noBlackKing, confidence: 0.95 }, { placement: full, confidence: 0.6 }, occMissingKing);
+    expect(picked?.placement).toBe(full);
+  });
+
+  it('σε ίσο σφάλμα πληρότητας αποφασίζει η βεβαιότητα, με προεπιλογή το αυτόματο σε απόλυτη ισοπαλία', () => {
+    const alt = 'r1bQkbnr/pp3ppp/2np4/1N2p3/4PB2/8/PPP2PPP/RN1qKB1R';
+    expect(pickNetBoard({ placement: alt, confidence: 0.52 }, { placement: full, confidence: 0.55 }, occFull)?.placement).toBe(full);
+    expect(pickNetBoard({ placement: full, confidence: 0.83 }, { placement: alt, confidence: 0.63 }, occFull)?.placement).toBe(full);
+    expect(pickNetBoard({ placement: alt, confidence: 0.7 }, { placement: full, confidence: 0.7 }, occFull)?.placement).toBe(alt);
+  });
+
+  it('διάγραμμα από την πλευρά των Μαύρων (180°): συγκρίνει στη σειρά της εικόνας', () => {
+    const occFlipped = [...occFull].reverse();
+    const picked = pickNetBoard(
+      { placement: drop5, confidence: 0.8, orientation: 'black' },
+      { placement: full, confidence: 0.7, orientation: 'black' },
+      occFlipped,
+    );
+    expect(picked?.placement).toBe(full);
+  });
+
+  it('όταν λείπει ο ένας υποψήφιος επιστρέφει τον άλλον (ή null αν λείπουν και οι δύο)', () => {
+    expect(pickNetBoard(null, { placement: full, confidence: 0.5 }, occFull)?.placement).toBe(full);
+    expect(pickNetBoard({ placement: full, confidence: 0.5 }, null, occFull)?.placement).toBe(full);
+    expect(pickNetBoard(null, null, occFull)).toBeNull();
   });
 });

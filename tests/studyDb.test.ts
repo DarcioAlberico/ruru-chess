@@ -59,9 +59,11 @@ describe('Βάση μελέτης: Event', () => {
     vi.stubGlobal('document', { documentElement: {} });
     setLanguage('en');
     expect(bookEvent('Endgames.PDF', 45)).toBe('Endgames · p. 45');
+    expect(bookEvent('Endgames.epub', 12)).toBe('Endgames · p. 12');
     setLanguage('el');
     const ev = bookEvent('Endgames.pdf', 45);
     expect(ev).toBe('Endgames · σ. 45');
+    expect(bookEvent('Endgames.EPUB', 12)).toBe('Endgames · σ. 12');
     expect(withEvent({ Event: '?', White: 'A' }, ev)).toEqual({ Event: ev, White: 'A' });
     expect(withEvent({}, ev).Event).toBe(ev);
     expect(withEvent({ Event: 'Κεφάλαιο 3' }, ev).Event).toBe('Κεφάλαιο 3');

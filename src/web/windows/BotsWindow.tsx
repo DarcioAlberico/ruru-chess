@@ -1,7 +1,7 @@
 /**
  * Καρτέλα «Παίξε με bots»: η σκάλα των αντιπάλων (από τον αρχάριο ως τη μηχανή στο φουλ), οι επιλογές
  * (χρώμα, ρολόι, βοήθειες) και η παρτίδα με το bot μέσα στην καρτέλα· στο τέλος ανάλυση, ρεβάνς ή ο
- * επόμενος αντίπαλος. Τα bots και η λογική τους είναι από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0).
+ * επόμενος αντίπαλος.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowRight, Bot, FlipVertical2, RotateCcw, Settings as SettingsIcon, Swords, Trophy } from 'lucide-react';

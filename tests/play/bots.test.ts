@@ -1,4 +1,4 @@
-/** Παιχνίδι με bots: επιλογή κίνησης ανά στυλ, βιβλίο, ισοπαλία, αποτελέσματα, επανάληψη (μερικά από το RealChessBase). */
+/** Παιχνίδι με bots: επιλογή κίνησης ανά στυλ, βιβλίο, ισοπαλία, αποτελέσματα, επανάληψη. */
 import { describe, expect, it } from 'vitest';
 import { Position, START_FEN } from '../../src/core/chess.ts';
 import { ENGINE_BOTS, acceptsDraw, addOutcome, avoidRepetition, chooseBotMove, lineScore, outcomeFor, pickBookMove, repetitions, thinkMs, thinkStyle, weighted } from '../../src/web/play/bots.ts';

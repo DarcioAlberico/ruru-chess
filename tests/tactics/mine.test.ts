@@ -16,7 +16,7 @@ const CARD: OwnMistake = {
   pre: true,
   themes: ['opening', 'defensiveMove'],
   rating: 1586,
-  meta: { kind: 'mistake', white: 'kostas_thess', black: 'lazaros1', playedSan: 'Nf6', cls: 'blunder' },
+  meta: { kind: 'mistake', white: 'player_w', black: 'player_b', playedSan: 'Nf6', cls: 'blunder' },
 };
 
 describe('Τα λάθη μου', () => {
@@ -48,7 +48,7 @@ describe('Τα λάθη μου', () => {
     expect(pj.pre).toBe(true);
     expect(pj.color).toBe('black');
     expect(pj.themes.map((t) => t.key)).toContain('opening');
-    expect((pj.meta as { black: string }).black).toBe('lazaros1');
+    expect((pj.meta as { black: string }).black).toBe('player_b');
     // η τράπουλα: δεν σβήνεται, και δίνει τις κάρτες για επανάληψη
     const deck = svc.mistakesDeck();
     expect(res.deck).toBe(deck);

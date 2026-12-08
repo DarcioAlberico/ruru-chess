@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { analyseLine, isDotLine, moveDots, type Box, type Cand, type PLine, type RecChar } from './figurines.ts';
+import { analyseLine, isDotLine, moveDots, V, type Box, type Cand, type PLine, type RecChar } from './figurines.ts';
 import { resize, type Gray } from './vision.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -23,6 +23,7 @@ interface Init {
   det: string;
   rec: string;
   dict: string;
+  fig?: string;
   threads: number;
   /** η μεγαλύτερη πλευρά της εικόνας στον εντοπισμό γραμμών */
   detSide: number;
@@ -169,14 +170,51 @@ async function readLine(ort: Ort, s: Ort, dict: string[], img: Gray): Promise<Re
 let ort: Ort = null;
 let det: Ort = null;
 let rec: Ort = null;
+let fig: Ort = null;
 let dict: string[] = [];
 let detSide = 1600;
+
+/** Ομαδική ταξινόμηση όλων των υποψήφιων συμβόλων της σελίδας σε μία κλήση ONNX (`[N,1,32,32]` -> softmax `[N,6]`). */
+async function classifyCands(o: Ort, s: Ort, cands: Cand[]): Promise<void> {
+  const n = cands.length;
+  if (!n) return;
+  const side = V * V;
+  const data = new Float32Array(n * side);
+  for (let i = 0; i < n; i++) {
+    const src = cands[i].raw ?? cands[i].vec;
+    const off = i * side;
+    for (let j = 0; j < side; j++) data[off + j] = (255 - src[j]) / 255;
+  }
+  const out = await s.run({ [s.inputNames[0]]: new o.Tensor('float32', data, [n, 1, V, V]) });
+  const logits = out[s.outputNames[0]].data as Float32Array;
+  for (let i = 0; i < n; i++) {
+    const off = i * 6;
+    let mx = -Infinity;
+    for (let k = 0; k < 6; k++) if (logits[off + k] > mx) mx = logits[off + k];
+    const probs = new Float32Array(6);
+    let sum = 0;
+    for (let k = 0; k < 6; k++) {
+      probs[k] = Math.exp(logits[off + k] - mx);
+      sum += probs[k];
+    }
+    for (let k = 0; k < 6; k++) probs[k] /= sum;
+    cands[i].probs = probs;
+  }
+}
 
 async function init(m: Init): Promise<void> {
   ort = createRequire(import.meta.url)(m.runtime);
   const opts = { intraOpNumThreads: m.threads, interOpNumThreads: 1, logSeverityLevel: 3 };
   det = await ort.InferenceSession.create(m.det, opts);
   rec = await ort.InferenceSession.create(m.rec, opts);
+  fig = null;
+  if (m.fig && fs.existsSync(m.fig)) {
+    try {
+      fig = await ort.InferenceSession.create(m.fig, opts);
+    } catch {
+      fig = null;
+    }
+  }
   dict = loadDict(m.dict);
   detSide = m.detSide;
 }
@@ -195,6 +233,9 @@ async function readPage(page: number, img: Gray): Promise<{ lines: PLine[]; cand
     lines.push(res.l);
     cands.push(...res.cands);
   }
+  if (fig && cands.length) await classifyCands(ort, fig, cands);
+  // το unblurred patch χρειάζεται μόνο στον ταξινομητή· δεν περνά στο IPC
+  for (const c of cands) delete c.raw;
   // και όσες δεν βρήκε καθόλου ο εντοπισμός
   lines.push(...moveDots(img, lines, page));
   return { lines, cands };

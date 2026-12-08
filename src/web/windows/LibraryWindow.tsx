@@ -12,7 +12,7 @@ import { newTabId, reportError, useApp } from '../store.ts';
 import { ContextMenu, Dialog, Field, Progress, type MenuItem } from '../components/ui.tsx';
 import { BookDialog, ImproveDialog, ReferenceDownload, UnannotateDialog } from '../components/DbTools.tsx';
 import { SupportButton, UpdateBanner } from '../components/About.tsx';
-import { BOARD_THEMES, pieceUrl } from '../components/Board.tsx';
+import { BOARD_THEMES, DEFAULT_BOARD_THEME, pieceUrl } from '../components/Board.tsx';
 import { BIG_DB, LIB_FILTERS, LIB_SORTS, RECENT_DAYS, dbBadges, inFilter, visibleDbs, type BadgeKind, type LibFilter, type LibSort } from '../libraryView.ts';
 import { useLastStudy } from '../study.ts';
 import { LibraryPreview } from './LibraryPreview.tsx';
@@ -21,6 +21,7 @@ import { setUiLater } from '../tactics/store.ts';
 import { FriendsPanel } from '../social/FriendsPanel.tsx';
 import { openSend } from '../social/social.ts';
 import { SOCIAL } from '../../core/features.ts';
+import { MyGamesSyncButton } from '../components/MyGamesSyncButton.tsx';
 
 interface FsEntry {
   name: string;
@@ -81,7 +82,7 @@ interface LibraryPrefs {
 /** Μικρή σκακιέρα με την αρχική θέση, στα χρώματα και τα κομμάτια των ρυθμίσεων (το κουμπί «Σκακιέρα»). */
 function BoardThumb() {
   const settings = useApp((st) => st.settings);
-  const theme = BOARD_THEMES[settings?.boardTheme ?? 'classic'] ?? BOARD_THEMES.classic;
+  const theme = BOARD_THEMES[settings?.boardTheme ?? DEFAULT_BOARD_THEME] ?? BOARD_THEMES[DEFAULT_BOARD_THEME];
   const set = settings?.pieceSet ?? 'cburnett';
   const cells: Array<{ key: string; dark: boolean; piece: number }> = [];
   START_FEN.split(' ')[0]
@@ -471,6 +472,7 @@ export function LibraryWindow() {
                     </div>
                   )}
                   {job && <JobLine job={job as JobInfo} />}
+                  {db.kind === 'mygames' && <MyGamesSyncButton short />}
                 </div>
                 <div className="db-actions">
                   <div className="db-actions-top">

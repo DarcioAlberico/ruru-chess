@@ -113,12 +113,16 @@ export function useLive(src: LiveSource | undefined, ctrl: GameController): { st
   useEffect(() => {
     if (!src) return;
     setState((s) => ({ clocks: null, at: 0, plies: 0, ...s, status: 'connecting', error: undefined }));
-    const qs = new URLSearchParams({ game: src.game, ...(src.round ? { round: src.round } : {}) });
+    // (από το «Ξανά» / «Ανανέωση»: και νέα σύνδεση του server με το Lichess, αν η ροή του είχε παγώσει)
+    const qs = new URLSearchParams({ game: src.game, ...(src.round ? { round: src.round } : {}), ...(seq ? { fresh: '1' } : {}) });
     const es = new EventSource(`/api/watch/live?${qs}`);
     es.addEventListener('game', (ev) => {
       const snap = JSON.parse((ev as MessageEvent<string>).data) as { pgn: string; ended: boolean; at: number };
       const parsed = parseGames(snap.pgn)[0];
       if (!parsed) return;
+      // (χωρίς καμία κίνηση ενώ η σκακιέρα έχει ήδη live κινήσεις: σύνδεση που δεν έφερε τίποτα· αλλιώς το τέλος της live
+      // γραμμής γινόταν η αρχική θέση και η σκακιέρα δεν ακολουθούσε πια τις νέες κινήσεις)
+      if (!parsed.game.root.children.length && end.current && !end.current.isRoot) return;
       const first = !end.current;
       const prevPly = end.current?.ply ?? 0;
       const atEnd = first || ctrl.node === mainAt(ctrl, prevPly) || following();

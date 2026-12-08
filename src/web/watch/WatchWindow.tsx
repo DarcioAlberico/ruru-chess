@@ -244,7 +244,7 @@ export function WatchWindow({ active }: { active: boolean }) {
                                           )}
                                         </span>
                                         <span className="watch-mini">
-                                          <Board fen={g.fen ?? START_FEN} orientation="white" movable="none" lastMove={uciMove(g.lastMove)} theme={bs.theme} pieceSet={bs.pieceSet} coordinates={false} animationMs={0} />
+                                          <Board fen={g.fen ?? START_FEN} orientation="white" movable="none" lastMove={uciMove(g.lastMove)} theme={bs.theme} pieceSet={bs.pieceSet} coordinates={false} animationMs={0} frame={false} />
                                         </span>
                                         <span className="watch-gp">
                                           <span className="watch-no" />

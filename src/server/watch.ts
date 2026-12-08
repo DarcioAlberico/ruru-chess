@@ -10,7 +10,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import type { ServerResponse } from 'node:http';
 import { LichessGameFeed, broadcastGameId, splitPgnStream } from '../core/live.ts';
 import { parseHeaderBlock } from '../core/pgn.ts';
@@ -18,6 +17,7 @@ import { HANDLED, type Router } from './http.ts';
 import { HttpError, type Library } from './library.ts';
 import { APP_DIR } from './paths.ts';
 import { VERSION } from './about.ts';
+import { openExternal } from './window.ts';
 
 const LICHESS = 'https://lichess.org';
 const UA = `RuruChess/${VERSION} (local chess app)`;
@@ -263,15 +263,46 @@ interface Feed {
   done: boolean;
   abort: AbortController;
   closeTimer: NodeJS.Timeout | null;
+  /** πόσες φορές άλλαξε κάποια παρτίδα (σύνδεση που έφερε κάτι καινούργιο δεν είναι αποτυχία) */
+  updates: number;
+  /** η τρέχουσα σύνδεση με το Lichess (για το «Ανανέωση»: νέα σύνδεση αμέσως, `restartFeed`) */
+  conn: { abort: AbortController; at: number } | null;
 }
 
 const feeds = new Map<string, Feed>();
+
+/** Σύνδεση χωρίς κανένα δεδομένο τόσο χρόνο: «πάγωσε» σιωπηλά και ανοίγει νέα (σε γύρο broadcast περνούν λεπτά χωρίς κίνηση). */
+const GAME_IDLE_MS = 90_000;
+const ROUND_IDLE_MS = 5 * 60_000;
+/** σύνδεση που κράτησε τόσο ήταν υγιής, όπως κι αν έκλεισε: δεν μετρά στις αποτυχίες */
+const HEALTHY_MS = 60_000;
 
 function publish(feed: Feed, snap: Snapshot): void {
   const old = feed.games.get(snap.id);
   if (old && old.pgn === snap.pgn && old.ended === snap.ended) return;
   feed.games.set(snap.id, snap);
+  feed.updates++;
   for (const [send, want] of feed.subs) if (want === snap.id) send('game', snap);
+}
+
+/** Νέα σύνδεση μιας ροής με το Lichess, με δικό της AbortController για το «Ανανέωση». */
+function connect(feed: Feed) {
+  const abort = new AbortController();
+  const conn = { abort, at: Date.now() };
+  feed.conn = conn;
+  return { ...conn, signal: AbortSignal.any([feed.abort.signal, abort.signal]), updates: feed.updates, kicked: () => abort.signal.aborted };
+}
+
+/**
+ * Μετά από σύνδεση που έκλεισε χωρίς να τελειώσει η παρτίδα: πόσες σύντομες στη σειρά (κάτω από `HEALTHY_MS`, χωρίς
+ * τίποτα καινούργιο και όχι από το «Ανανέωση»). Πάρα πολλές: η ροή σταματά με «fail», όχι σιωπηλά.
+ */
+const quickAgain = (feed: Feed, c: ReturnType<typeof connect>, quick: number): number =>
+  c.kicked() || feed.updates > c.updates || Date.now() - c.at >= HEALTHY_MS ? 0 : quick + 1;
+
+/** «Ανανέωση» από τη live μπάρα: νέα σύνδεση με το Lichess τώρα, για όλα τα παράθυρα της ροής (όχι πιο συχνά από 5″). */
+function restartFeed(feed: Feed): void {
+  if (!feed.done && feed.conn && Date.now() - feed.conn.at > 5000) feed.conn.abort.abort();
 }
 
 function fail(feed: Feed, code: string): void {
@@ -291,17 +322,29 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
   });
 
-/** Διαβάζει το σώμα κομμάτι κομμάτι· `onText` για κάθε κομμάτι κειμένου, 'stop' για διακοπή. */
-async function readText(res: Response, onText: (s: string) => void | 'stop'): Promise<void> {
+/**
+ * Διαβάζει το σώμα κομμάτι κομμάτι· `onText` για κάθε κομμάτι κειμένου, 'stop' για διακοπή. `idleMs`: χωρίς κανένα
+ * κομμάτι τόσο χρόνο, τέλος (η σύνδεση πάγωσε σιωπηλά: ο καλών ανοίγει νέα).
+ */
+export async function readText(res: Response, onText: (s: string) => void | 'stop', idleMs = 0): Promise<void> {
   const reader = res.body!.getReader();
   const dec = new TextDecoder();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return;
-    if (onText(dec.decode(value, { stream: true })) === 'stop') {
-      reader.cancel().catch(() => {});
-      return;
+  let idle: NodeJS.Timeout | undefined;
+  try {
+    for (;;) {
+      if (idleMs) {
+        clearTimeout(idle);
+        idle = setTimeout(() => reader.cancel().catch(() => {}), idleMs);
+      }
+      const { done, value } = await reader.read();
+      if (done) return;
+      if (onText(dec.decode(value, { stream: true })) === 'stop') {
+        reader.cancel().catch(() => {});
+        return;
+      }
     }
+  } finally {
+    clearTimeout(idle);
   }
 }
 
@@ -315,54 +358,71 @@ async function runGame(feed: Feed, id: string): Promise<void> {
   } catch (e) {
     if (codeOf(e) === 'notfound') return fail(feed, 'notfound');
   }
-  for (let attempt = 0; attempt < 4 && !signal.aborted; attempt++) {
+  // νέα σύνδεση όσο η παρτίδα δεν τελείωσε (το Lichess κλείνει πότε πότε τη ροή, ή παγώνει)· σταματά με «fail» μετά από
+  // 4 σύντομες συνδέσεις στη σειρά (παλιότερα: μετά από 4 συνδέσεις συνολικά, σιωπηλά, και η σκακιέρα έμενε «LIVE»)
+  let quick = 0;
+  while (!signal.aborted) {
     // κάθε σύνδεση ξαναστέλνει όλη την παρτίδα: νέα κατάσταση από την αρχή
     const lf = new LichessGameFeed(headers);
+    let got = false;
     let timer: NodeJS.Timeout | null = null;
     const emit = () => {
       if (timer) clearTimeout(timer);
       timer = null;
       publish(feed, { id, pgn: lf.pgn(), ended: lf.ended, at: Date.now() });
     };
-    let res: Response;
+    const conn = connect(feed);
+    let res: Response | null = null;
     try {
-      res = await fetch(`${LICHESS}/api/stream/game/${id}`, { headers: lichessHeaders('application/x-ndjson'), signal });
+      res = await fetch(`${LICHESS}/api/stream/game/${id}`, { headers: lichessHeaders('application/x-ndjson'), signal: conn.signal });
       check(res);
     } catch (e) {
       if (signal.aborted) return;
-      return fail(feed, codeOf(e));
+      if (!conn.kicked()) return fail(feed, codeOf(e));
+      res = null;
     }
     let buf = '';
     let resync = false;
     try {
-      await readText(res, (s) => {
-        buf += s;
-        let i: number;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i).trim();
-          buf = buf.slice(i + 1);
-          if (!line) continue;
-          let msg: Record<string, unknown>;
-          try {
-            msg = JSON.parse(line) as Record<string, unknown>;
-          } catch {
-            continue;
-          }
-          const r = lf.push(msg);
-          if (r === 'resync') {
-            resync = true;
-            return 'stop';
-          }
-          // στην αρχή έρχεται όλη η παρτίδα μαζί: ένα μήνυμα προς τα παράθυρα ανά 150 ms
-          if (r) timer ??= setTimeout(emit, 150);
-        }
-      });
+      if (res)
+        await readText(
+          res,
+          (s) => {
+            buf += s;
+            let i: number;
+            while ((i = buf.indexOf('\n')) >= 0) {
+              const line = buf.slice(0, i).trim();
+              buf = buf.slice(i + 1);
+              if (!line) continue;
+              let msg: Record<string, unknown>;
+              try {
+                msg = JSON.parse(line) as Record<string, unknown>;
+              } catch {
+                continue;
+              }
+              const r = lf.push(msg);
+              if (r === 'resync') {
+                resync = true;
+                return 'stop';
+              }
+              // στην αρχή έρχεται όλη η παρτίδα μαζί: ένα μήνυμα προς τα παράθυρα ανά 150 ms
+              if (r) {
+                got = true;
+                timer ??= setTimeout(emit, 150);
+              }
+            }
+          },
+          GAME_IDLE_MS,
+        );
     } catch {
       if (signal.aborted) return;
     }
-    emit();
+    // (σύνδεση που δεν έφερε τίποτα: όχι κενή παρτίδα προς τα παράθυρα)
+    if (got) emit();
     if (lf.ended) break;
-    await sleep(resync ? 1000 : 3000, signal);
+    quick = quickAgain(feed, conn, quick);
+    if (quick >= 4) return fail(feed, 'net');
+    await sleep(conn.kicked() ? 0 : resync ? 1000 : 3000, signal);
   }
   feed.done = true;
 }
@@ -379,45 +439,59 @@ async function runRound(feed: Feed, round: string): Promise<void> {
   } catch {
     /* χωρίς thinkTime: το ρολόι μετρά από τώρα */
   }
-  for (let attempt = 0; attempt < 30 && !signal.aborted; attempt++) {
-    let res: Response;
+  // όπως στη `runGame`: νέα σύνδεση όσο ο γύρος δεν τελείωσε, «fail» μετά από 8 σύντομες στη σειρά (όχι σιωπηλά)
+  let quick = 0;
+  while (!signal.aborted) {
+    const conn = connect(feed);
+    let res: Response | null = null;
     try {
-      res = await fetch(`${LICHESS}/api/stream/broadcast/round/${round}.pgn?clocks=true&comments=false`, { headers: lichessHeaders('application/x-chess-pgn'), signal });
+      res = await fetch(`${LICHESS}/api/stream/broadcast/round/${round}.pgn?clocks=true&comments=false`, { headers: lichessHeaders('application/x-chess-pgn'), signal: conn.signal });
       check(res);
     } catch (e) {
       if (signal.aborted) return;
-      return fail(feed, codeOf(e));
+      if (!conn.kicked()) return fail(feed, codeOf(e));
+      res = null;
     }
     let buf = '';
     try {
-      await readText(res, (s) => {
-        const { games, rest } = splitPgnStream(buf + s);
-        buf = rest;
-        for (const g of games) {
-          const id = broadcastGameId(g);
-          if (!id) continue;
-          // η πρώτη φορά (όλος ο γύρος μαζί): ο χρόνος σκέψης ως τώρα· μετά, κάθε νέα κίνηση έγινε μόλις τώρα
-          const t = feed.games.has(id) ? 0 : (think.get(id) ?? 0);
-          think.delete(id);
-          publish(feed, { id, pgn: g, ended: !/\[Result "\*"\]/.test(g), at: Date.now() - t * 1000 });
-        }
-      });
+      if (res)
+        await readText(
+          res,
+          (s) => {
+            const { games, rest } = splitPgnStream(buf + s);
+            buf = rest;
+            for (const g of games) {
+              const id = broadcastGameId(g);
+              if (!id) continue;
+              // η πρώτη φορά (όλος ο γύρος μαζί): ο χρόνος σκέψης ως τώρα· μετά, κάθε νέα κίνηση έγινε μόλις τώρα
+              const t = feed.games.has(id) ? 0 : (think.get(id) ?? 0);
+              think.delete(id);
+              publish(feed, { id, pgn: g, ended: !/\[Result "\*"\]/.test(g), at: Date.now() - t * 1000 });
+            }
+          },
+          ROUND_IDLE_MS,
+        );
     } catch {
       if (signal.aborted) return;
     }
     const all = [...feed.games.values()];
     if (all.length && all.every((g) => g.ended)) break;
-    await sleep(15_000, signal);
+    quick = quickAgain(feed, conn, quick);
+    if (quick >= 8) return fail(feed, 'net');
+    await sleep(conn.kicked() ? 0 : 15_000, signal);
   }
   feed.done = true;
 }
 
 function openFeed(key: string, start: (f: Feed) => Promise<void>): Feed | null {
   const old = feeds.get(key);
-  if (old && !old.error) return old;
+  // η ίδια ροή όσο τρέχει, ή αν τελείωσαν όλες οι παρτίδες της· όχι ροή που σταμάτησε χωρίς να τελειώσουν (αλλιώς
+  // το «Ξανά» και το ξανά-άνοιγμα της σκακιέρας έπαιρναν την ίδια «νεκρή» ροή ως την επανεκκίνηση της εφαρμογής)
+  const finished = (f: Feed) => f.games.size > 0 && [...f.games.values()].every((g) => g.ended);
+  if (old && !old.error && (!old.done || finished(old))) return old;
   if (old) closeFeed(old);
   if ([...feeds.values()].filter((f) => !f.done).length >= MAX_STREAMS) return null;
-  const feed: Feed = { key, subs: new Map(), games: new Map(), error: null, done: false, abort: new AbortController(), closeTimer: null };
+  const feed: Feed = { key, subs: new Map(), games: new Map(), error: null, done: false, abort: new AbortController(), closeTimer: null, updates: 0, conn: null };
   feeds.set(key, feed);
   start(feed).catch(() => fail(feed, 'net'));
   return feed;
@@ -506,8 +580,8 @@ export function registerWatch(r: Router, lib: Library): void {
         scope: 'study:read',
         state,
       }).toString();
-    // στον προεπιλεγμένο browser: το explorer.exe ανοίγει φάκελο όταν το link έχει «?…&…=» (κόμματα/ίσον ως διακόπτες)
-    spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
+    // στον browser του χρήστη (με Electron μέσω του Electron, ώστε να έρθει μπροστά· βλ. window.ts)
+    openExternal(url);
     return { url };
   });
 
@@ -657,6 +731,8 @@ export function registerWatch(r: Router, lib: Library): void {
       res.end();
       return HANDLED;
     }
+    // «Ανανέωση» της live μπάρας (`fresh=1`): και νέα σύνδεση με το Lichess, αν η ροή τρέχει ήδη
+    if (req.query.get('fresh') === '1') restartFeed(feed);
     feed.subs.set(send, game);
     if (feed.closeTimer) clearTimeout(feed.closeTimer);
     feed.closeTimer = null;

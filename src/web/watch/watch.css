@@ -405,6 +405,20 @@
   align-items: center;
   gap: 5px;
 }
+/* «Ανανέωση σύνδεσης»: διακριτικό, μόνο το εικονίδιο */
+.mode-banner.live button.live-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.mode-banner.live button.live-refresh:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
 
 /* live: μπάρες παικτών πάνω και κάτω από τη σκακιέρα (όνομα και ρολόι στη μεριά του χρώματός τους) */
 .live-bar {

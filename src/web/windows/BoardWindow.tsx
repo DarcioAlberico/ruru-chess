@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, FlipVertical2, FilePlus2, Save, Grid3x3, Pencil, ClipboardPaste,
   Cpu, GraduationCap, Bot, Undo2, Redo2, MoreHorizontal, SkipBack, SkipForward, LayoutPanelLeft, Radio,
-  ChevronDown, Database, Highlighter, List, MoveUpRight, Plus, Tv, FileText,
+  ChevronDown, Database, Highlighter, List, MoveUpRight, Plus, Tv, FileText, RefreshCw, ScanSearch, Target, Timer,
 } from 'lucide-react';
 import { ShareHost, type ShareStart } from '../share/ShareHost.tsx';
 import { VideoEmbed } from '../components/VideoEmbed.tsx';
@@ -22,20 +22,23 @@ import { writeGame } from '../../core/pgn.ts';
 import { rememberStudy, type StudyRecord } from '../study.ts';
 import { MENU_NAGS, NAG_GROUPS, NAG_NAMES, isNagTextPrefix, nagGroup, nagSymbol, qualityNag, sameNag, textToNag } from '../../core/nag.ts';
 import { api, type PvLine } from '../api.ts';
-import { L } from '../i18n.ts';
+import { L, language } from '../i18n.ts';
 import { controllerFor, dropController, GameController, useController, useMoveSounds } from '../gameModel.ts';
 import { newTabId, reportError, useApp, type Tab } from '../store.ts';
 import { Board } from '../components/Board.tsx';
-import { Notation, displaySan, type NotationStyle } from '../components/Notation.tsx';
+import { Notation, displaySan, stepNotationRow, type MoveMark, type NotationStyle } from '../components/Notation.tsx';
 import { EnginePanel, EvalBar } from '../components/EnginePanel.tsx';
 import { TreePanel } from '../components/TreePanel.tsx';
 import { EvalGraph, type EvalPoint } from '../components/EvalGraph.tsx';
 import { ContextMenu, WinDialog, type MenuItem } from '../components/ui.tsx';
 import { openDbWith } from '../components/QuickSearch.tsx';
 import { PAWN_MODE_LABELS } from '../components/SearchDialog.tsx';
-import { CommentDialog, FullAnalysisDialog, HeaderDialog, NagPalette, NoveltyDialog, PlayDialog, RepertoireAddDialog, SaveDialog, SetupDialog, SummaryDialog, setupProblem, type PlaySettings } from '../components/GameDialogs.tsx';
+import { CommentDialog, HeaderDialog, NagPalette, NoveltyDialog, PlayDialog, RepertoireAddDialog, SaveDialog, SetupDialog, setupProblem, type PlaySettings } from '../components/GameDialogs.tsx';
+import { ReviewPanel, gameKey, moveText, useFullAnalysis } from '../components/ReviewPanel.tsx';
+import { RuruCard } from '../components/RuruCard.tsx';
+import type { GameEval } from '../annotate.ts';
 import { openingAt, useEcoBook } from '../eco.ts';
-import type { PlayerSummary } from '../annotate.ts';
+import { practiceItems, winningChances, type GameReview } from '../../core/review.ts';
 import { printGame, printScoresheet } from '../print.ts';
 import { OpeningReportDialog } from '../components/OpeningReport.tsx';
 
@@ -48,6 +51,29 @@ function parseEvalText(e: string): EvalPoint | null {
   if (!Number.isFinite(v)) return null;
   return { cp: e.includes(',') ? v : Math.round(v * 100), mate: null };
 }
+
+/** Σημείο του γραφήματος από αξιολόγηση της ανάλυσης (ματ / πατ στο τέλος της παρτίδας χωρίς αναζήτηση). */
+function evalPoint(e: GameEval): EvalPoint {
+  if (e.src === 'mate') return { cp: e.fen.split(' ')[1] === 'w' ? -10000 : 10000, mate: null };
+  if (e.src === 'stalemate') return { cp: 0, mate: null };
+  return { cp: e.cp, mate: e.mate };
+}
+
+/** σήμανση του γραφήματος από NAG: ?? 3, ? 2, ?! 1, ! 4, !! 5 */
+const GRAPH_MARK: Record<number, number> = { 4: 3, 2: 2, 6: 1, 1: 4, 3: 5 };
+
+/** Εξάσκηση στα λάθη: η κίνηση (ply) που παίζεται τώρα, οι προσπάθειες και τι φαίνεται στη σκακιέρα. */
+type Practice = {
+  items: number[];
+  i: number;
+  tries: number;
+  /** σωστά με την πρώτη */
+  score: number;
+  state: 'ask' | 'bad' | 'ok' | 'shown';
+  msg: string;
+  /** η θέση μετά τη σωστή κίνηση (ή τη λύση), χωρίς να αλλάξει η παρτίδα */
+  view: { fen: string; move: number } | null;
+};
 
 /** Ρολόι στο παιχνίδι με μηχανή (ms): ο χρόνος της πλευράς που παίζει στο `node` τρέχει από το `since`. */
 type Clock = { w: number; b: number; inc: number; since: number; node: GameNode };
@@ -123,8 +149,8 @@ export function BoardWindow({
   const [orientation, setOrientation] = useState<'white' | 'black'>(tab.orientation ?? 'white');
   // κάτω καρτέλα: αρχικά «Σημειογραφία»: τίποτα δεν τρέχει και η
   // σημειογραφία πιάνει όλο το ύψος· η μηχανή και η αναφορά ανοίγουν όταν τις διαλέξεις
-  type Pane = 'engine' | 'tree' | 'symbols';
-  const [panes, setPanes] = useState<Record<Pane, boolean>>({ engine: Boolean(tab.engine), tree: false, symbols: false });
+  type Pane = 'engine' | 'tree' | 'review' | 'symbols';
+  const [panes, setPanes] = useState<Record<Pane, boolean>>({ engine: Boolean(tab.engine), tree: false, review: false, symbols: false });
   /** ποιες μηχανές τρέχουν (για να μένει σταθερή η μπάρα αξιολόγησης όσο περιμένει νέα θέση) */
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const lastEval = useRef<PvLine | null>(null);
@@ -132,7 +158,7 @@ export function BoardWindow({
   const [hints, setHints] = useState<Record<string, PvLine[]>>({});
   const [treeDb, setTreeDb] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const [dialog, setDialog] = useState<null | { kind: 'comment'; node: GameNode; before: boolean } | { kind: 'header'; thenSave?: boolean } | { kind: 'setup'; fen?: string; pdf?: boolean } | { kind: 'save' } | { kind: 'analysis' } | { kind: 'play' } | { kind: 'summary'; summary: { white: PlayerSummary; black: PlayerSummary } } | { kind: 'repertoire' } | { kind: 'report' } | { kind: 'novelty' }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'comment'; node: GameNode; before: boolean } | { kind: 'header'; thenSave?: boolean } | { kind: 'setup'; fen?: string; pdf?: boolean } | { kind: 'save' } | { kind: 'play' } | { kind: 'repertoire' } | { kind: 'report' } | { kind: 'novelty' }>(null);
   // εκπαίδευση: οι επόμενες κινήσεις κρυμμένες· μαντεύεις στη σκακιέρα ή προχωράς με →
   const [training, setTraining] = useState<{ tries: number; message: string } | null>(null);
   const [play, setPlay] = useState<(PlaySettings & { thinking: boolean }) | null>(null);
@@ -172,9 +198,29 @@ export function BoardWindow({
   clockRef.current = clock;
   const playRef = useRef(play);
   playRef.current = play;
+  const notationRef = useRef<HTMLDivElement>(null);
+  const navGoalX = useRef<{ node: GameNode; x: number } | null>(null);
   const [, setTick] = useState(0);
   const ui = (settings?.ui ?? {}) as Record<string, unknown>;
   const style: NotationStyle = (ui.notation as NotationStyle) ?? 'figurine';
+  // ---------------------------------------------------------------------
+  // πλήρης ανάλυση: η εργασία ζει εδώ (συνεχίζει και με κλειστό το panel)· στο τέλος η κάρτα της Ruru
+  const [ruru, setRuru] = useState(false);
+  const [practice, setPractice] = useState<Practice | null>(null);
+  /** όψη του panel της ανάλυσης: «Σύνοψη» μόλις τελειώσει, «Προπονητής» με κάθε μετακίνηση (εκτός από τους μετρητές) */
+  const [rvView, setRvView] = useState<'coach' | 'summary'>('coach');
+  const holdView = useRef(false);
+  const fa = useFullAnalysis(ctrl, () => {
+    setPanes((p) => (p.review ? p : { ...p, review: true }));
+    setRvView('summary');
+    if (ui.ruruCard !== false) setRuru(true);
+  });
+  const mainNodes = useMemo(() => [ctrl.game.root, ...ctrl.game.mainline()], [ctrl, ctrl.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const currentKey = useMemo(() => gameKey(ctrl), [ctrl, ctrl.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** το αποτέλεσμα της ανάλυσης, μόνο αν η κύρια γραμμή δεν άλλαξε από τότε */
+  const rv = fa.result && fa.result.key === currentKey ? fa.result : null;
+  const graphOn = ui.evalGraph !== false;
+  const toggleGraph = () => void useApp.getState().saveUi({ evalGraph: !graphOn }).catch(reportError);
   /** βάση της «Αναφοράς»: αυτή που διάλεξε ο χρήστης εδώ, αλλιώς η βάση αναφοράς των ρυθμίσεων */
   const refDb = treeDb ?? ((ui.referenceDb as string | undefined) || null);
   // Μηχανή / Αναφορά / Σύμβολα: διακόπτες, ανοίγουν και μαζί (η μηχανή πάντα πρώτη)
@@ -317,6 +363,14 @@ export function BoardWindow({
           },
         },
         {
+          label: L('Πλήρης ανάλυση', 'Full analysis'),
+          checked: panes.review && layout.mode !== 'board' && layout.mode !== 'moves',
+          onClick: () => {
+            if (!panes.review) ensurePanelMode();
+            togglePane('review');
+          },
+        },
+        {
           label: L('Σύμβολα & γραφικά', 'Symbols & graphics'),
           checked: panes.symbols && layout.mode !== 'board' && layout.mode !== 'moves',
           onClick: () => {
@@ -331,6 +385,31 @@ export function BoardWindow({
           onClick: toggleArrows,
         },
         {
+          label: L('Σήματα στη σκακιέρα', 'Badges on the board'),
+          checked: badgesOn,
+          onClick: toggleBadges,
+        },
+        {
+          label: L('Βέλη ανάλυσης', 'Analysis arrows'),
+          checked: reviewArrowsOn,
+          onClick: toggleReviewArrows,
+        },
+        {
+          label: L('Γράφημα αξιολόγησης', 'Evaluation graph'),
+          checked: graphOn,
+          onClick: toggleGraph,
+        },
+        {
+          label: L('Χρόνοι στην παρτιτούρα ([%clk])', 'Clock times in the notation ([%clk])'),
+          checked: clocksOn,
+          onClick: toggleClocks,
+        },
+        {
+          label: L('Αξιολογήσεις στην παρτιτούρα ([%eval])', 'Evaluations in the notation ([%eval])'),
+          checked: evalsOn,
+          onClick: toggleEvals,
+        },
+        {
           label: L('Επαναφορά μεγεθών', 'Reset sizes'),
           onClick: () => {
             const l: Layout = { mode: layoutRef.current.mode };
@@ -342,9 +421,25 @@ export function BoardWindow({
     });
   };
 
+  // χρόνοι / αξιολογήσεις inline στην παρτιτούρα (μόνο η προβολή· τα δεδομένα μένουν)
+  const clocksOn = ui.showClocks !== false;
+  const evalsOn = ui.showEvals !== false;
+  const toggleClocks = () => void useApp.getState().saveUi({ showClocks: !clocksOn }).catch(reportError);
+  const toggleEvals = () => void useApp.getState().saveUi({ showEvals: !evalsOn }).catch(reportError);
+  const hasTag = (k: 'clock' | 'evalText'): boolean => {
+    const walk = (n: GameNode): boolean => Boolean(n[k]) || n.children.some(walk);
+    return walk(ctrl.game.root);
+  };
+  const hasClocks = hasTag('clock');
+
   // βέλη της μηχανής στη σκακιέρα: μόνο αν τα ζητήσει ο χρήστης
   const showArrows = ui.engineArrows === true;
   const toggleArrows = () => void useApp.getState().saveUi({ engineArrows: !showArrows }).catch(reportError);
+  // σήματα κινήσεων (κατηγορία της ανάλυσης ή NAG) και βέλη της πλήρους ανάλυσης στη σκακιέρα
+  const badgesOn = ui.reviewBadges !== false;
+  const toggleBadges = () => void useApp.getState().saveUi({ reviewBadges: !badgesOn }).catch(reportError);
+  const reviewArrowsOn = ui.reviewArrows !== false;
+  const toggleReviewArrows = () => void useApp.getState().saveUi({ reviewArrows: !reviewArrowsOn }).catch(reportError);
 
   // φόρτωση παρτίδας από βάση
   useEffect(() => {
@@ -399,6 +494,22 @@ export function BoardWindow({
 
   const node = ctrl.node;
   const fen = node.fen;
+  useEffect(() => {
+    if (holdView.current) holdView.current = false;
+    else setRvView('coach');
+  }, [node]);
+  /** το χρώμα κάθε κίνησης από την ανάλυση (όσο η κίνηση έχει ακόμη το σύμβολο της ανάλυσης): και η χαμένη νίκη */
+  const marks = useMemo(() => {
+    if (!rv) return null;
+    const out = new Map<number, MoveMark>();
+    const CLS: Partial<Record<string, MoveMark>> = { brilliant: 'brilliant', great: 'only', inaccuracy: 'dubious', mistake: 'mistake', blunder: 'blunder', missed: 'missed' };
+    for (const m of rv.review.moves) {
+      const n = mainNodes[m.ply];
+      const k = m.cls ? CLS[m.cls] : undefined;
+      if (n && k && m.nag && n.nags.includes(m.nag)) out.set(n.id, k);
+    }
+    return out;
+  }, [rv, mainNodes]);
   const pos = useMemo(() => Position.fromFen(fen), [fen]);
   const opening = useMemo(() => openingAt(eco, ctrl, node), [eco, ctrl, node]);
 
@@ -409,6 +520,10 @@ export function BoardWindow({
     (from: number, to: number, promo: number) => {
       const m = pos.findMove(from, to, promo);
       if (!m) return;
+      if (practice) {
+        checkPractice(m);
+        return;
+      }
       if (training) {
         // όπως η σημειογραφία, μόνο που οι επόμενες κινήσεις δεν φαίνονται: η κίνηση πρέπει να είναι μία από όσες
         // υπάρχουν εδώ (η κύρια ή μια βαριάντα)· νέα κίνηση δεν προστίθεται
@@ -430,7 +545,7 @@ export function BoardWindow({
       }
       ctrl.play(m);
     },
-    [pos, ctrl, training, node],
+    [pos, ctrl, training, node, practice, rv], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   /**
@@ -491,6 +606,117 @@ export function BoardWindow({
     },
     [ctrl],
   );
+
+  // ---------------------------------------------------------------------
+  // εξάσκηση στα λάθη: από τη θέση πριν από κάθε λάθος ο χρήστης βρίσκει την κίνηση· η παρτίδα δεν αλλάζει
+  const myAcc = useSocial((s) => s.myAcc);
+  /** «εγώ»: η πλευρά που αναλύθηκε μόνη της, ή ο παίκτης με το όνομα ενός από τους λογαριασμούς μου */
+  const mySide = (r: GameReview): 'white' | 'black' | null => {
+    if (r.sides !== 'both') return r.sides;
+    const mine = [myAcc?.lichess, myAcc?.chesscom, settings?.myGames?.lichess, settings?.myGames?.chesscom].filter((x): x is string => Boolean(x?.trim())).map((x) => x.trim().toLowerCase());
+    const w = (ctrl.game.headers.White ?? '').trim().toLowerCase();
+    const b = (ctrl.game.headers.Black ?? '').trim().toLowerCase();
+    if (w && mine.includes(w)) return 'white';
+    if (b && mine.includes(b)) return 'black';
+    return null;
+  };
+  const me = rv ? mySide(rv.review) : null;
+  const practiceList = rv ? practiceItems(rv.review, me) : [];
+  const practiceMove = practice && rv ? rv.review.moves[practice.items[practice.i] - 1] : null;
+  const practiceNode = practiceMove ? mainNodes[practiceMove.ply - 1] : null;
+  // έξοδος από την εξάσκηση όταν ο χρήστης πάει αλλού ή αλλάξει η παρτίδα
+  useEffect(() => {
+    if (practice && (!practiceNode || node !== practiceNode)) setPractice(null);
+  }, [node, practiceNode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const goPractice = (items: number[], i: number, score: number) => {
+    const m = rv?.review.moves[items[i] - 1];
+    const n = m && mainNodes[m.ply - 1];
+    if (!m || !n) return setPractice(null);
+    setOrientation(m.white ? 'white' : 'black');
+    setPractice({
+      items,
+      i,
+      tries: 0,
+      score,
+      state: 'ask',
+      view: null,
+      msg: L(`${i + 1}/${items.length} · Στην παρτίδα: ${moveText(m, style)} — βρες καλύτερη κίνηση`, `${i + 1}/${items.length} · In the game: ${moveText(m, style)} — find a better move`),
+    });
+    ctrl.goTo(n);
+  };
+  const startPractice = () => {
+    if (!practiceList.length) return;
+    setTraining(null);
+    setPlay(null);
+    setRuru(false);
+    goPractice(
+      practiceList.map((m) => m.ply),
+      0,
+      0,
+    );
+  };
+  const nextPractice = () => {
+    if (!practice) return;
+    if (practice.i + 1 < practice.items.length) return goPractice(practice.items, practice.i + 1, practice.score);
+    toast(L(`Εξάσκηση: ${practice.score} / ${practice.items.length} με την πρώτη προσπάθεια`, `Practice: ${practice.score} / ${practice.items.length} on the first try`), 'ok');
+    setPractice(null);
+  };
+  const showSolution = () => {
+    if (!practice || !practiceMove?.best || !practiceNode) return;
+    const p = Position.fromFen(practiceNode.fen);
+    const bm = p.parseUci(practiceMove.best.uci[0]);
+    if (!bm) return;
+    const san = displaySan(p.san(bm), style);
+    p.makeMove(bm);
+    const why = practiceMove.reason ? ` · ${language() === 'el' ? practiceMove.reason.el : practiceMove.reason.en}` : '';
+    setPractice({ ...practice, state: 'shown', view: { fen: p.fen(), move: bm }, msg: L(`Η καλύτερη ήταν ${san}${why}`, `The best was ${san}${why}`) });
+  };
+  /** Σωστή: η 1η γραμμή της μηχανής, ή η 2η αν χάνει λιγότερο από 0,1 σε πιθανότητα νίκης (όχι ανακρίβεια). */
+  const checkPractice = (m: number) => {
+    if (!practice || !rv || !practiceMove?.best || !practiceNode || practice.state === 'ok' || practice.state === 'shown') return;
+    const p = Position.fromFen(practiceNode.fen);
+    const u = p.moveToUci(m);
+    const san = displaySan(p.san(m), style);
+    const ev = rv.evals[practiceMove.ply - 1];
+    const sec = ev?.second;
+    const pov = practiceMove.white ? 1 : -1;
+    const best = practiceMove.best.uci[0];
+    const okBest = u === best;
+    const okSecond = !okBest && u !== practiceMove.uci && Boolean(ev && sec && sec.uci[0] === u && pov * (winningChances(ev.cp, ev.mate) - winningChances(sec.cp, sec.mate)) < 0.1);
+    if (okBest || okSecond) {
+      p.makeMove(m);
+      const bestSan = displaySan(practiceMove.best.san[0] ?? '', style);
+      setPractice({
+        ...practice,
+        state: 'ok',
+        score: practice.score + (practice.tries === 0 ? 1 : 0),
+        view: { fen: p.fen(), move: m },
+        msg: okBest ? L(`${san} — σωστά, η καλύτερη κίνηση!`, `${san} — correct, the best move!`) : L(`${san} — σωστά, κι αυτή κρατά τη θέση (η καλύτερη: ${bestSan})`, `${san} — correct, this one holds too (the best: ${bestSan})`),
+      });
+      return;
+    }
+    const tries = practice.tries + 1;
+    if (tries >= 3) {
+      const b = Position.fromFen(practiceNode.fen);
+      const bm = b.parseUci(best);
+      if (bm) {
+        const bestSan = displaySan(b.san(bm), style);
+        b.makeMove(bm);
+        setPractice({ ...practice, tries, state: 'shown', view: { fen: b.fen(), move: bm }, msg: L(`${san} — όχι. Η καλύτερη ήταν ${bestSan}`, `${san} — no. The best was ${bestSan}`) });
+        return;
+      }
+    }
+    setPractice({
+      ...practice,
+      tries,
+      state: 'bad',
+      msg:
+        u === practiceMove.uci
+          ? L(`${san} παίχτηκε στην παρτίδα — βρες καλύτερη (${3 - tries} ακόμη)`, `${san} was played in the game — find a better one (${3 - tries} left)`)
+          : L(`${san} — όχι αυτή, δοκίμασε ξανά (${3 - tries} ακόμη)`, `${san} — not that one, try again (${3 - tries} left)`),
+    });
+  };
 
   // μηχανή αντίπαλος
   useEffect(() => {
@@ -767,7 +993,13 @@ export function BoardWindow({
       y: r.bottom + 4,
       items: [
         { heading: true, label: L('Παρτίδα', 'Game') },
-        { label: L('Πλήρης ανάλυση / έλεγχος λαθών…', 'Full analysis / blunder check…'), onClick: () => setDialog({ kind: 'analysis' }) },
+        {
+          label: L('Πλήρης ανάλυση / έλεγχος λαθών…', 'Full analysis / blunder check…'),
+          onClick: () => {
+            if (layoutRef.current.mode === 'board' || layoutRef.current.mode === 'moves') setMode('full');
+            setPanes((p) => ({ ...p, review: true }));
+          },
+        },
         play
           ? { label: L('Τέλος παιχνιδιού με μηχανή', 'Stop engine game'), onClick: () => setPlay(null) }
           : { label: L('Παίξε με μηχανή…', 'Play the engine…'), onClick: () => setDialog({ kind: 'play' }) },
@@ -809,6 +1041,8 @@ export function BoardWindow({
             { label: L('Σχολίων', 'Comments'), onClick: () => ctrl.strip({ comments: true }), danger: true },
             { label: L('Συμβόλων', 'Symbols'), onClick: () => ctrl.strip({ nags: true }), danger: true },
             { label: L('Γραφικών', 'Graphics'), onClick: () => ctrl.strip({ shapes: true }), danger: true },
+            { label: L('Χρόνων ([%clk])', 'Clock times ([%clk])'), onClick: () => ctrl.strip({ clocks: true }), danger: true, disabled: !hasClocks },
+            { label: L('Αξιολογήσεων ([%eval])', 'Evaluations ([%eval])'), onClick: () => ctrl.strip({ evals: true }), danger: true, disabled: !hasTag('evalText') },
           ],
         },
       ],
@@ -852,6 +1086,14 @@ export function BoardWindow({
     const t = e.target as HTMLElement;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
     if (dialog || closeRequest === tab.id) return;
+    if (e.key === 'Escape' && (ruru || practice)) {
+      e.preventDefault();
+      if (ruru) setRuru(false);
+      else setPractice(null);
+      return;
+    }
+    // εξάσκηση: η θέση μένει (τα βελάκια θα έδειχναν την κίνηση της παρτίδας)
+    if (practice) return;
     if (varPick) {
       const n = varPick.node.children.length;
       if (e.key === 'ArrowDown') setVarPick({ ...varPick, index: (varPick.index + 1) % n });
@@ -864,8 +1106,8 @@ export function BoardWindow({
       return;
     }
     const ctrlKey = e.ctrlKey || e.metaKey;
-    // εκπαίδευση: τα βελάκια κινούνται κανονικά, μόνο το «τέλος» (↓ / End) δεν επιτρέπεται
-    if (training && (e.key === 'ArrowDown' || e.key === 'End')) {
+    // εκπαίδευση: τα βελάκια κινούνται κανονικά στις φανερές κινήσεις, μόνο το «τέλος» (End) δεν επιτρέπεται
+    if (training && e.key === 'End') {
       e.preventDefault();
       return;
     }
@@ -889,11 +1131,16 @@ export function BoardWindow({
         ctrl.back();
         break;
       case 'ArrowUp':
-        ctrl.toStart();
+      case 'ArrowDown': {
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        const gx = navGoalX.current?.node === ctrl.node ? navGoalX.current.x : undefined;
+        const step = stepNotationRow(notationRef.current, ctrl.game.root, ctrl.node, dir, gx);
+        if (step) {
+          navGoalX.current = step.goalX !== undefined ? { node: step.node, x: step.goalX } : null;
+          ctrl.goTo(step.node);
+        }
         break;
-      case 'ArrowDown':
-        ctrl.toEnd();
-        break;
+      }
       case 'Home':
         ctrl.toStart();
         break;
@@ -933,21 +1180,60 @@ export function BoardWindow({
   }, [active]);
 
   // ---------------------------------------------------------------------
-  // γράφημα αξιολόγησης από [%eval]
+  // γράφημα αξιολόγησης: live όσο τρέχει η ανάλυση, μετά από το αποτέλεσμά της, αλλιώς από τα [%eval]
 
   const graph = useMemo(() => {
-    const main = [ctrl.game.root, ...ctrl.game.mainline()];
-    const pts = main.map((n, i) => {
-      if (i === 0) return { cp: 20, mate: null };
-      const p = parseEvalText(n.evalText);
-      if (!p) return null;
-      const mark = n.nags.includes(4) ? 3 : n.nags.includes(2) ? 2 : n.nags.includes(6) ? 1 : 0;
-      return { ...p, mark };
+    const main = mainNodes;
+    const labels = main.map((n, i) => {
+      if (!i) return '';
+      const q = qualityNag(n.nags);
+      return moveLabel(n, true) + (q ? nagSymbol(q) : '');
     });
-    const hasAny = pts.slice(1).some(Boolean);
-    const idx = main.indexOf(node);
-    return hasAny ? { pts, idx, main } : null;
-  }, [ctrl.version]);
+    const src = fa.live ?? rv?.evals ?? null;
+    let pts: Array<EvalPoint | null>;
+    if (src) {
+      pts = main.map((_, i) => {
+        const e = src[i];
+        if (!e) return null;
+        const mv = rv?.review.moves[i - 1];
+        return { ...evalPoint(e), mark: fa.live ? 0 : mv?.cls === 'great' ? 6 : (GRAPH_MARK[mv?.nag ?? 0] ?? 0) };
+      });
+    } else {
+      pts = main.map((n, i) => {
+        if (i === 0) return { cp: 20, mate: null };
+        const p = parseEvalText(n.evalText);
+        if (!p) return null;
+        return { ...p, mark: GRAPH_MARK[qualityNag(n.nags)] ?? 0 };
+      });
+      if (!pts.slice(1).some(Boolean)) return null;
+    }
+    // διαχωριστικά φάσεων: η πρώτη κίνηση του μέσου και του φινάλε
+    const phases: Array<{ at: number; label: string }> = [];
+    if (rv) {
+      const mid = rv.review.moves.find((m) => m.phase === 'middlegame');
+      const end = rv.review.moves.find((m) => m.phase === 'endgame');
+      if (mid) phases.push({ at: mid.ply, label: L('Μέσο', 'Middlegame') });
+      if (end) phases.push({ at: end.ply, label: L('Φινάλε', 'Endgame') });
+    }
+    return { pts, idx: main.indexOf(node), main, labels, phases };
+  }, [mainNodes, node, fa.live, rv, style]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // βέλη της ανάλυσης: σε λάθος (?! ? ?? χαμένη νίκη) η καλύτερη κίνηση (πράσινο) και η απειλή μετά από αυτό
+  // (πορτοκαλί)· σε καλή κίνηση (!! ! ★ ✓) η κίνηση που παίχτηκε (τιρκουάζ)
+  const reviewMove = rv && !node.isRoot && node.isMainline() ? rv.review.moves[node.ply - 1] : undefined;
+  const reviewArrows: Shape[] = useMemo(() => {
+    if (!reviewArrowsOn || !reviewMove?.cls || !node.parent) return [];
+    const out: Shape[] = [];
+    const add = (fen: string, u: string | undefined, color: string) => {
+      const m = u ? Position.fromFen(fen).parseUci(u) : 0;
+      if (m) out.push({ color, from: moveFrom(m), to: moveTo(m) });
+    };
+    if (reviewMove.nag === 2 || reviewMove.nag === 4 || reviewMove.nag === 6) {
+      add(node.parent.fen, reviewMove.best?.uci[0], 'A');
+      add(node.fen, reviewMove.reply?.uci, 'T');
+    } else if (reviewMove.cls !== 'book') add(node.parent.fen, reviewMove.uci, 'P');
+    return out;
+  }, [reviewMove, node, reviewArrowsOn]);
 
   const engineHints: Shape[] = useMemo(() => {
     const out: Shape[] = [];
@@ -1009,7 +1295,21 @@ export function BoardWindow({
   };
 
   // κοινή ανάλυση χωρίς άδεια αλλαγών: η σκακιέρα μόνο δείχνει
-  const movable = ctrl.locked ? 'none' : play ? play.color : training ? (pos.turn === 0 ? 'white' : 'black') : 'both';
+  const movable = ctrl.locked
+    ? 'none'
+    : practice
+      ? practice.state === 'ask' || practice.state === 'bad'
+        ? pos.turn === 0
+          ? 'white'
+          : 'black'
+        : 'none'
+      : play
+        ? play.color
+        : training
+          ? pos.turn === 0
+            ? 'white'
+            : 'black'
+          : 'both';
 
   const meta = [h.Event, h.Site, h.Date?.replace(/\.\?\?/g, ''), h.Round && h.Round !== '?' ? `${L('γύρος', 'rd')} ${h.Round}` : '']
     .filter((x) => x && x !== '?' && x !== '????')
@@ -1017,7 +1317,7 @@ export function BoardWindow({
   // κενή σημειογραφία: τι μπορεί να κάνει κανείς (όχι σε live, παιχνίδι, εκπαίδευση, κοινή ανάλυση)
   const noMoves = !ctrl.game.root.children.length && !ctrl.game.root.comment && !tab.live && !play && !training && !share;
   const notation = (
-    <div className="notation-wrap">
+    <div className="notation-wrap" ref={notationRef}>
       {noMoves ? (
         <div className="bw-empty">
           <div className="bw-empty-ic">
@@ -1045,7 +1345,16 @@ export function BoardWindow({
           </p>
         </div>
       ) : (
-        <Notation ctrl={ctrl} style={style} hideFuture={Boolean(training)} onMoveContext={moveMenu} onEditComment={(n, before) => setDialog({ kind: 'comment', node: n, before })} />
+        <Notation
+          ctrl={ctrl}
+          style={style}
+          hideFuture={Boolean(training || practice)}
+          showClocks={clocksOn}
+          showEvals={evalsOn}
+          marks={marks}
+          onMoveContext={moveMenu}
+          onEditComment={(n, before) => setDialog({ kind: 'comment', node: n, before })}
+        />
       )}
     </div>
   );
@@ -1062,10 +1371,21 @@ export function BoardWindow({
         <div className="kb-sgc">
           {tabBtn('engine', <Cpu size={15} />, L('Μηχανή', 'Engine'))}
           {tabBtn('tree', <Database size={15} />, L('Αναφορά', 'Reference'))}
+          {tabBtn('review', <ScanSearch size={15} />, L('Πλήρης ανάλυση', 'Full analysis'))}
           {tabBtn('symbols', <Highlighter size={15} />, L('Σύμβολα & γραφικά', 'Symbols & graphics'))}
         </div>
       )}
       <span className="spacer" />
+      {hasClocks && (
+        <button
+          className={`bw-tb ic${clocksOn ? ' on' : ''}`}
+          aria-pressed={clocksOn}
+          title={clocksOn ? L('Απόκρυψη χρόνων από την παρτιτούρα (μένουν στο tooltip της κίνησης)', 'Hide clock times from the notation (they stay in the move tooltip)') : L('Εμφάνιση χρόνων στην παρτιτούρα', 'Show clock times in the notation')}
+          onClick={toggleClocks}
+        >
+          <Timer size={16} />
+        </button>
+      )}
       <button className="bw-tb" title={L('Προβολή: ποια παράθυρα φαίνονται', 'View: which panels are shown')} onClick={viewMenu}>
         <LayoutPanelLeft size={16} />
         <span>{L('Προβολή', 'View')}</span>
@@ -1123,7 +1443,9 @@ export function BoardWindow({
         ))}
     </div>
   );
-  const restOpen = panes.tree || panes.symbols;
+  const restOpen = panes.tree || panes.review || panes.symbols;
+  /** μονή στήλη, μόνο η ανάλυση στην όψη «Προπονητής»: το panel παίρνει το ύψος του κουτιού της Ruru, η παρτιτούρα τα υπόλοιπα */
+  const compactReview = panes.review && !panes.tree && !panes.symbols && Boolean(rv) && rvView === 'coach';
   const restBody = (
     <>
       {panes.tree && (
@@ -1139,6 +1461,28 @@ export function BoardWindow({
             openTab({ id: `db-${dbId}`, kind: 'db', dbId, title: lib?.name ?? 'DB', fen: f });
             window.dispatchEvent(new CustomEvent('knightbase:position-search', { detail: { dbId, fen: f } }));
           }}
+        />
+      )}
+      {panes.review && (
+        <ReviewPanel
+          ctrl={ctrl}
+          fa={fa}
+          valid={rv}
+          names={{ white: h.White && h.White !== '?' ? h.White : '', black: h.Black && h.Black !== '?' ? h.Black : '' }}
+          style={style}
+          graphOn={graphOn}
+          onToggleGraph={toggleGraph}
+          onRuru={() => setRuru(true)}
+          practice={{ count: practiceList.length, mine: me !== null }}
+          onPractice={startPractice}
+          badgesOn={badgesOn}
+          onToggleBadges={toggleBadges}
+          arrowsOn={reviewArrowsOn}
+          onToggleArrows={toggleReviewArrows}
+          quiet={Boolean(training || practice)}
+          view={rvView}
+          onView={setRvView}
+          onHoldView={() => (holdView.current = true)}
         />
       )}
       {panes.symbols && <NagPalette ctrl={ctrl} node={node} />}
@@ -1183,14 +1527,15 @@ export function BoardWindow({
           {showEvalBar && <EvalBar cp={shownEval?.cp ?? 0} mate={shownEval?.mate ?? null} flipped={orientation === 'black'} />}
           <div className="bw-board" data-board={tab.id}>
             <Board
-              fen={fen}
+              fen={practice?.view?.fen ?? fen}
               orientation={orientation}
               movable={movable as 'both'}
-              lastMove={node.isRoot || node.move & F_NULL ? undefined : node.move}
-              // σήμα !! ! !? ?! ? ?? στο τετράγωνο της κίνησης (όχι στην εκπαίδευση: θα πρόδιδε την απάντηση)
-              badge={training || node.isRoot || node.move & F_NULL ? null : { sq: moveTo(node.move), nag: qualityNag(node.nags) }}
-              shapes={node.shapes}
-              hintArrows={showArrows ? engineHints : []}
+              lastMove={practice ? practice.view?.move : node.isRoot || node.move & F_NULL ? undefined : node.move}
+              // σήμα στο τετράγωνο της κίνησης: η κατηγορία της ανάλυσης, αλλιώς το NAG (όχι στην εκπαίδευση: θα πρόδιδε την απάντηση)
+              badge={training || practice || !badgesOn || node.isRoot || node.move & F_NULL ? null : { sq: moveTo(node.move), nag: qualityNag(node.nags), cls: reviewMove?.cls ?? undefined }}
+              shapes={practice ? [] : node.shapes}
+              // βέλη της μηχανής, αλλιώς τα βέλη της ανάλυσης (όχι στην εκπαίδευση / εξάσκηση)
+              hintArrows={practice || training ? [] : showArrows && engineHints.length ? engineHints : reviewArrows}
               theme={settings?.boardTheme}
               pieceSet={settings?.pieceSet}
               coordinates={settings?.showCoordinates ?? true}
@@ -1199,6 +1544,7 @@ export function BoardWindow({
               animationMs={settings?.animationMs ?? 250}
               oneClick={ui.oneClick !== false}
             />
+            {ruru && rv && <RuruCard review={rv.review} names={{ white: h.White && h.White !== '?' ? h.White : '', black: h.Black && h.Black !== '?' ? h.Black : '' }} onClose={() => setRuru(false)} />}
             {varPick && (
               <div className="var-chooser" role="listbox" aria-label={L('Επιλογή βαριάντας', 'Choose a variation')}>
                 <div className="var-title">{L('Βαριάντες', 'Variations')}</div>
@@ -1214,7 +1560,7 @@ export function BoardWindow({
         </div>
         {liveState && liveBar(orientation)}
         <div className="nav-bar">
-          <button className="icon-btn" title={L('Αρχή (↑)', 'Start (↑)')} onClick={() => ctrl.toStart()}>
+          <button className="icon-btn" title={L('Αρχή (Home)', 'Start (Home)')} onClick={() => ctrl.toStart()}>
             <ChevronFirst size={18} />
           </button>
           <button className="icon-btn" title={L('Πίσω (←)', 'Back (←)')} onClick={() => ctrl.back()}>
@@ -1223,7 +1569,7 @@ export function BoardWindow({
           <button className="icon-btn" title={L('Μπροστά (→)', 'Forward (→)')} onClick={goForward}>
             <ChevronRight size={18} />
           </button>
-          <button className="icon-btn" title={L('Τέλος (↓)', 'End (↓)')} onClick={() => ctrl.toEnd()} disabled={Boolean(training)}>
+          <button className="icon-btn" title={L('Τέλος (End)', 'End (End)')} onClick={() => ctrl.toEnd()} disabled={Boolean(training)}>
             <ChevronLast size={18} />
           </button>
           <span className="sep" />
@@ -1247,10 +1593,25 @@ export function BoardWindow({
             {training ? training.message : pos.turn === 0 ? L('Παίζουν τα λευκά', 'White to move') : L('Παίζουν τα μαύρα', 'Black to move')}
           </span>
         </div>
-        {graph && (
+        {practice && (
+          <div className={`mode-banner practice${practice.state === 'ok' ? ' ok' : practice.state === 'bad' ? ' bad' : ''}`}>
+            <Target size={16} />
+            <span className="msg">{practice.msg}</span>
+            {(practice.state === 'ask' || practice.state === 'bad') && <button onClick={showSolution}>{L('Λύση', 'Solution')}</button>}
+            {(practice.state === 'ok' || practice.state === 'shown') && (
+              <button onClick={nextPractice}>{practice.i + 1 < practice.items.length ? L('Επόμενο', 'Next') : L('Τέλος', 'Finish')}</button>
+            )}
+            <button onClick={() => setPractice(null)}>{L('Έξοδος', 'Exit')}</button>
+          </div>
+        )}
+        {graph && graphOn && (
           <EvalGraph
             points={graph.pts}
             current={graph.idx}
+            labels={graph.labels}
+            phases={graph.phases}
+            live={Boolean(fa.live)}
+            onClose={toggleGraph}
             onSelect={(i) => {
               const n = graph.main[i];
               if (n) ctrl.goTo(n);
@@ -1310,6 +1671,16 @@ export function BoardWindow({
               )}
               {live.state?.status === 'error' && live.state.error === 'auth' && <button onClick={lichessLogin}>{L('Σύνδεση με Lichess', 'Connect Lichess')}</button>}
               {live.state?.status === 'error' && <button onClick={live.retry}>{L('Ξανά', 'Retry')}</button>}
+              {(live.state?.status === 'live' || live.state?.status === 'connecting') && (
+                <button
+                  className="live-refresh"
+                  onClick={live.retry}
+                  aria-label={L('Ανανέωση σύνδεσης', 'Refresh connection')}
+                  title={L('Ανανέωση: νέα σύνδεση με το Lichess, αν οι κινήσεις σταμάτησαν να έρχονται', 'Refresh: reconnect to Lichess if moves stopped coming')}
+                >
+                  <RefreshCw size={13} />
+                </button>
+              )}
             </div>
           );
         })()}
@@ -1323,7 +1694,7 @@ export function BoardWindow({
       )}
 
       <div
-        className={`bw-right${shareW ? ' share-col' : ''}`}
+        className={`bw-right${shareW ? ' share-col' : ''}${noMoves ? ' is-empty' : ''}`}
         style={layout.mode === 'board' ? { display: 'none' } : shareW ? ({ '--share-w': `${shareW}px` } as React.CSSProperties) : undefined}
       >
         <div className="bw-tools-wrap">
@@ -1354,6 +1725,7 @@ export function BoardWindow({
                 if (training) setTraining(null);
                 else {
                   setPlay(null);
+                  setPractice(null);
                   setTraining({ tries: 0, message: L('Βρες την επόμενη κίνηση', 'Find the next move') });
                 }
               }}
@@ -1490,7 +1862,7 @@ export function BoardWindow({
               <div className="bw-side" style={{ width: sideWidth }}>
                 {panelTabs}
                 {engineBody}
-                {restOpen ? <div className="bw-panel">{restBody}</div> : !panes.engine && <p className="muted small pad">{L('Άνοιξε «Μηχανή», «Αναφορά» ή «Σύμβολα» (και μαζί).', 'Open “Engine”, “Reference” or “Symbols” (also together).')}</p>}
+                {restOpen ? <div className="bw-panel">{restBody}</div> : !panes.engine && <p className="muted small pad">{L('Άνοιξε «Μηχανή», «Αναφορά», «Πλήρης ανάλυση» ή «Σύμβολα» (και μαζί).', 'Open “Engine”, “Reference”, “Full analysis” or “Symbols” (also together).')}</p>}
               </div>
             </>
           ) : (
@@ -1499,7 +1871,7 @@ export function BoardWindow({
               {layout.mode !== 'moves' && engineBody}
               {layout.mode !== 'moves' && restOpen && (
                 <>
-                  <div className="bw-panel" style={{ height: bottomHeight }}>
+                  <div className={`bw-panel${compactReview ? ' compact' : ''}`} style={compactReview ? { maxHeight: bottomHeight } : { height: bottomHeight }}>
                     {restBody}
                   </div>
                   <div className="splitter horizontal" onPointerDown={drag('bottom')} title={L('Σύρε για αλλαγή μεγέθους', 'Drag to resize')} />
@@ -1594,13 +1966,6 @@ export function BoardWindow({
           </div>
         </WinDialog>
       )}
-      {dialog?.kind === 'analysis' && (
-        <FullAnalysisDialog
-          ctrl={ctrl}
-          onClose={() => setDialog((d) => (d?.kind === 'analysis' ? null : d))}
-          onDone={(_evals, summary) => setDialog({ kind: 'summary', summary })}
-        />
-      )}
       {dialog?.kind === 'report' && (
         <OpeningReportDialog
           fen={fen}
@@ -1612,7 +1977,6 @@ export function BoardWindow({
       )}
       {dialog?.kind === 'novelty' && <NoveltyDialog ctrl={ctrl} source={source} defaultDb={refDb} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'repertoire' && <RepertoireAddDialog ctrl={ctrl} node={node} opening={opening ? `${opening.eco} ${opening.name}` : ''} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'summary' && <SummaryDialog summary={dialog.summary} white={h.White ?? ''} black={h.Black ?? ''} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'play' && (
         <PlayDialog
           onClose={() => setDialog(null)}

@@ -3,7 +3,6 @@
 //   from lila: PuzzleFinisher, rating limits
 // Copyright (c) 2012-2014 Thibault Duplessis (MIT), https://github.com/lichess-org/scalachess: rating calculation,
 //   itself based on https://github.com/goochjs/glicko2, Copyright (c) 2013, Jeremy Gooch (BSD-2-Clause)
-// Adapted through RealChessBase by Lazaros Batsis (GPL-3.0-or-later).
 // Translated to TypeScript and modified for Ruru Chess: 2026-10-27.
 // License texts: LICENSE, licenses/AGPL-3.0.txt, licenses/NOTICES.txt
 /** Glicko-2 με τις παραμέτρους του Lichess (scalachess/lila) για τον βαθμό του παίκτη στα puzzles. */

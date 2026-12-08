@@ -4,7 +4,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { NULL_MOVE, Position, START_FEN } from '../core/chess.ts';
-import { Game, GameNode, type Shape } from '../core/game.ts';
+import { Game, GameNode, type Shape, type StripOptions } from '../core/game.ts';
 import { parseGames, writeGame } from '../core/pgn.ts';
 import { nagGroup } from '../core/nag.ts';
 import { playMoveSound } from './sounds.ts';
@@ -301,7 +301,7 @@ export class GameController {
     });
   }
 
-  strip(opts: { variations?: boolean; comments?: boolean; nags?: boolean; shapes?: boolean }): void {
+  strip(opts: StripOptions): void {
     this.edit(() => {
       this.game.strip(opts);
       if (!this.game.findNode(this.node.id)) this.node = this.game.root;

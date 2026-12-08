@@ -42,6 +42,7 @@ interface BookImport {
   page: number;
   pages: number;
   error?: string;
+  errorCode?: string;
   stats?: BookStats;
   warnings?: Array<{ page: number; text: string }>;
   early?: 'scanned' | 'garbled';
@@ -50,6 +51,20 @@ interface BookImport {
   jobId?: string;
   started: number;
 }
+
+/** Σφάλματα της ανάγνωσης με κωδικό (`BookErrorCode` στο server/books/import.ts): σκαναρισμένο PDF εκτός Windows. */
+const ERROR_TEXT: Record<string, () => string> = {
+  'scanned-no-reader': () =>
+    L(
+      'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο). Σε αυτό το λειτουργικό τα σκαναρισμένα βιβλία διαβάζονται μόνο με τον αναγνώστη σκαναρισμένων, που δεν είναι εγκατεστημένος.',
+      'This PDF has no text: its pages are images (a scanned book). On this system scanned books can only be read with the scanned-book reader, which is not installed.',
+    ),
+  'scanned-reader-empty': () =>
+    L(
+      'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο) και ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο σε αυτές.',
+      'This PDF has no text: its pages are images (a scanned book) and the scanned-book reader found no text in them.',
+    ),
+};
 
 /** Το μεγαλύτερο βιβλίο (PDF ή EPUB) που δέχεται ο server (`MAX_PDF` στο server/books/import.ts). */
 const MAX_PDF = 512 * 1024 * 1024;
@@ -102,9 +117,9 @@ const STEPS = [
 ];
 
 const STUDY = [
-  { Icon: FileText, t: () => L('Το PDF δίπλα στη σκακιέρα', 'The PDF next to the board'), d: () => L('Σελίδα-σελίδα, με τη ροδέλα ή τα ◀ ▶', 'Page by page, with the wheel or ◀ ▶') },
+  { Icon: FileText, t: () => L('Το βιβλίο δίπλα στη σκακιέρα', 'The book next to the board'), d: () => L('PDF ή EPUB σελίδα-σελίδα, με τη ροδέλα ή τα ◀ ▶', 'PDF or EPUB page by page, with the wheel or ◀ ▶') },
   { Icon: ScanSearch, t: () => L('Διαγράμματα με 1 κλικ', 'Diagrams in 1 click'), d: () => L('Κλικ στο διάγραμμα: η θέση στη σκακιέρα', 'Click a diagram: the position on the board') },
-  { Icon: FileInput, t: () => L('Εισαγωγή σελίδων', 'Import pages'), d: () => L('Οι κινήσεις ή οι θέσεις λίγων σελίδων', 'The moves or positions of a few pages') },
+  { Icon: FileInput, t: () => L('Εισαγωγή σελίδων & Απόκομμα', 'Import pages & Snip'), d: () => L('Οι κινήσεις ή οι θέσεις λίγων σελίδων', 'The moves or positions of a few pages') },
 ];
 
 type BooksView = 'study' | 'db';
@@ -203,6 +218,8 @@ export function BooksWindow({ active }: { active: boolean }) {
 
   const recent = useMemo(() => [...jobs].sort((a, b) => b.started - a.started), [jobs]);
   const running = recent.some((j) => isReading(j) || j.status === 'importing');
+  // (και σκαναρισμένο βιβλίο εκτός Windows με `errorCode`: το σφάλμα της κάρτας του λέει ήδη τι λείπει, χωρίς τη σημείωση)
+  const hasOffer = recent.some((j) => Boolean(j.early || j.stats?.ocrPages || j.errorCode) && j.status !== 'cancelled');
   const uploading = sent !== null;
   const pick = () => input.current?.click();
   const showDrop = !uploading && (dragging || (!pdf && !recent.length));
@@ -229,7 +246,7 @@ export function BooksWindow({ active }: { active: boolean }) {
       <div className="subpages-switch" data-guide="books" role="tablist" aria-label={L('Βιβλία', 'Books')}>
         <button type="button" role="tab" aria-selected={view === 'study'} className={view === 'study' ? 'on' : ''} onClick={() => setUiLater({ booksView: 'study' })}>
           <FileText size={15} aria-hidden />
-          {L('Μελέτη με PDF', 'Study a PDF')}
+          {L('Μελέτη με βιβλίο', 'Study a book')}
         </button>
         <button type="button" role="tab" aria-selected={view === 'db'} className={view === 'db' ? 'on' : ''} onClick={() => setUiLater({ booksView: 'db' })}>
           <Database size={15} aria-hidden />
@@ -244,11 +261,11 @@ export function BooksWindow({ active }: { active: boolean }) {
               <FileText size={28} />
             </span>
             <div>
-              <h1 className="kb-title">{L('Μελέτη με PDF', 'Study a PDF')}</h1>
+              <h1 className="kb-title">{L('Μελέτη με βιβλίο', 'Study a book')}</h1>
               <p className="kb-sub">
                 {L(
-                  'Διάβασε ένα σκακιστικό βιβλίο σε PDF δίπλα στη σκακιέρα, χωρίς να το κάνεις βάση. Δουλεύει σε όλα τα PDF, ψηφιακά και σκαναρισμένα: τα διαγράμματα στήνονται στη σκακιέρα με ένα κλικ και οι κινήσεις λίγων σελίδων έρχονται με την «Εισαγωγή σελίδων».',
-                  'Read a chess book in PDF next to the board, without turning it into a database. It works with every PDF, digital or scanned: diagrams are set up on the board with one click, and “Import pages” brings in the moves of a few pages.',
+                  'Διάβασε ένα σκακιστικό βιβλίο σε PDF ή EPUB (χωρίς DRM) δίπλα στη σκακιέρα, χωρίς να το κάνεις βάση. Δουλεύει σε ψηφιακά και σκαναρισμένα PDF καθώς και σε EPUB: τα διαγράμματα στήνονται στη σκακιέρα με ένα κλικ και οι κινήσεις έρχονται με «Απόκομμα» ή «Εισαγωγή σελίδων».',
+                  'Read a chess book in PDF or DRM-free EPUB next to the board, without turning it into a database. Works with digital and scanned PDFs as well as EPUBs: diagrams are set up on the board with one click, and moves come in with “Snip” or “Import pages”.',
                 )}
               </p>
             </div>
@@ -275,13 +292,13 @@ export function BooksWindow({ active }: { active: boolean }) {
               onClick={() => openTab({ id: newTabId('game'), kind: 'game', title: L('Νέα παρτίδα', 'New game'), fen: START_FEN, pdf: true })}
             >
               <BookOpen aria-hidden />
-              {L('Άνοιγμα σκακιέρας με PDF', 'Open the board with a PDF')}
+              {L('Άνοιγμα σκακιέρας με βιβλίο', 'Open the board with a book')}
             </button>
           </div>
           <ScanPack variant="hint" />
           <p className="books-priv">
             <Lock aria-hidden />
-            {L('Το PDF ανοίγει τοπικά, χωρίς internet, και μένει στον υπολογιστή σου.', 'The PDF opens locally, without internet, and stays on your computer.')}
+            {L('Το βιβλίο (PDF ή EPUB) ανοίγει τοπικά, χωρίς internet, και μένει στον υπολογιστή σου.', 'The book (PDF or EPUB) opens locally, without internet, and stays on your computer.')}
           </p>
         </section>
       </div>
@@ -365,9 +382,10 @@ export function BooksWindow({ active }: { active: boolean }) {
                   {L('Διάλεξε PDF ή EPUB…', 'Choose PDF or EPUB…')}
                 </button>
                 <p className="kb-drop-hint">{L('Καλύτερα ψηφιακά PDF και EPUB · τα σκαναρισμένα είναι πειραματικά', 'Digital PDFs and EPUBs work best · scanned ones are experimental')}</p>
-                <ScanPack variant="hint" />
               </div>
             )}
+
+            {!hasOffer && <ScanPack variant="hint" />}
 
             {pdf && !showDrop && (
               <section className="kb-card">
@@ -545,7 +563,7 @@ function ImportCard({ j, onForget, onNew }: { j: BookImport; onForget: () => voi
   const early = j.early && !j.verdict && j.status !== 'cancelled';
   // βιβλίο που διαβάστηκε (ή διαβάζεται) με OCR: πρόταση για τον βελτιωμένο αναγνώστη, όσο λείπει
   const offer = Boolean(j.early || st?.ocrPages) && j.status !== 'cancelled';
-  const errors = [j.status === 'error' ? j.error : undefined, libJob?.status === 'error' ? libJob.error : undefined].filter(Boolean);
+  const errors = [j.status === 'error' ? (ERROR_TEXT[j.errorCode ?? '']?.() ?? j.error) : undefined, libJob?.status === 'error' ? libJob.error : undefined].filter(Boolean);
 
   return (
     <section className="kb-card">

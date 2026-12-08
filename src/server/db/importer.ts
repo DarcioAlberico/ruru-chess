@@ -74,8 +74,28 @@ function finishInWorker(
 }
 const BATCH_BYTES = 4 * 1024 * 1024;
 
+let sevenZipChecked = false;
+
+/**
+ * Το 7za του 7zip-bin. Στο πακέτο npm τα 7za του Linux / macOS έρχονται χωρίς δικαίωμα εκτέλεσης (0644): εκτός
+ * Windows, μία φορά, chmod 755 αν λείπει. Σε εγκατάσταση μόνο για ανάγνωση η αλλαγή δεν γίνεται και το σφάλμα το
+ * δίνει μετά το spawn, όπως πριν.
+ */
 export function sevenZipPath(): string {
-  return sevenBin.path7za;
+  const p = sevenBin.path7za;
+  if (!sevenZipChecked && process.platform !== 'win32' && path.isAbsolute(p)) {
+    sevenZipChecked = true;
+    try {
+      fs.accessSync(p, fs.constants.X_OK);
+    } catch {
+      try {
+        fs.chmodSync(p, 0o755);
+      } catch {
+        // μόνο για ανάγνωση (π.χ. πακέτο εφαρμογής) ή δεν υπάρχει
+      }
+    }
+  }
+  return p;
 }
 
 class WorkerPool {

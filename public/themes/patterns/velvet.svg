@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="160" viewBox="0 0 128 160">
+  <defs>
+    <!-- Royal crimson velvet damask medallion centered at (0,0) -->
+    <g id="damask">
+      <!-- Outer ogee leaf frame -->
+      <path d="M0,-44 C14,-34 26,-20 28,0 C26,20 14,34 0,44 C-14,34 -26,20 -28,0 C-26,-20 -14,-34 0,-44 Z" fill="#5a0c13" opacity="0.62"/>
+      <!-- Ornate petal crown -->
+      <path d="M0,-34 C8,-24 10,-12 0,-4 C-10,-12 -8,-24 0,-34 Z" fill="#701018" opacity="0.72"/>
+      <path d="M0,34 C8,24 10,12 0,4 C-10,12 -8,24 0,34 Z" fill="#701018" opacity="0.72"/>
+      <path d="M-24,-10 C-14,-16 -6,-10 -3,0 C-6,10 -14,16 -24,10 C-18,4 -18,-4 -24,-10 Z" fill="#6b0f17" opacity="0.7"/>
+      <path d="M24,-10 C14,-16 6,-10 3,0 C6,10 14,16 24,10 C18,4 18,-4 24,-10 Z" fill="#6b0f17" opacity="0.7"/>
+      <!-- Delicate curling tendrils -->
+      <path d="M-16,-24 C-24,-22 -28,-14 -24,-8 M16,-24 C24,-22 28,-14 24,-8 M-16,24 C-24,22 -28,14 -24,8 M16,24 C24,22 28,14 24,8" fill="none" stroke="#7c141d" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Center jewel -->
+      <path d="M0,-9 L7,0 L0,9 L-7,0 Z" fill="#3a060b"/>
+      <circle cx="0" cy="0" r="2.6" fill="#7f1620"/>
+    </g>
+    <!-- Subtle velvet micro-grain -->
+    <pattern id="velvet-grain" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="2" height="2" fill="#000" fill-opacity="0.08"/>
+      <rect x="2" y="2" width="2" height="2" fill="#fff" fill-opacity="0.025"/>
+    </pattern>
+  </defs>
+  <!-- Deep royal wine-crimson base -->
+  <rect width="128" height="160" fill="#42070d"/>
+  <!-- Exact half-drop seamless damask tiling: center + all 4 corners -->
+  <use href="#damask" x="64" y="80"/>
+  <use href="#damask" x="0" y="0"/>
+  <use href="#damask" x="128" y="0"/>
+  <use href="#damask" x="0" y="160"/>
+  <use href="#damask" x="128" y="160"/>
+  <rect width="128" height="160" fill="url(#velvet-grain)"/>
+</svg>

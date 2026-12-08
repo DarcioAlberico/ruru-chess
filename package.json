@@ -1,8 +1,8 @@
 {
   "name": "ruru-chess",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Ruru Chess — δωρεάν βάση δεδομένων και ανάλυση σκακιού για Windows",
+  "description": "Ruru Chess: δωρεάν βάση δεδομένων και ανάλυση σκακιού για Windows, macOS και Linux",
   "license": "GPL-3.0-or-later AND AGPL-3.0-or-later AND AGPL-3.0-only",
   "type": "module",
   "repository": "github:RuruChess/ruru-chess",

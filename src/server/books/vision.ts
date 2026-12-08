@@ -276,6 +276,21 @@ export function findBoards(img: Gray, minSide = 64, weak?: BoardBox[]): BoardBox
       const t = align(dk, { x: c.x0, y: c.y0, side: w, h }, true);
       if (good(t.s)) ({ b, s } = t);
     }
+    // πλαϊνό σήμα/αριθμός που κόλλησε στην άκρη της σκακιέρας (π.χ. 832 × 752): δοκιμή τετραγώνου με τη μικρή πλευρά
+    // κολλημένο στο αριστερό/πάνω ή δεξί/κάτω άκρο (μόνο για σκακιέρες με καθαρή αντίθεση· πολύ ανοιχτά γκρι μένουν `weak`)
+    if (!good(s) && Math.abs(w - h) > 0.04 * Math.max(w, h)) {
+      const m = Math.min(w, h);
+      for (const start of [
+        { x: c.x0, y: c.y0, side: m },
+        { x: c.x1 - m + 1, y: c.y1 - m + 1, side: m },
+      ]) {
+        const t = align(dk, start);
+        if (t.s.ok >= 0.85 && t.s.dark - t.s.light >= 0.15) {
+          ({ b, s } = t);
+          break;
+        }
+      }
+    }
     if (!good(s)) {
       if (weak && s.ok >= 0.7 && s.dark - s.light >= 0.05) weak.push({ x: c.x0, y: c.y0, side: w, h });
       continue;

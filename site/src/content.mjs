@@ -7,10 +7,10 @@ export default {
     altLocale: 'el_GR',
     title: 'Ruru Chess — Free Chess Database, Analysis & Live Study App',
     description:
-      'Free, open-source chess workspace for Windows. Save & edit games locally (.pgn, .cbh, .cbv, .si4), explore opening reference stats, study live with friends & teams, convert PDF chess books, and prepare for opponents.',
+      'Free, open-source chess workspace for Windows, macOS & Linux. Save & edit games locally (.pgn, .cbh, .cbv, .si4), review games with Ruru Coach, browse OTB tournaments, study PDF & EPUB books, and analyze live with friends.',
     ogAlt: 'Ruru Chess desktop interface showing Stockfish multi-line game analysis on a chess board',
     schemaKeywords:
-      'free chess database, open source chess database Windows, open cbh file, open cbv file, PDF chess book to PGN, EPUB chess book to PGN, study chess PDF next to the board, Stockfish GUI Windows, Leela Chess Zero, Maia chess, chess opponent preparation, live chess analysis',
+      'free chess database, open source chess database Windows macOS Linux, open cbh file, open cbv file, PDF chess book to PGN, EPUB chess book to PGN, study chess PDF next to the board, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
     schemaFeatures: [
       'Stockfish, Leela Chess Zero & Maia engine analysis',
       'PDF chess book to playable PGN and database conversion',
@@ -34,9 +34,9 @@ export default {
       support: 'Support',
     },
     hero: {
-      kicker: 'v{version} · Windows 10 & 11 · Free & Open Source',
+      kicker: 'v{version} · Windows, macOS & Linux · Free & Open Source',
       title: 'Your complete chess workspace,<br>free for everyone.',
-      lead: 'A <strong>clean, modern chess workspace</strong> for Windows — 100% free and open source. Create, save, and edit your games locally, explore Opening Reference stats and Stockfish analysis, open .cbh, .cbv, .si4 &amp; PGN databases, study live with friends &amp; teams (with built-in video), convert PDF chess books, and prepare for opponents. No subscriptions, no ads, and your files stay on your PC.',
+      lead: 'A <strong>clean, modern chess workspace</strong> for Windows, macOS, and Linux, 100% free and open source. Create, save, and edit your games locally, review games with Ruru Coach and Stockfish, find OTB tournaments, open .cbh, .cbv, .si4 &amp; PGN databases, study PDF &amp; EPUB chess books side by side, prepare for opponents, and analyze live with friends. No subscriptions, no ads, and your files stay on your computer.',
       cta: 'Download for Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Portable ZIP',
@@ -146,7 +146,7 @@ export default {
       title: 'Turn PDF chess books into playable databases.',
       lead: 'Stop flipping back and forth between a PDF and a board. Open a chess book you own and Ruru reads the notation, variations, diagrams, and author notes straight onto an interactive board—completely offline on your computer.',
       points: [
-        'New in v3.3: Study a PDF right next to the board — one click on a diagram sets up its position, and whole pages or snipped text come straight to the board',
+        'Study PDF and DRM-free EPUB books right next to the board: one click on a diagram sets up its position, and whole pages or snipped text come straight to the board',
         'Extracts main lines, variations, sub-variations and full text commentary',
         'Reads board diagrams and DRM-free EPUB books, plus scanned pages via Windows OCR or an optional improved reader downloaded inside the app (less reliable than digital PDFs)',
         'Exercise books open in training mode, hiding the solution until you find it',
@@ -269,7 +269,7 @@ export default {
         {
           title: 'Craft & Privacy',
           items: [
-            ['Native Windows desktop app', 'Runs in its own standalone window with multi-window support and dark/light themes.'],
+            ['Desktop app for Windows, macOS & Linux', 'Runs in its own standalone window with multi-window support, clean themes, and GPU-accelerated board animations.'],
             ['English & Greek', 'Figurine (♘f3), English (Nf3) or Greek (Ιf3) notation and real piece sounds.'],
             ['Strict privacy by design', 'No ads, no analytics, no cookies. Online features only send what is documented.'],
             ['Open source licenses', 'GPL-3.0-or-later with AGPL-3.0 components; source code and credits are public.'],
@@ -279,19 +279,21 @@ export default {
     },
     download: {
       eyebrow: 'Get Ruru Chess',
-      title: 'Download free for Windows',
-      lead: 'No account needed. One clean installer—during setup you choose whether Stockfish downloads on first start. No game database is bundled.',
+      title: 'Download free for Windows, macOS & Linux',
+      lead: 'No account needed. Bundles Node.js and Electron locally. Choose whether Stockfish downloads on first start. No game database is bundled.',
       btn: 'Download Ruru-Chess-Setup.exe',
       fileInfo: 'Version {version} · {date} · {setupMB} MB · Windows 10/11 (64-bit)',
-      portable: 'Prefer no installer? Download the <a href="{portableUrl}">portable ZIP</a> ({portableMB} MB).',
+      portable: 'Prefer no installer? Download the <a href="{portableUrl}">Windows portable ZIP</a> ({portableMB} MB).',
+      otherPlatforms:
+        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a>',
       whatsNew: 'Release notes',
       allReleases: 'All releases',
       filesTitle: 'Files & SHA-256 checksums',
       shaHow: 'Verify your download in PowerShell:',
       reqTitle: 'System requirements',
       req: [
-        'Windows 10 or Windows 11 (64-bit)',
-        'Standalone desktop app — no external browser required',
+        'Windows 10/11 (64-bit), macOS 12+ (Apple Silicon or Intel), or Linux (x64 / arm64)',
+        'Standalone desktop app: no external browser or separate Node.js install required',
         '~450 MB free disk space for the app, plus your databases',
       ],
       stepsTitle: 'Quick setup',
@@ -356,7 +358,7 @@ export default {
         ],
         [
           'Is there a Mac or Linux version?',
-          'Not yet—Ruru Chess v{version} runs on Windows 10 and 11 (64-bit). Linux and macOS support are planned for future releases.',
+          'Yes! From v4.0.0 on, Ruru Chess provides native macOS <code>.dmg</code> packages (Apple Silicon &amp; Intel) and Linux <code>.AppImage</code> and <code>.deb</code> packages. On macOS (not yet Apple-notarized), if Gatekeeper warns when opening, run once in Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>.',
         ],
         [
           'How do I uninstall it, or report a bug?',
@@ -368,13 +370,13 @@ export default {
     support: {
       title: 'Support Ruru Chess',
       lead: 'Ruru Chess is built independently in spare time and stays free for everyone. If it helps your chess, buying a coffee helps cover hosting and future development.',
-      goals: ['New features & Linux/Mac builds', 'Code signing for Windows', 'Keeping shared analysis fast and free'],
+      goals: ['Code signing for Windows & Apple notarization', 'New features, languages & e-board support', 'Keeping shared analysis fast and free'],
       btn: 'Support on Ko-fi',
       note: 'Handled securely by Ko-fi via card or PayPal.',
       other: 'You help just as much by sharing Ruru with chess friends or starring it on <a href="{repo}">GitHub</a>.',
     },
     footer: {
-      tagline: 'Free, open-source chess database for Windows. Analyze games, convert PDF chess books, prepare openings, and study together.',
+      tagline: 'Free, open-source chess database for Windows, macOS & Linux. Analyze games, study chess books, find OTB tournaments, and study together.',
       program: 'Program',
       project: 'Open Source & Legal',
       code: 'Source code (GitHub)',
@@ -394,10 +396,10 @@ export default {
     altLocale: 'en_US',
     title: 'Ruru Chess — Δωρεάν Πρόγραμμα Σκακιού, Βάσεις & Κοινή Μελέτη',
     description:
-      'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού για Windows. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4), θεωρία ανοιγμάτων, ζωντανή κοινή ανάλυση με φίλους & ομάδες, βιβλία PDF και προετοιμασία αντιπάλου.',
+      'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4), πλήρης ανάλυση με Ruru Coach, OTB τουρνουά, μελέτη βιβλίων PDF/EPUB και ζωντανή κοινή ανάλυση.',
     ogAlt: 'Το Ruru Chess σε ανάλυση παρτίδας με Stockfish, σκακιέρα με βέλη και σημειογραφία',
     schemaKeywords:
-      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, μελέτη PDF δίπλα στη σκακιέρα, ανάλυση Stockfish, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
+      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, μελέτη PDF δίπλα στη σκακιέρα, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
     schemaFeatures: [
       'Ανάλυση παρτίδων με Stockfish, Leela Chess Zero & Maia',
       'Μετατροπή σκακιστικών βιβλίων PDF σε διαδραστική βάση και PGN',
@@ -421,9 +423,9 @@ export default {
       support: 'Στήριξη',
     },
     hero: {
-      kicker: 'v{version} · Windows 10 & 11 · Δωρεάν & Ανοιχτός Κώδικας',
+      kicker: 'v{version} · Windows, macOS & Linux · Δωρεάν & Ανοιχτός Κώδικας',
       title: 'Όλα για το σκάκι σου,<br>δωρεάν για όλους.',
-      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> για Windows — 100% δωρεάν και ανοιχτού κώδικα. Φτιάξε, αποθήκευσε και επεξεργάσου τις παρτίδες σου τοπικά, μελέτησε θεωρία ανοιγμάτων και Stockfish, άνοιξε βάσεις .cbh, .cbv, .si4 &amp; PGN, ανάλυσε ζωντανά με φίλους &amp; ομάδες (με ενσωματωμένο βίντεο), μετάτρεψε βιβλία PDF και προετοιμάσου για αντιπάλους. Χωρίς συνδρομές και διαφημίσεις — τα αρχεία σου μένουν στον υπολογιστή σου.',
+      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> για Windows, macOS και Linux, 100% δωρεάν και ανοιχτού κώδικα. Αποθήκευσε και ανέλυσε τις παρτίδες σου τοπικά με τον Ruru Coach και το Stockfish, βρες OTB τουρνουά, άνοιξε βάσεις .cbh, .cbv, .si4 &amp; PGN, μελέτησε βιβλία PDF &amp; EPUB δίπλα στη σκακιέρα, προετοιμάσου για αντιπάλους και μελέτησε ζωντανά με φίλους. Χωρίς συνδρομές και διαφημίσεις.',
       cta: 'Κατέβασε για Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Φορητό ZIP',
@@ -533,7 +535,7 @@ export default {
       title: 'Κάνε τα σκακιστικά σου βιβλία PDF ζωντανές βάσεις.',
       lead: 'Τέλος το μπρος-πίσω ανάμεσα σε PDF και σκακιέρα. Άνοιξε ένα σκακιστικό βιβλίο που έχεις και το Ruru διαβάζει κινήσεις, βαριάντες, διαγράμματα και σχόλια του συγγραφέα απευθείας στη σκακιέρα — εντελώς τοπικά στον υπολογιστή σου.',
       points: [
-        'Νέο στην v3.3: «Μελέτη με PDF» δίπλα στη σκακιέρα — ένα κλικ σε διάγραμμα στήνει τη θέση του, και ολόκληρες σελίδες ή όσο κείμενο κόψεις έρχονται κατευθείαν στη σκακιέρα',
+        'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα: ένα κλικ σε διάγραμμα στήνει τη θέση του, και ολόκληρες σελίδες ή όσο κείμενο κόψεις έρχονται κατευθείαν στη σκακιέρα',
         'Εξάγει κύριες γραμμές, βαριάντες, υποβαριάντες και όλα τα σχόλια κειμένου',
         'Διαβάζει διαγράμματα και βιβλία EPUB χωρίς DRM, και υποστηρίζει σκαναρισμένες σελίδες με το OCR των Windows ή προαιρετικό βελτιωμένο αναγνώστη (λήψη μέσα από την εφαρμογή, λιγότερο αξιόπιστα από τα ψηφιακά PDF)',
         'Τα βιβλία ασκήσεων ανοίγουν σε λειτουργία εκπαίδευσης, κρύβοντας τη λύση μέχρι να τη βρεις',
@@ -656,7 +658,7 @@ export default {
         {
           title: 'Εμπειρία & Απόρρητο',
           items: [
-            ['Αυτόνομη εφαρμογή Windows', 'Τρέχει σε δικό της παράθυρο με πολλαπλά παράθυρα και φωτεινό/σκοτεινό θέμα.'],
+            ['Αυτόνομη εφαρμογή Windows, macOS & Linux', 'Τρέχει σε δικό της παράθυρο με πολλαπλά παράθυρα, νέα καθαρά θέματα και ομαλή σκακιέρα με GPU.'],
             ['Ελληνικά & Αγγλικά', 'Σύμβολα κομματιών (♘f3), αγγλικά ή ελληνικά γράμματα (Ιf3) και πραγματικοί ήχοι.'],
             ['Απόρρητο από σχεδιασμό', 'Χωρίς διαφημίσεις, analytics ή cookies. Οι online λειτουργίες στέλνουν μόνο όσα γράφονται.'],
             ['Ανοιχτός κώδικας', 'Άδεια GPL-3.0-or-later με μέρη AGPL-3.0· ο κώδικας και οι πηγές είναι δημόσια.'],
@@ -666,19 +668,21 @@ export default {
     },
     download: {
       eyebrow: 'Λήψη Ruru Chess',
-      title: 'Κατέβασε δωρεάν για Windows',
-      lead: 'Χωρίς λογαριασμό. Ένας καθαρός εγκαταστάτης — κατά την εγκατάσταση διαλέγεις αν θα κατέβει το Stockfish στην πρώτη εκκίνηση. Δεν περιλαμβάνεται βάση παρτίδων.',
+      title: 'Κατέβασε δωρεάν για Windows, macOS & Linux',
+      lead: 'Χωρίς λογαριασμό. Περιλαμβάνει ενσωματωμένο Node.js και Electron. Επιλέγεις αν θα κατέβει το Stockfish στην πρώτη εκκίνηση. Δεν περιλαμβάνεται βάση παρτίδων.',
       btn: 'Λήψη Ruru-Chess-Setup.exe',
       fileInfo: 'Έκδοση {version} · {date} · {setupMB} MB · Windows 10/11 (64-bit)',
-      portable: 'Προτιμάς χωρίς εγκατάσταση; Κατέβασε το <a href="{portableUrl}">φορητό ZIP</a> ({portableMB} MB).',
+      portable: 'Προτιμάς χωρίς εγκατάσταση; Κατέβασε το <a href="{portableUrl}">φορητό ZIP για Windows</a> ({portableMB} MB).',
+      otherPlatforms:
+        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a>',
       whatsNew: 'Τι νέο φέρνει',
       allReleases: 'Όλες οι εκδόσεις',
       filesTitle: 'Αρχεία & SHA-256 checksums',
       shaHow: 'Έλεγξε τη λήψη σου στο PowerShell:',
       reqTitle: 'Απαιτήσεις συστήματος',
       req: [
-        'Windows 10 ή Windows 11 (64-bit)',
-        'Αυτόνομη εφαρμογή — δεν χρειάζεται εξωτερικός browser',
+        'Windows 10/11 (64-bit), macOS 12+ (Apple Silicon ή Intel), ή Linux (x64 / arm64)',
+        'Αυτόνομη εφαρμογή: δεν χρειάζεται εξωτερικός browser ή ξεχωριστό Node.js',
         '~450 MB ελεύθερος χώρος για το πρόγραμμα, συν τις βάσεις σου',
       ],
       stepsTitle: 'Γρήγορη εγκατάσταση',
@@ -743,7 +747,7 @@ export default {
         ],
         [
           'Υπάρχει για Mac ή Linux;',
-          'Όχι ακόμη — το Ruru Chess v{version} τρέχει σε Windows 10 και 11 (64-bit). Υποστήριξη για Linux και macOS σχεδιάζεται για επόμενες εκδόσεις.',
+          'Ναι! Από την έκδοση 4.0.0 το Ruru Chess διατίθεται με εγγενή πακέτα macOS <code>.dmg</code> (Apple Silicon &amp; Intel) και πακέτα Linux <code>.AppImage</code> και <code>.deb</code>. Στο macOS (δεν έχει ακόμη Apple notarization), αν βγάλει προειδοποίηση το Gatekeeper, τρέξε μία φορά στο Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>.',
         ],
         [
           'Πώς το απεγκαθιστώ ή αναφέρω σφάλμα;',
@@ -755,13 +759,13 @@ export default {
     support: {
       title: 'Στήριξε το Ruru Chess',
       lead: 'Το Ruru Chess φτιάχνεται ανεξάρτητα στον ελεύθερο χρόνο και θα μείνει δωρεάν για όλους. Αν βοηθά το σκάκι σου, ένας καφές βοηθά στα έξοδα φιλοξενίας και τη συνέχιση της ανάπτυξης.',
-      goals: ['Νέες λειτουργίες & εκδόσεις Linux/Mac', 'Ψηφιακή υπογραφή για Windows', 'Διατήρηση της κοινής ανάλυσης δωρεάν'],
+      goals: ['Ψηφιακή υπογραφή Windows & Apple notarization', 'Νέες λειτουργίες, γλώσσες & e-boards', 'Διατήρηση της κοινής ανάλυσης δωρεάν'],
       btn: 'Στήριξε στο Ko-fi',
       note: 'Ασφαλής πληρωμή μέσω Ko-fi, με κάρτα ή PayPal.',
       other: 'Βοηθάς εξίσου αν προτείνεις το Ruru σε φίλους σκακιστές ή δώσεις ένα αστέρι στο <a href="{repo}">GitHub</a>.',
     },
     footer: {
-      tagline: 'Δωρεάν, ανοιχτού κώδικα βάση σκακιού για Windows. Ανάλυση παρτίδων, βιβλία PDF σε βάσεις, προετοιμασία ανοιγμάτων και κοινή μελέτη.',
+      tagline: 'Δωρεάν, ανοιχτού κώδικα βάση σκακιού για Windows, macOS & Linux. Ανάλυση παρτίδων, μελέτη βιβλίων, OTB τουρνουά και κοινή μελέτη.',
       program: 'Πρόγραμμα',
       project: 'Ανοιχτός Κώδικας & Νομικά',
       code: 'Πηγαίος κώδικας (GitHub)',

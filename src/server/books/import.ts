@@ -22,22 +22,26 @@ import { Game } from '../../core/game.ts';
 import { writeGame } from '../../core/pgn.ts';
 import { validPlacement } from './diagrams.ts';
 import { readEpubBook, type EpubBook } from './epub.ts';
+import { epubToPdf } from './epub2pdf.ts';
 import { decodePng } from './imgdecode.ts';
 import { pageDiagrams, warmReader } from './pagediagrams.ts';
 import { pdfjsDir, readPdfBook, readPdfClips, type PdfBook, type PdfClip } from './pdf.ts';
 import { parseWithBoards } from './pieces.ts';
-import { fromPosition, snipDpi, snipPdf } from './snip.ts';
+import { findPpocr } from './ppocr.ts';
+import { resolveStartParse, snipDpi, snipPdf, stoppedEarly, type StartMode } from './snip.ts';
 
 export interface BookImport {
   id: string;
   /** η διαδρομή του βιβλίου (PDF ή EPUB), ή μόνο το όνομά του όταν ανέβηκε από το παράθυρο */
   file: string;
   title: string;
-  /** ocr: σελίδες χωρίς κείμενο ή με κείμενο-«σκουπίδια» διαβάζονται με το OCR των Windows (`page` από `pages`) */
+  /** ocr: σελίδες χωρίς κείμενο ή με κείμενο-«σκουπίδια» διαβάζονται με OCR (`page` από `pages`) */
   status: 'reading' | 'ocr' | 'parsing' | 'importing' | 'done' | 'error' | 'cancelled';
   page: number;
   pages: number;
   error?: string;
+  /** σφάλμα που το παράθυρο δείχνει στα ελληνικά ή στα αγγλικά (το `error` μένει το ελληνικό κείμενο) */
+  errorCode?: BookErrorCode;
   stats?: BookStats;
   /** έγκαιρη ένδειξη από την ανάγνωση (πριν από το OCR και την ανάλυση): σκαναρισμένο ή με χαλασμένο κείμενο */
   early?: 'scanned' | 'garbled';
@@ -49,6 +53,22 @@ export interface BookImport {
   /** η εργασία εισαγωγής της Βιβλιοθήκης (με τη δική της πρόοδο) */
   jobId?: string;
   started: number;
+}
+
+export type BookErrorCode = 'scanned-no-reader' | 'scanned-reader-empty';
+
+/**
+ * Σκαναρισμένο PDF που δεν έδωσε κείμενο. Στα Windows όπως πριν· αλλού δεν υπάρχει το OCR των Windows, μόνο ο αναγνώστης
+ * σκαναρισμένων (`ppocr.ts`), και το σφάλμα έχει κωδικό (`errorCode`) για το κείμενο του παραθύρου στα ελληνικά ή αγγλικά.
+ */
+export function scannedNoTextError(platform: NodeJS.Platform, reader: boolean): Error & { errorCode?: BookErrorCode } {
+  const head = 'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο)';
+  if (platform === 'win32') return new Error(`${head} και το OCR των Windows δεν βρήκε κείμενο σε αυτές.`);
+  return reader
+    ? Object.assign(new Error(`${head} και ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο σε αυτές.`), { errorCode: 'scanned-reader-empty' as const })
+    : Object.assign(new Error(`${head}. Σε αυτό το λειτουργικό τα σκαναρισμένα βιβλία διαβάζονται μόνο με τον αναγνώστη σκαναρισμένων, που δεν είναι εγκατεστημένος.`), {
+        errorCode: 'scanned-no-reader' as const,
+      });
 }
 
 /** Το μεγαλύτερο βιβλίο (PDF ή EPUB) που δέχεται το ανέβασμα (τα βιβλία με κείμενο είναι συνήθως 5–100 MB). */
@@ -290,13 +310,12 @@ export function registerBooks(r: Router, lib: Library): void {
         if (!res.games.length) {
           // σκαναρισμένο βιβλίο (σελίδες-εικόνες χωρίς κείμενο) ή κείμενο χωρίς κινήσεις σε μορφή που αναγνωρίζεται
           const chars = book.paragraphs.reduce((n, p) => n + p.text.length, 0);
+          if (!epub && chars < book.pages * 20) throw scannedNoTextError(process.platform, Boolean(findPpocr()));
           throw new Error(
             epub
               ? chars < 2000
                 ? 'Το EPUB δεν έχει κείμενο: οι σελίδες του είναι εικόνες.'
                 : 'Το EPUB έχει κείμενο, αλλά δεν βρέθηκαν κινήσεις σκακιού σε μορφή που αναγνωρίζει το Ruru.'
-              : chars < book.pages * 20
-              ? 'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο) και το OCR των Windows δεν βρήκε κείμενο σε αυτές.'
               : 'Το PDF έχει κείμενο, αλλά δεν βρέθηκαν κινήσεις σκακιού σε μορφή που αναγνωρίζει το Ruru.',
           );
         }
@@ -318,7 +337,11 @@ export function registerBooks(r: Router, lib: Library): void {
       } catch (e) {
         const msg = (e as Error).message;
         j.status = j.abort.signal.aborted || msg === 'cancelled' ? 'cancelled' : 'error';
-        if (j.status === 'error') j.error = msg;
+        if (j.status === 'error') {
+          j.error = msg;
+          const code = (e as { errorCode?: BookErrorCode }).errorCode;
+          if (code) j.errorCode = code;
+        }
         fs.rmSync(jobDir(j.id), { recursive: true, force: true });
         emit(j);
       }
@@ -443,25 +466,35 @@ export function registerBooks(r: Router, lib: Library): void {
       if (abort.signal.aborted) return { cancelled: true, games: [] };
       emit('parsing', n, n);
       const title = book.title || path.basename(s.name, path.extname(s.name));
-      const res = parseWithBoards(book.paragraphs, book.boards, { title, author: book.author, shapes: false });
+      let res = parseWithBoards(book.paragraphs, book.boards, { title, author: book.author, shapes: false });
       if (res.diagrams) Object.assign(res.stats, { diagrams: res.diagrams, verified: res.verified });
       if (book.ocrPages) res.stats.ocrPages = book.ocrPages;
       let games = pageGames(res.games, title, movesOnly);
       // οι σελίδες που διαβάστηκαν (το «Έως» μπορεί να είναι μετά το τέλος του PDF)
       const read = Math.max(0, Math.min(to, book.pages) - from + 1);
-      const verdict = games.length ? bookVerdict(res.stats, read, res.warnings, scan) : undefined;
-      // καμία κίνηση (π.χ. σελίδες ασκήσεων): οι θέσεις των διαγραμμάτων, όταν υπάρχουν. Σε σελίδες με κείμενο τα
-      // διαγράμματα-εικόνες διαβάζονται τότε ξανά, και χωρίς τις ενδείξεις βιβλίου ασκήσεων, που σε λίγες σελίδες
-      // λείπουν συχνά (όχι μετά από OCR: εκεί βρέθηκαν ήδη από την εικόνα της σελίδας)
+      let verdict = games.length ? bookVerdict(res.stats, read, res.warnings, scan) : undefined;
+      // καμία κίνηση στο 1ο πέρασμα (π.χ. παράδειγμα από διάγραμμα-εικόνα ή σελίδες ασκήσεων): 2ο πέρασμα με
+      // `pictures: true` (ώστε κανονικές παρτίδες από κίνηση 1 με ενδιάμεσα διαγράμματα να μη σπάνε στο 1ο πέρασμα).
+      // Αν το 2ο πέρασμα βγάλει παρτίδες με κινήσεις, κρατάμε εκείνες· αλλιώς τις θέσεις των διαγραμμάτων.
       if (!games.some((g) => g.moves > 0)) {
         let positions = diagramPositions(book.paragraphs, title);
         if (!positions.length && !book.ocrPages) {
           const again = await readPdfBook(pdf, { range: [from, to], signal: abort.signal, onPage, pictures: true });
           if (abort.signal.aborted) return { cancelled: true, games: [] };
-          parseWithBoards(again.paragraphs, again.boards, { title, author: book.author, shapes: false });
-          positions = diagramPositions(again.paragraphs, title);
+          const againRes = parseWithBoards(again.paragraphs, again.boards, { title, author: book.author, shapes: false });
+          if (againRes.diagrams) Object.assign(againRes.stats, { diagrams: againRes.diagrams, verified: againRes.verified });
+          const againGames = pageGames(againRes.games, title, movesOnly);
+          if (againGames.some((g) => g.moves > 0)) {
+            res = againRes;
+            games = againGames;
+            verdict = bookVerdict(res.stats, read, res.warnings, scan);
+          } else {
+            positions = diagramPositions(again.paragraphs, title);
+            if (positions.length) games = positions;
+          }
+        } else if (positions.length) {
+          games = positions;
         }
-        if (positions.length) games = positions;
       }
       return { games, pages: read, stats: res.stats, verdict };
     } catch (e) {
@@ -484,6 +517,35 @@ export function registerBooks(r: Router, lib: Library): void {
     if (s) closeSession(s);
     return { ok: true };
   });
+
+  // Μετατροπή EPUB (χωρίς DRM) σε σελιδοποιημένο ψηφιακό PDF με disk cache, για προβολή στο ίδιο PdfPanel
+  r.post(
+    '/api/book/epub-to-pdf',
+    async (req) => {
+      if (!/^application\/epub\+zip\b/i.test(String(req.raw.headers['content-type'] ?? ''))) throw new HttpError(415, 'Χρειάζεται αρχείο EPUB');
+      const dir = jobDir(`epub2pdf-${newId()}`);
+      const src = path.join(dir, 'book.epub');
+      await receive(req, dir, src, true);
+      try {
+        const { pdfPath, cached } = await epubToPdf(src);
+        const stat = fs.statSync(pdfPath);
+        req.res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Length': String(stat.size),
+          'Cache-Control': 'no-store',
+          'X-Epub-Cache': cached ? 'hit' : 'miss',
+        });
+        await pipeline(fs.createReadStream(pdfPath), req.res);
+        return HANDLED;
+      } catch (e) {
+        if (e instanceof HttpError) throw e;
+        throw new HttpError(400, (e as Error).message);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    { stream: true },
+  );
 
   // «Απόκομμα» από την προβολή PDF: οι περιοχές που έκοψε ο χρήστης (με τη σειρά τους, και από διαδοχικές σελίδες)
   // διαβάζονται από το κείμενο του PDF (ψηφιακό: `readPdfClips`) ή σαν σκαναρισμένες σελίδες (`snip.ts`), και οι
@@ -510,6 +572,7 @@ export function registerBooks(r: Router, lib: Library): void {
       return { img, dpi: snipDpi(s?.dpi) };
     });
     const startFen = typeof req.body?.startFen === 'string' && req.body.startFen.trim() ? String(req.body.startFen).trim() : '';
+    const startMode: StartMode = req.body?.startMode === 'board' || req.body?.startMode === 'start' ? req.body.startMode : 'auto';
     if (startFen) {
       try {
         Position.fromFen(startFen);
@@ -541,36 +604,49 @@ export function registerBooks(r: Router, lib: Library): void {
     const name = String(req.body?.name ?? '');
     const title = path.basename(name, path.extname(name)).trim();
     const gamesOf = (book: PdfBook) => {
-      const res = parseWithBoards(startFen ? fromPosition(book.paragraphs, startFen) : book.paragraphs, book.boards, { title, author: '', shapes: false });
-      return pageGames(res.games, title, movesOnly);
+      const parsed = resolveStartParse(book.paragraphs, book.boards, { title, author: '', shapes: false, startFen, startMode });
+      // (πριν από το «Μόνο κινήσεις», που σβήνει τα σχόλια)
+      return { games: pageGames(parsed.res.games, title, movesOnly), ...parsed.score, usedBoard: parsed.usedBoard };
     };
     try {
       // πρώτα το κείμενο του ίδιου του PDF μέσα στα ορθογώνια (αστραπιαίο, με τα figurines και τα έντονα του PDF)· από
-      // την εικόνα τους (αναγνώστης εικόνας ή OCR) όταν δεν έχουν κανονικό κείμενο ή όταν δεν βρέθηκαν κινήσεις
+      // την εικόνα τους (αναγνώστης εικόνας ή OCR) όταν δεν έχουν κανονικό κείμενο, όταν δεν βρέθηκαν κινήσεις, ή όταν οι
+      // κινήσεις σταμάτησαν νωρίς και η συνέχεια έμεινε στα σχόλια (σύμβολα κομματιών που δεν διαβάζονται, λίγο κείμενο
+      // για να μάθει τη γραμματοσειρά): τότε μένει η ανάγνωση με τις περισσότερες κινήσεις
       let book: PdfBook | null = null;
-      let games: PageGame[] = [];
+      let read: ReturnType<typeof gamesOf> = { games: [], plies: 0, stray: 0, usedBoard: false };
       if (pdfSession && clips.every(Boolean)) {
         pdfSession.last = Date.now();
         emit('reading', 1, snips.length);
         book = await readPdfClips(path.join(pdfSession.dir, 'book.pdf'), clips as PdfClip[], { signal: abort.signal }).catch(() => null);
         if (abort.signal.aborted) return { cancelled: true, games: [] };
-        games = book ? gamesOf(book) : [];
+        if (book) read = gamesOf(book);
       }
-      if (!book || !games.some((g) => g.moves > 0)) {
+      const textMoves = book !== null && read.games.some((g) => g.moves > 0);
+      if (!textMoves || stoppedEarly(read)) {
         fs.mkdirSync(dir, { recursive: true });
         const pdf = path.join(dir, 'snips.pdf');
         fs.writeFileSync(pdf, snipPdf(snips));
-        book = await readPdfBook(pdf, { signal: abort.signal, onPage: (p, n) => emit('reading', p, n), onOcr: (done, n) => emit('ocr', done, n) });
+        // (δεύτερη δοκιμή μετά από κινήσεις του κειμένου: αν η εικόνα δεν διαβάζεται, μένουν εκείνες)
+        const image = await readPdfBook(pdf, { signal: abort.signal, onPage: (p, n) => emit('reading', p, n), onOcr: (done, n) => emit('ocr', done, n) }).catch((e: unknown) => {
+          if (textMoves) return null;
+          throw e;
+        });
         if (abort.signal.aborted) return { cancelled: true, games: [] };
-        games = gamesOf(book);
+        const again = image && gamesOf(image);
+        if (image && again && (!textMoves || again.plies > read.plies)) {
+          book = image;
+          read = again;
+        }
       }
       emit('parsing', snips.length, snips.length);
+      let games = read.games;
       // καμία κίνηση (π.χ. απόκομμα με ένα διάγραμμα): οι θέσεις των διαγραμμάτων του (όχι η θέση της σκακιέρας μόνη της)
-      if (!games.some((g) => g.moves > 0)) {
+      if (book && !games.some((g) => g.moves > 0)) {
         const positions = diagramPositions(book.paragraphs, title);
-        games = positions.length ? positions : startFen ? [] : games;
+        games = positions.length ? positions : read.usedBoard ? [] : games;
       }
-      return { games };
+      return { games, usedBoard: read.usedBoard };
     } catch (e) {
       if (abort.signal.aborted) return { cancelled: true, games: [] };
       throw new HttpError(400, (e as Error).message);

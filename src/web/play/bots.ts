@@ -1,7 +1,6 @@
 /**
  * Bots με προσωπικότητα και επίπεδο Elo: ορισμοί, επιλογή κίνησης ανά στυλ, βιβλίο από τη βάση αναφοράς,
- * αποδοχή ισοπαλίας και αποτέλεσμα. Από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0)· στο Ruru
- * προστέθηκαν ενδιάμεσα επίπεδα, όριο κόμβων και «χοντρά λάθη» για τα αδύναμα bots.
+ * αποδοχή ισοπαλίας και αποτέλεσμα, με ενδιάμεσα επίπεδα, όριο κόμβων και «χοντρά λάθη» για τα αδύναμα bots.
  */
 import { deadLine } from '../../core/pressure.ts';
 
@@ -265,7 +264,7 @@ export const LEELA_BOT: BotSpec = {
   },
 };
 
-/** Bot Maia για ένα επίπεδο (παίζει σαν άνθρωπος με αυτό το Elo: ίδιες ιδέες, ίδια λάθη). Από το RealChessBase. */
+/** Bot Maia για ένα επίπεδο (παίζει σαν άνθρωπος με αυτό το Elo: ίδιες ιδέες, ίδια λάθη). */
 export function maiaBot(elo: number): BotSpec {
   return {
     id: `maia-${elo}`,
@@ -417,7 +416,7 @@ export function weighted(weights: number[], rng: Rng = Math.random): number {
 
 /**
  * Κίνηση Maia από τις πιθανότητες του δικτύου: όπως ένας άνθρωπος, συνήθως η πιο πιθανή, αλλά όχι πάντα. Οι
- * πιθανότητες «οξύνονται» (θερμοκρασία 0,5) και αγνοούνται οι κινήσεις κάτω από 3%. Από το RealChessBase.
+ * πιθανότητες «οξύνονται» (θερμοκρασία 0,5) και αγνοούνται οι κινήσεις κάτω από 3%.
  */
 export function sampleHuman(moves: Array<{ uci: string; p: number }>, rng: Rng = Math.random, temperature = 0.5): string | null {
   if (!moves.length) return null;

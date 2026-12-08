@@ -47,39 +47,39 @@ describe('δομή του βιβλίου', () => {
   });
 
   it('κεφαλίδα παρτίδας σε γραμμές: παίκτες, Elo, τόπος, χρονιά', () => {
-    const text = 'Guillaume Devaure 1580 Tristan Nicolas 1878 Saint-Lô jr 2006 1.e4 c5';
-    const p: BookParagraph = { ...para(text), lineStarts: [23, 44, 61] };
-    expect(gameHeadOf(p)).toEqual({ white: 'Guillaume Devaure', black: 'Tristan Nicolas', whiteElo: '1580', blackElo: '1878', site: 'Saint-Lô jr', year: '2006', end: 61 });
+    const text = 'Martin Dupont 1580 Lucas Bernard 1878 Saint-Lô jr 2006 1.e4 c5';
+    const p: BookParagraph = { ...para(text), lineStarts: [19, 38, 55] };
+    expect(gameHeadOf(p)).toEqual({ white: 'Martin Dupont', black: 'Lucas Bernard', whiteElo: '1580', blackElo: '1878', site: 'Saint-Lô jr', year: '2006', end: 55 });
     // πρόζα στην πρώτη γραμμή: όχι κεφαλίδα
     expect(gameHeadOf({ ...para('This is a game that was played in 2006 1.e4'), lineStarts: [10, 30] })).toBeNull();
-    const res = parseBook([heading('Game 4'), { ...para(text, true), lineStarts: [23, 44, 61] }], { title: 'T', author: '' });
+    const res = parseBook([heading('Game 4'), { ...para(text, true), lineStarts: [19, 38, 55] }], { title: 'T', author: '' });
     const h = res.games[0].headers;
-    expect([h.White, h.Black, h.Site, h.Date, h.WhiteElo]).toEqual(['Devaure, Guillaume', 'Nicolas, Tristan', 'Saint-Lô jr', '2006.??.??', '1580']);
+    expect([h.White, h.Black, h.Site, h.Date, h.WhiteElo]).toEqual(['Dupont, Martin', 'Bernard, Lucas', 'Saint-Lô jr', '2006.??.??', '1580']);
   });
 
   it('τίτλος σε δύο γραμμές και ενότητες χωρίς κινήσεις: όχι κενές παρτίδες', () => {
     const res = parseBook(
       [
         heading('Chapter 4'),
-        heading('Ready for the pole position:'),
-        heading('The Grand Prix Attack'),
+        heading('Opening study:'),
+        heading('The Closed Sicilian'),
         para('1.e4 c5 2.Nc3', true),
         para('The Sicilian is popular.'),
-        heading('II. Black develops his bishop to e7 and adopts the structure'),
-        heading('known as the little centre'),
+        heading('II. Black develops the dark-squared bishop and builds'),
+        heading('a flexible central pawn chain'),
         para('In this system the bishop goes to c4.'),
         heading('A. Black plays Nf6'),
         para('1.e4 c5 2.Nc3 Nc6 3.f4', true),
       ],
       { title: 'T', author: '' },
     );
-    expect(res.games.map((g) => g.headers.White)).toEqual(['4. Ready for the pole position: The Grand Prix Attack', '4. Ready for the pole position: The Grand Prix Attack']);
+    expect(res.games.map((g) => g.headers.White)).toEqual(['4. Opening study: The Closed Sicilian', '4. Opening study: The Closed Sicilian']);
     expect(res.games[1].headers.Black).toBe('A. Black plays Nf6');
     // η ενότητα II (μόνο κείμενο) αμέσως μετά την εισαγωγή του κεφαλαίου: το τέλος της εισαγωγής, με τον τίτλο της σε
     // μία γραμμή (όχι μέσα στην παρτίδα της ενότητας A.)
     let end = res.games[0].root;
     while (end.children[0]) end = end.children[0];
-    expect(end.comment).toBe('The Sicilian is popular. II. Black develops his bishop to e7 and adopts the structure known as the little centre: In this system the bishop goes to c4.');
+    expect(end.comment).toBe('The Sicilian is popular. II. Black develops the dark-squared bishop and builds a flexible central pawn chain: In this system the bishop goes to c4.');
     expect(res.games[1].root.comment).toBe('');
   });
 

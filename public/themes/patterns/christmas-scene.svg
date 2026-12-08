@@ -1,0 +1,361 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <!-- Velvety winter night sky gradient -->
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#06141e"/>
+      <stop offset="46%" stop-color="#0c2430"/>
+      <stop offset="80%" stop-color="#0f302b"/>
+      <stop offset="100%" stop-color="#081d1a"/>
+    </linearGradient>
+
+    <!-- Warm moon halo & bright full moon disc -->
+    <radialGradient id="moon-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff4cc" stop-opacity="0.58"/>
+      <stop offset="30%" stop-color="#f6dd9c" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#8ec0c0" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#06141e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon-disc" cx="42%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#fffdf4"/>
+      <stop offset="58%" stop-color="#fcedc2"/>
+      <stop offset="100%" stop-color="#e3c685"/>
+    </radialGradient>
+    <radialGradient id="rudolph-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6b57" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#ff4838" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ff4838" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lantern-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff4be" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#ffca57" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#ffca57" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Atmospheric nocturnal shadow gradients for distant Santa, sleigh & reindeer -->
+    <linearGradient id="deer-coat" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#132c36"/>
+      <stop offset="55%" stop-color="#0b1f28"/>
+      <stop offset="100%" stop-color="#06141b"/>
+    </linearGradient>
+    <linearGradient id="deer-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a1c24"/>
+      <stop offset="100%" stop-color="#051016"/>
+    </linearGradient>
+    <linearGradient id="sleigh-red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a161d"/>
+      <stop offset="60%" stop-color="#141a22"/>
+      <stop offset="100%" stop-color="#07131a"/>
+    </linearGradient>
+    <linearGradient id="santa-coat" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#2e161d"/>
+      <stop offset="65%" stop-color="#151b23"/>
+      <stop offset="100%" stop-color="#08141c"/>
+    </linearGradient>
+    <linearGradient id="sack-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1b262d"/>
+      <stop offset="100%" stop-color="#09151c"/>
+    </linearGradient>
+
+    <!-- Handcrafted leaping reindeer (distant atmospheric shadow silhouette with delicate moonlit rim & antlers) -->
+    <g id="reindeer">
+      <!-- Far antlers (subtle moonlit silver-gold depth) -->
+      <path d="M18,17.5 C16.5,11.5 19,6.5 24.5,3.5 M17.5,12 L13.5,8.5 M20.5,8.5 L20,4.5" fill="none" stroke="#c8c5b2" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>
+      <!-- Far legs (deeper shadow for clean 3D stride separation) -->
+      <path d="M23.5,32.5 L14.5,36.5 L9.5,42.5 L11.5,43.8 L16.2,38.4 L25.5,35 Z" fill="url(#deer-far)"/>
+      <path d="M45.5,33.5 L51.5,41.5 L57,49 L59.2,47.8 L54,40 L48.5,32.5 Z" fill="url(#deer-far)"/>
+      <path d="M9.5,42.5 L8,44.2 L10.2,45 L11.6,43.6 Z" fill="#040d12"/>
+      <path d="M57,49 L59.4,50.5 L60.6,49 L59.1,47.6 Z" fill="#040d12"/>
+      <!-- Slender deer body, graceful S-curved neck, noble head & muzzle -->
+      <path d="M20.5,17.2 C18.5,16.6 15.8,17.2 13.5,18.8 L8.2,21 C6.8,21.6 6.8,23.6 8.6,24.2 L13.5,24.8 C15.2,25 16.5,25.8 17.5,27.5 C18.6,29.8 19.2,33.2 21.8,35.4 C25.2,37.8 31.8,37.6 38.5,36.6 C42.6,36 45.2,36.4 48.2,35.2 C51.6,33.8 53.5,30.8 52.8,28.2 C52,25.8 48.5,25.2 44.5,26.2 C39.5,27.4 33.8,27.8 29.2,26.8 C26.6,26.2 25.4,24.2 23.6,21.2 C22.5,19.2 22,17.8 20.5,17.2 Z" fill="url(#deer-coat)" stroke="#e6d9b5" stroke-width="0.55" stroke-opacity="0.34" stroke-linejoin="round"/>
+      <!-- Upright pointed ear -->
+      <path d="M20.2,17.4 C22.5,14.8 25.5,14.2 26.2,15.5 C26.6,16.8 24.2,18.8 21.6,19.4 Z" fill="#0f2630" stroke="#e6d9b5" stroke-width="0.4" stroke-opacity="0.35"/>
+      <!-- Perky little deer tail -->
+      <path d="M51.8,27.6 C54.8,25.4 57.2,24.8 57.6,26.2 C57.8,27.8 55.4,29.8 52.4,30 Z" fill="#9eb0b0" opacity="0.65"/>
+      <!-- Near foreleg & near hind leg (sculpted deer knees & hocks) -->
+      <path d="M24.2,33.2 L17.6,38.4 C16.6,39.2 16.8,40.4 17.8,41.4 L21.4,46.4 L23.5,45.2 L20.2,40.2 L27.6,35 Z" fill="url(#deer-coat)" stroke="#e6d9b5" stroke-width="0.45" stroke-opacity="0.28" stroke-linejoin="round"/>
+      <path d="M46.5,31.2 C48.8,33.4 51.4,36.8 55.2,39.6 L62.4,46.6 L64.5,45.2 L57.5,37.8 C54.8,34.8 53,31.2 51.8,28.6 Z" fill="url(#deer-coat)" stroke="#e6d9b5" stroke-width="0.45" stroke-opacity="0.28" stroke-linejoin="round"/>
+      <path d="M21.2,46.2 L22.2,48.4 L24.5,47.4 L23.5,45.1 Z" fill="#050e14"/>
+      <path d="M62.4,46.6 L64.8,48.2 L66,46.6 L64.4,45.1 Z" fill="#050e14"/>
+      <!-- Delicate moonlight rim catching back, neck & crown -->
+      <path d="M9.5,20.6 L14,18.8 C17,17.4 19.6,17 21.4,18.4 C23.2,20.2 24.8,24.4 29.2,26.6 C34.5,27.6 40.5,27.2 46,26 C49,25.5 51.4,26.2 52.5,27.6" fill="none" stroke="#f6e6bc" stroke-width="0.95" stroke-linecap="round" opacity="0.62"/>
+      <!-- Proud sweeping near antlers (crisp moonlit silver-cream silhouette) -->
+      <path d="M19.8,17.4 C21.2,10.5 26.2,6 33.8,2.6 M21.4,12.5 L16.2,8 M24.4,8.6 L23.5,3.2 M28.6,5.8 L30.2,1" fill="none" stroke="#07151c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+      <path d="M19.8,17.4 C21.2,10.5 26.2,6 33.8,2.6 M21.4,12.5 L16.2,8 M24.4,8.6 L23.5,3.2 M28.6,5.8 L30.2,1" fill="none" stroke="#e4d8b8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/>
+      <!-- Whisper-subtle dark crimson collar & tiny gleaming golden bell -->
+      <path d="M19.2,29.5 C21.8,29.8 25.5,28.8 28.4,26.6" fill="none" stroke="#6e2028" stroke-width="2.1" stroke-linecap="round" opacity="0.82"/>
+      <circle cx="19.8" cy="31.5" r="1.45" fill="#e6c470" opacity="0.82"/>
+    </g>
+
+    <!-- Soft warm horizon mist -->
+    <radialGradient id="horizon-mist" cx="50%" cy="100%" r="76%">
+      <stop offset="0%" stop-color="#21564a" stop-opacity="0.4"/>
+      <stop offset="55%" stop-color="#113430" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#06141e" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Distant & mid mountain fills -->
+    <linearGradient id="mt-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a404c"/>
+      <stop offset="100%" stop-color="#0c252b"/>
+    </linearGradient>
+    <linearGradient id="mt-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#143836"/>
+      <stop offset="100%" stop-color="#09211e"/>
+    </linearGradient>
+
+    <!-- Painterly snow highlight on ridge & boughs -->
+    <linearGradient id="snow-tint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e5f4f3" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#98c4c4" stop-opacity="0.16"/>
+    </linearGradient>
+
+    <!-- Clean atmospheric pine silhouettes (2 organic variants, no cutout snow triangles) -->
+    <g id="pine-a">
+      <path d="M0,-130 C5,-112 13,-96 22,-84 C16,-84 12,-85 9,-86 C16,-70 25,-54 34,-42 C26,-42 20,-43 16,-45 C24,-28 34,-12 45,0 L-45,0 C-34,-12 -24,-28 -16,-45 C-20,-43 -26,-42 -34,-42 C-25,-54 -16,-70 -9,-86 C-12,-85 -16,-84 -22,-84 C-13,-96 -5,-112 0,-130 Z"/>
+    </g>
+    <g id="pine-b">
+      <path d="M0,-142 C4,-120 11,-102 18,-90 C13,-90 9,-91 7,-92 C14,-74 22,-58 29,-46 C22,-46 17,-47 14,-49 C21,-30 29,-14 38,0 L-38,0 C-29,-14 -21,-30 -14,-49 C-17,-47 -22,-46 -29,-46 C-22,-58 -14,-74 -7,-92 C-9,-91 -13,-90 -18,-90 C-11,-102 -4,-120 0,-142 Z"/>
+    </g>
+
+    <!-- Owl plumage gradients (handcrafted Nordic storybook style) -->
+    <linearGradient id="owl-back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5d7682"/>
+      <stop offset="55%" stop-color="#3a4f5a"/>
+      <stop offset="100%" stop-color="#22323b"/>
+    </linearGradient>
+    <linearGradient id="owl-chest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e6dfc9"/>
+      <stop offset="65%" stop-color="#c0b7a0"/>
+      <stop offset="100%" stop-color="#87887d"/>
+    </linearGradient>
+    <linearGradient id="owl-wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#485f6b"/>
+      <stop offset="100%" stop-color="#212f37"/>
+    </linearGradient>
+    <linearGradient id="branch-bark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#352d26"/>
+      <stop offset="100%" stop-color="#171613"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Midnight winter sky -->
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#horizon-mist)"/>
+
+  <!-- 2. Quiet starlight (sparse, upper sky) -->
+  <g fill="#f7e8c2" opacity="0.42">
+    <circle cx="115" cy="92" r="1.5"/>
+    <circle cx="328" cy="64" r="1.2"/>
+    <circle cx="485" cy="118" r="1.6"/>
+    <circle cx="642" cy="54" r="1.2"/>
+    <circle cx="810" cy="96" r="1.4"/>
+    <circle cx="988" cy="72" r="1.6"/>
+    <circle cx="1145" cy="128" r="1.2"/>
+    <circle cx="1310" cy="68" r="1.8"/>
+    <circle cx="1475" cy="112" r="1.4"/>
+    <circle cx="255" cy="240" r="1.1"/>
+    <circle cx="1388" cy="212" r="1.3"/>
+    <circle cx="1518" cy="255" r="1.2"/>
+    <circle cx="1220" cy="290" r="1.1"/>
+    <circle cx="1450" cy="360" r="1.3"/>
+  </g>
+  <path d="M1310,58 Q1311.2,66.8 1320,68 Q1311.2,69.2 1310,78 Q1308.8,69.2 1300,68 Q1308.8,66.8 1310,58 Z" fill="#faecc6" opacity="0.45"/>
+  <path d="M1450,352 Q1450.9,359.1 1458,360 Q1450.9,360.9 1450,368 Q1449.1,360.9 1442,360 Q1449.1,359.1 1450,352 Z" fill="#faecc6" opacity="0.34"/>
+  <path d="M485,111 Q485.8,117.2 492,118 Q485.8,118.8 485,125 Q484.2,118.8 478,118 Q484.2,117.2 485,111 Z" fill="#faecc6" opacity="0.32"/>
+
+  <!-- 3. Distant serene winter moon (open sky above the valley, left of the owl) -->
+  <g id="winter-moon">
+    <ellipse cx="1138" cy="666" rx="195" ry="125" fill="url(#moon-glow)"/>
+    <circle cx="1158" cy="668" r="38" fill="url(#moon-disc)" opacity="0.9"/>
+    <!-- Subtle painterly lunar maria -->
+    <circle cx="1146" cy="658" r="8.5" fill="#d9be82" opacity="0.22"/>
+    <circle cx="1170" cy="676" r="10" fill="#d9be82" opacity="0.18"/>
+    <circle cx="1165" cy="652" r="6" fill="#d9be82" opacity="0.16"/>
+  </g>
+
+  <!-- 3b. Distant atmospheric shadow silhouettes of Santa Claus, sleigh & 3 reindeer gliding gently upward across the moon -->
+  <g id="santa-sleigh" transform="translate(1002, 636) rotate(4) scale(0.56)" opacity="0.86">
+    <!-- Delicate shimmering golden stardust trail sweeping behind the distant sleigh -->
+    <path d="M342,44 Q384,54 426,49" fill="none" stroke="#fae7b4" stroke-width="1.8" stroke-dasharray="2.5 8" stroke-linecap="round" opacity="0.7"/>
+    <path d="M348,51 Q388,61 422,57" fill="none" stroke="#f2d998" stroke-width="1.1" stroke-dasharray="1.5 9.5" stroke-linecap="round" opacity="0.46"/>
+    <path d="M368,39 Q369,43 373,44 Q369,45 368,49 Q367,45 363,44 Q367,43 368,39 Z" fill="#fff2c4" opacity="0.76"/>
+    <path d="M402,47 Q402.8,50 406,51 Q402.8,52 402,55 Q401.2,52 398,51 Q401.2,50 402,47 Z" fill="#ffe8a8" opacity="0.62"/>
+    <circle cx="385" cy="45" r="1.4" fill="#fff2c2" opacity="0.72"/>
+    <circle cx="416" cy="49" r="1.1" fill="#ffe8a8" opacity="0.56"/>
+
+    <!-- Fine moonlit golden reins sweeping cleanly from reindeer to Santa -->
+    <path d="M22,29 Q132,40 250,31" fill="none" stroke="#ebd08c" stroke-width="1.35" opacity="0.75"/>
+    <path d="M90,31 Q170,41 250,32.5" fill="none" stroke="#d9bc7a" stroke-width="1.05" opacity="0.6"/>
+    <path d="M158,34 Q206,40 250,33.5" fill="none" stroke="#ebd08c" stroke-width="1" opacity="0.58"/>
+
+    <!-- 3 distant leaping reindeer silhouettes gliding gently across the starry night -->
+    <g transform="translate(0, 0)">
+      <use href="#reindeer"/>
+      <!-- Soft warm crimson Rudolph nose glow -->
+      <circle cx="7.4" cy="22.1" r="7.2" fill="url(#rudolph-glow)" opacity="0.9"/>
+      <circle cx="7.4" cy="22.1" r="2.1" fill="#ff6b59"/>
+    </g>
+    <use href="#reindeer" transform="translate(68, 1.5) scale(0.98)"/>
+    <use href="#reindeer" transform="translate(136, 3.5) scale(0.97)"/>
+
+    <!-- Distant Atmospheric Silhouette of Santa Claus & Ornate Sleigh framed cleanly across the glowing full moon -->
+    <g id="santa-and-sleigh">
+      <!-- Overflowing gift sack & wrapped present silhouettes in back of sleigh -->
+      <g transform="translate(290, 14)">
+        <g transform="translate(6, 2) rotate(-14)">
+          <rect x="0" y="0" width="12" height="12" rx="1.2" fill="#0d2229" stroke="#e2d3a8" stroke-width="0.5" stroke-opacity="0.35"/>
+          <line x1="6" y1="0" x2="6" y2="12" stroke="#d9bc78" stroke-width="1.2" opacity="0.5"/>
+          <line x1="0" y1="6" x2="12" y2="6" stroke="#d9bc78" stroke-width="1.2" opacity="0.5"/>
+        </g>
+        <g transform="translate(18, 4) rotate(12)">
+          <rect x="0" y="0" width="11" height="11" rx="1.2" fill="#0c1e26" stroke="#e2d3a8" stroke-width="0.5" stroke-opacity="0.3"/>
+        </g>
+        <path d="M2,28 C-2,17 4,9 14,9 C24,9 32,14 34,26 L30,34 L4,34 Z" fill="url(#sack-fill)" stroke="#050e14" stroke-width="0.6"/>
+        <path d="M7,12 C12,13 18,13 23,11" fill="none" stroke="#d9bc78" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
+      </g>
+
+      <!-- Santa Claus silhouette (crisp hat, pom-pom, flowing beard, arm on reins, whisper of muted crimson shadow) -->
+      <g id="santa-claus">
+        <path d="M262,43 C261,32 265,24 275,23 C285,22.5 292,29 294,43 Z" fill="url(#santa-coat)"/>
+        <!-- Faint moonlit collar & belt buckle glint -->
+        <path d="M266,24 C272,27 282,27 287,24" fill="none" stroke="#cfd8d4" stroke-width="1.8" stroke-linecap="round" opacity="0.68"/>
+        <rect x="267" y="34.5" width="4.8" height="4.4" rx="0.6" fill="none" stroke="#dfb968" stroke-width="1" opacity="0.62"/>
+        <!-- Outstretched arm & mitten holding the reins -->
+        <path d="M272,28 C264,29 258,31 252,31.5" fill="none" stroke="#1b1a22" stroke-width="5.2" stroke-linecap="round"/>
+        <ellipse cx="253" cy="31.5" rx="2" ry="2.9" fill="#d3dcd8" opacity="0.7"/>
+        <circle cx="249.5" cy="31.5" r="2.6" fill="#07131a"/>
+        <!-- Santa side-profile head silhouette -->
+        <circle cx="274.5" cy="17.5" r="6.1" fill="#18222a"/>
+        <circle cx="268.4" cy="17.8" r="1.5" fill="#232c33"/>
+        <!-- Unmistakable moonlit flowing beard silhouette -->
+        <path d="M268,20 C264,21.5 262.5,25.5 265,29 C267,32 272.5,33.5 276.5,31.5 C279.5,30 281.5,26.5 280.5,22.5 C279,19.5 272,19 268,20 Z" fill="#cfd6d0" opacity="0.72"/>
+        <!-- Classic drooping Santa hat with moonlit fur trim & pom-pom -->
+        <path d="M268.5,13 C271,4.5 281,2.5 289,6.5 C293.5,8.8 296.5,12 298.5,15 L292,15.5 C289,11.5 285.5,10.5 282,13.5 Z" fill="#26161d"/>
+        <path d="M267.2,13.2 C272,11.2 279,11.2 283.2,14" fill="none" stroke="#d5ddd8" stroke-width="3.2" stroke-linecap="round" opacity="0.78"/>
+        <circle cx="298.8" cy="15.4" r="3.2" fill="#dce3de" opacity="0.82"/>
+      </g>
+
+      <!-- Ornate Curved Sleigh Runners (muted antique gold glint over dark silhouette) -->
+      <path d="M222,47 C216,42 208,44 210,51 C212,57 219,61 228,61 L332,61 C339,61 344,56.5 342,51.5" fill="none" stroke="#07131a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M222,47 C216,42 208,44 210,51 C212,57 219,61 228,61 L332,61 C339,61 344,56.5 342,51.5" fill="none" stroke="#d9bc78" stroke-width="1.3" stroke-linecap="round" opacity="0.72"/>
+      <line x1="238" y1="52" x2="236" y2="61" stroke="#0b1a22" stroke-width="2.2"/>
+      <line x1="278" y1="53" x2="278" y2="61" stroke="#0b1a22" stroke-width="2.2"/>
+      <line x1="316" y1="52" x2="318" y2="61" stroke="#0b1a22" stroke-width="2.2"/>
+
+      <!-- Carved Sleigh Silhouette with Subtle Moonlit Gold Trim -->
+      <path d="M224,36 C220,33 222,28 228,29 C234,30 238,37 248,40 L294,40 C306,40 318,32 328,24 C334,20 340,24 337,31 C335,41 330,52 318,54 L236,54 C228,54 224,45 224,36 Z" fill="url(#sleigh-red)" stroke="#050f15" stroke-width="0.8" stroke-linejoin="round"/>
+      <path d="M225,31 C231,29.5 237,37 248,40 L294,40 C306,40 318,32 329,24.5 C333,22 337,24.5 336,29" fill="none" stroke="#e4c982" stroke-width="1.35" stroke-linecap="round" opacity="0.72"/>
+      <path d="M236,49 C254,48 268,45 288,46 C306,47 320,42 329,34" fill="none" stroke="#d8ba72" stroke-width="0.95" stroke-linecap="round" opacity="0.52"/>
+      <!-- Warm glowing brass bow lantern -->
+      <circle cx="222" cy="35" r="7.2" fill="url(#lantern-glow)" opacity="0.85"/>
+      <circle cx="222" cy="35" r="2.1" fill="#fff2be"/>
+    </g>
+  </g>
+
+  <!-- 4. Distant snow-dusted mountains (low open valley across the flight path so Santa soars high above) -->
+  <path d="M0,715 Q190,625 390,682 Q595,640 830,725 Q1075,772 1325,712 Q1475,668 1600,694 L1600,900 L0,900 Z" fill="url(#mt-far)" opacity="0.8"/>
+  <path d="M0,760 Q240,686 480,742 Q760,722 1050,780 Q1330,726 1600,754 L1600,900 L0,900 Z" fill="url(#mt-mid)" opacity="0.9"/>
+
+  <!-- 5. Layered pine treeline across horizon (clean atmospheric silhouettes) -->
+  <g fill="#0e312b" opacity="0.82">
+    <use href="#pine-a" transform="translate(55,834) scale(1.22)"/>
+    <use href="#pine-b" transform="translate(145,842) scale(1.04)"/>
+    <use href="#pine-a" transform="translate(245,848) scale(0.92)"/>
+    <use href="#pine-b" transform="translate(360,856) scale(0.78)"/>
+    <use href="#pine-a" transform="translate(490,862) scale(0.72)"/>
+    <use href="#pine-b" transform="translate(650,868) scale(0.6)"/>
+    <use href="#pine-a" transform="translate(860,870) scale(0.58)"/>
+    <use href="#pine-b" transform="translate(1035,862) scale(0.72)"/>
+    <use href="#pine-a" transform="translate(1165,852) scale(0.88)"/>
+    <use href="#pine-b" transform="translate(1285,844) scale(1.0)"/>
+    <use href="#pine-a" transform="translate(1415,834) scale(1.18)"/>
+    <use href="#pine-b" transform="translate(1535,822) scale(1.32)"/>
+  </g>
+
+  <!-- 6. Foreground edge pines -->
+  <g fill="#071d19">
+    <use href="#pine-b" transform="translate(22,895) scale(1.66)"/>
+    <use href="#pine-a" transform="translate(132,902) scale(1.3)"/>
+    <use href="#pine-b" transform="translate(268,906) scale(0.94)"/>
+    <use href="#pine-a" transform="translate(1340,908) scale(1.02)"/>
+    <use href="#pine-b" transform="translate(1475,900) scale(1.38)"/>
+    <use href="#pine-a" transform="translate(1582,890) scale(1.82)"/>
+  </g>
+
+  <!-- 7. Gentle snowbank curves along the very bottom -->
+  <path d="M0,854 Q340,826 760,858 Q1180,884 1600,842 L1600,900 L0,900 Z" fill="#0d2b27"/>
+  <path d="M0,866 Q340,840 760,868 Q1180,892 1600,854 L1600,864 Q1180,900 760,876 Q340,848 0,874 Z" fill="url(#snow-tint)"/>
+
+  <!-- 8. Lower-left snowy pine sprig (peeks cleanly beneath the board nav-bar) -->
+  <g transform="translate(0, 775)" opacity="0.72">
+    <path d="M-10,66 C34,42 82,36 128,48 C88,56 48,66 -10,76 Z" fill="#134834"/>
+    <path d="M46,56 C86,32 134,30 174,46 C134,54 90,62 50,66 Z" fill="#103d2c"/>
+    <path d="M-12,72 C46,58 112,50 182,56 C122,60 56,70 -12,84 Z" fill="url(#branch-bark)"/>
+    <path d="M-8,69 C32,58 76,52 118,52 C124,52 124,57 116,58 C76,58 34,64 -8,74 Z" fill="#e2f3f2" opacity="0.62"/>
+    <g transform="translate(142, 55)">
+      <circle cx="-4" cy="1" r="3.4" fill="#b42e2e"/>
+      <circle cx="3" cy="2" r="3.4" fill="#cc3838"/>
+      <circle cx="0" cy="-3.5" r="3.2" fill="#c23333"/>
+      <circle cx="-4.8" cy="0" r="0.9" fill="#fad0d0" opacity="0.75"/>
+    </g>
+  </g>
+
+  <!-- 9. Handcrafted snowy pine bough & discreet painterly Ruru owl (lower-right quiet corner) -->
+  <g id="ruru-owl-corner" transform="translate(1275, 595)" opacity="0.82">
+    <!-- Pine needle sprigs radiating cleanly behind branch (entering from right edge) -->
+    <g fill="#124633" opacity="0.94">
+      <path d="M342,190 C306,162 268,154 228,164 C260,174 294,186 342,200 Z"/>
+      <path d="M286,174 C252,144 214,138 176,150 C208,160 242,170 282,182 Z"/>
+      <path d="M196,154 C158,132 116,130 82,146 C118,154 156,160 192,166 Z"/>
+      <path d="M138,160 C102,146 66,150 38,168 C72,172 108,172 140,170 Z"/>
+      <path d="M262,186 C230,204 190,208 154,194 C186,188 220,182 256,178 Z"/>
+      <path d="M164,174 C132,192 92,198 60,186 C92,178 126,172 158,168 Z"/>
+    </g>
+    <!-- Main sweeping pine branch entering from right edge -->
+    <path d="M346,198 C280,176 206,162 126,164 C82,165 46,172 16,184 C50,180 86,176 128,176 C202,176 274,190 346,216 Z" fill="url(#branch-bark)"/>
+    <!-- Soft snow resting cleanly on top of branch -->
+    <path d="M340,194 C300,180 262,170 224,165 C216,164 212,170 222,172 C260,177 300,186 338,199 Z" fill="#e4f4f3" opacity="0.68"/>
+    <path d="M132,163 C100,164 68,168 38,177 C48,179 78,173 128,171 C136,171 138,163 132,163 Z" fill="#e4f4f3" opacity="0.6"/>
+
+    <!-- Quiet, clean painterly Ruru owl nestled on the branch -->
+    <g id="owl" transform="translate(178, 165)">
+      <!-- Tail feathers tucked cleanly under branch -->
+      <path d="M-14,2 L-22,28 C-10,32 4,32 14,26 L10,2 Z" fill="#22323b"/>
+      <!-- Oval body silhouette -->
+      <path d="M0,-92 C28,-92 44,-68 44,-34 C44,-4 28,10 0,10 C-28,10 -44,-4 -44,-34 C-44,-68 -28,-92 0,-92 Z" fill="url(#owl-back)"/>
+      <!-- Cream-gold chest oval -->
+      <path d="M0,-62 C19,-62 29,-42 28,-18 C27,0 16,8 0,8 C-16,8 -27,0 -28,-18 C-29,-42 -19,-62 0,-62 Z" fill="url(#owl-chest)" opacity="0.92"/>
+      <!-- Tidy feather chevrons on chest -->
+      <g fill="none" stroke="#47555b" stroke-width="1.4" stroke-linecap="round" opacity="0.45">
+        <path d="M-12,-34 Q-9,-30 -6,-34 M6,-34 Q9,-30 12,-34"/>
+        <path d="M-16,-22 Q-13,-18 -10,-22 M-3,-21 Q0,-17 3,-21 M10,-22 Q13,-18 16,-22"/>
+        <path d="M-11,-10 Q-8,-6 -5,-10 M5,-10 Q8,-6 11,-10"/>
+      </g>
+      <!-- Folded wings (symmetrical, clean curves) -->
+      <path d="M-36,-60 C-48,-42 -48,-12 -30,4 C-22,6 -16,-6 -18,-26 C-20,-42 -26,-54 -36,-60 Z" fill="url(#owl-wing)"/>
+      <path d="M36,-60 C48,-42 48,-12 30,4 C22,6 16,-6 18,-26 C20,-42 26,-54 36,-60 Z" fill="url(#owl-wing)"/>
+      <!-- Smooth, naturally rounded owl head (clean single contour, no double rim lines) -->
+      <path d="M0,-106 C23,-106 36,-92 35,-74 C34,-58 22,-48 0,-48 C-22,-48 -34,-58 -35,-74 C-36,-92 -23,-106 0,-106 Z" fill="url(#owl-back)"/>
+      <!-- Unified facial disc (opaque fill, no double-overlap seam between eyes) -->
+      <circle cx="-13" cy="-75" r="15" fill="#d3ccba"/>
+      <circle cx="13" cy="-75" r="15" fill="#d3ccba"/>
+      <!-- Calm amber-gold eyes -->
+      <circle cx="-13" cy="-75" r="8.2" fill="#f0c15c"/>
+      <circle cx="13" cy="-75" r="8.2" fill="#f0c15c"/>
+      <circle cx="-13" cy="-75" r="4.6" fill="#131c22"/>
+      <circle cx="13" cy="-75" r="4.6" fill="#131c22"/>
+      <!-- Crisp moonlight catchlights -->
+      <circle cx="-11" cy="-77.2" r="1.7" fill="#fffdf5" opacity="0.95"/>
+      <circle cx="15" cy="-77.2" r="1.7" fill="#fffdf5" opacity="0.95"/>
+      <!-- Tidy golden beak -->
+      <path d="M0,-72 L4.8,-64 L0,-58 L-4.8,-64 Z" fill="#dfa43e"/>
+      <!-- Clean tucked feet gripping branch (neat 2-toe pairs) -->
+      <g fill="#cf9f52" stroke="#6f5023" stroke-width="0.9">
+        <ellipse cx="-14" cy="9" rx="3.4" ry="2.6"/>
+        <ellipse cx="-8" cy="9.5" rx="3.4" ry="2.6"/>
+        <ellipse cx="8" cy="9.5" rx="3.4" ry="2.6"/>
+        <ellipse cx="14" cy="9" rx="3.4" ry="2.6"/>
+      </g>
+    </g>
+  </g>
+</svg>

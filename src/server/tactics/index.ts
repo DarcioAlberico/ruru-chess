@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later AND GPL-3.0-or-later
 // Copyright (c) 2012-2026 the lila authors (AGPL-3.0-or-later), https://github.com/lichess-org/lila
 //   from lila: Puzzle Storm settings (ui/storm/src/config.ts)
-// Adapted through RealChessBase by Lazaros Batsis (GPL-3.0-or-later).
 // Translated to TypeScript and modified for Ruru Chess: 2026-10-27 to 2026-11-22.
 // License texts: LICENSE, licenses/AGPL-3.0.txt, licenses/NOTICES.txt
 /** Διαδρομές /api/tactics/*: πηγές και εισαγωγές, επιλογή, προσπάθειες, πίνακας επιδόσεων, τράπουλες, Woodpecker, γρήγοροι τρόποι. */

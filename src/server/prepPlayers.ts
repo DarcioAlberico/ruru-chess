@@ -288,7 +288,7 @@ export async function findOtb(
       if (rest.length && rest.every((w) => w.length === 1) && given[0].startsWith(rest[0])) initials.push(name);
     }
   }
-  // «Batsis, L» μόνο αν κανένας άλλος συνεπώνυμος δεν αρχίζει από L (ούτε συνονόματος, π.χ. «…, Ioannis K»)
+  // «Papadopoulos, N» μόνο αν κανένας άλλος συνεπώνυμος δεν αρχίζει από N (ούτε συνονόματος, π.χ. «…, Ioannis K»)
   for (const name of initials) {
     const first = restOf(name)[0];
     const rival = [...stats.keys()].some((other) => {

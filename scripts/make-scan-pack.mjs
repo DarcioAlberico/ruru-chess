@@ -3,8 +3,11 @@
 // DirectML.dll / dxcompiler.dll μένουν έξω, φορτώνονται μόνο κατ' απαίτηση) και το chess-diagram-net, αμετάβλητο. Τα
 // αρχεία είναι αυτά που δοκιμάστηκαν στην εφαρμογή: <φάκελος>\ocr\ppocr και <φάκελος>\diagram\cdn (προεπιλογή
 // %LOCALAPPDATA%\KnightBase ή \Ruru). Οι άδειες του ONNX Runtime και του PaddleOCR κατεβαίνουν μία φορά στο .tools/.
-// Γράφει release/scan-pack/Ruru-Chess-Scan-Pack-win-x64.zip και τυπώνει μέγεθος και SHA-256 για το SCAN_PACK.
-// Χρήση: node scripts/make-scan-pack.mjs [--from <φάκελος>]
+// Γράφει release/scan-pack/Ruru-Chess-Scan-Pack-win-x64.zip και τυπώνει μέγεθος και SHA-256 για το SCAN_PACKS.
+// `--target`: το ίδιο πακέτο για άλλο λειτουργικό (linux-x64, linux-arm64, darwin-arm64), με τις βιβλιοθήκες του
+// onnxruntime-node εκείνου (το npm πακέτο τις έχει όλες): Ruru-Chess-Scan-Pack-<target>.zip. Χωρίς `--target` (win32-x64)
+// όλα όπως πριν. Το darwin-x64 δεν γίνεται: το onnxruntime-node 1.31.1 δεν έχει βιβλιοθήκη για Mac με Intel.
+// Χρήση: node scripts/make-scan-pack.mjs [--from <φάκελος>] [--target win32-x64|linux-x64|linux-arm64|darwin-arm64]
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -27,6 +30,19 @@ const sevenZip = path.join(root, 'node_modules', '7zip-bin', 'win', 'x64', '7za.
 const ortNode = path.join(ppocr, 'node_modules', 'onnxruntime-node');
 const ORT = JSON.parse(fs.readFileSync(path.join(ortNode, 'package.json'), 'utf8')).version;
 
+// οι βιβλιοθήκες κάθε λειτουργικού (αυτές που φορτώνει το onnxruntime_binding.node· όχι DirectML / CUDA)
+const NATIVE = {
+  'win32-x64': ['onnxruntime.dll', 'onnxruntime_binding.node'],
+  'linux-x64': ['libonnxruntime.so.1', 'onnxruntime_binding.node'],
+  'linux-arm64': ['libonnxruntime.so.1', 'onnxruntime_binding.node'],
+  'darwin-arm64': ['libonnxruntime.1.dylib', 'onnxruntime_binding.node'],
+};
+const LABEL = { 'win32-x64': 'Windows x64', 'linux-x64': 'Linux x64', 'linux-arm64': 'Linux arm64', 'darwin-arm64': 'macOS arm64' };
+const ti = process.argv.indexOf('--target');
+const target = ti > 0 ? process.argv[ti + 1] : 'win32-x64';
+if (!NATIVE[target]) throw new Error(`Άγνωστο --target ${target}: ${Object.keys(NATIVE).join(', ')} (το darwin-x64 δεν υπάρχει στο onnxruntime-node ${ORT})`);
+const WIN = target === 'win32-x64';
+
 /** Κείμενο άδειας από το επίσημο αποθετήριο (μία φορά, στο .tools/). */
 async function licenseText(cacheName, url) {
   const file = path.join(tools, cacheName);
@@ -47,13 +63,13 @@ const put = (src, rel) => {
   fs.cpSync(src, dst, { recursive: true });
 };
 
-// αναγνώστης: τα δύο μοντέλα, το onnxruntime (JS + Windows x64) και οι άδειες
+// αναγνώστης: τα δύο μοντέλα, το onnxruntime (JS + οι βιβλιοθήκες του `target`) και οι άδειες
 const P = 'ocr/ppocr';
 put(path.join(ppocr, 'ppocr.json'), `${P}/ppocr.json`);
 for (const m of ['small_det', 'small_rec']) for (const f of ['inference.onnx', 'inference.yml']) put(path.join(ppocr, 'models', m, f), `${P}/models/${m}/${f}`);
 for (const f of ['package.json', 'README.md', 'dist']) put(path.join(ortNode, f), `${P}/node_modules/onnxruntime-node/${f}`);
-const bin = 'bin/napi-v6/win32/x64';
-for (const f of ['onnxruntime.dll', 'onnxruntime_binding.node']) put(path.join(ortNode, bin, f), `${P}/node_modules/onnxruntime-node/${bin}/${f}`);
+const bin = `bin/napi-v6/${target.replace('-', '/')}`;
+for (const f of NATIVE[target]) put(path.join(ortNode, bin, f), `${P}/node_modules/onnxruntime-node/${bin}/${f}`);
 const ortCommon = path.join(ppocr, 'node_modules', 'onnxruntime-common');
 for (const f of ['package.json', 'README.md', 'dist']) put(path.join(ortCommon, f), `${P}/node_modules/onnxruntime-common/${f}`);
 // (από το jsDelivr, που κρατά τα αρχεία κάθε έκδοσης: το github.com/microsoft/onnxruntime απαντά 404 από 11/2026)
@@ -67,21 +83,36 @@ put(cdn, 'diagram/cdn');
 fs.writeFileSync(
   path.join(stage, 'README.txt'),
   [
-    'Ruru Chess - Πακέτο σκαναρισμένων βιβλίων / Scanned books pack (Windows x64)',
+    `Ruru Chess - Πακέτο σκαναρισμένων βιβλίων / Scanned books pack (${LABEL[target]})`,
     '',
-    'Προαιρετικό πακέτο που κατεβάζει το «Βιβλίο σε βάση» του Ruru Chess, για να διαβάζει τα σκαναρισμένα βιβλία πολύ',
-    'καλύτερα από το OCR των Windows. Μπαίνει στο %LOCALAPPDATA%\\Ruru (ή \\KnightBase). Αφαίρεση: σβήσε τους φακέλους',
-    'ocr\\ppocr και diagram\\cdn εκεί.',
-    '',
-    'Optional pack downloaded by Ruru Chess (Book to Database) to read scanned books much better than Windows OCR.',
-    'It is placed in %LOCALAPPDATA%\\Ruru (or \\KnightBase). To remove it, delete the ocr\\ppocr and diagram\\cdn folders there.',
+    ...(WIN
+      ? [
+          'Προαιρετικό πακέτο που κατεβάζει το «Βιβλίο σε βάση» του Ruru Chess, για να διαβάζει τα σκαναρισμένα βιβλία πολύ',
+          'καλύτερα από το OCR των Windows. Μπαίνει στο %LOCALAPPDATA%\\Ruru (ή \\KnightBase). Αφαίρεση: σβήσε τους φακέλους',
+          'ocr\\ppocr και diagram\\cdn εκεί.',
+          '',
+          'Optional pack downloaded by Ruru Chess (Book to Database) to read scanned books much better than Windows OCR.',
+          'It is placed in %LOCALAPPDATA%\\Ruru (or \\KnightBase). To remove it, delete the ocr\\ppocr and diagram\\cdn folders there.',
+        ]
+      : [
+          'Προαιρετικό πακέτο που κατεβάζει το «Βιβλίο σε βάση» του Ruru Chess, για να διαβάζει τα σκαναρισμένα βιβλία.',
+          `Μπαίνει στο ${target.startsWith('darwin') ? '~/Library/Application Support/Ruru' : '~/.local/share/Ruru (ή $XDG_DATA_HOME/Ruru)'}. Αφαίρεση: σβήσε τους φακέλους`,
+          'ocr/ppocr και diagram/cdn εκεί.',
+          '',
+          'Optional pack downloaded by Ruru Chess (Book to Database) to read scanned books.',
+          `It is placed in ${target.startsWith('darwin') ? '~/Library/Application Support/Ruru' : '~/.local/share/Ruru (or $XDG_DATA_HOME/Ruru)'}. To remove it, delete the ocr/ppocr and diagram/cdn folders there.`,
+        ]),
     '',
     'Contents:',
     '- ocr/ppocr/models: PP-OCRv6_small_det and PP-OCRv6_small_rec (PaddleOCR, PaddlePaddle Authors), unmodified,',
     '  Apache License 2.0 (LICENSE-PaddleOCR.txt). https://github.com/PaddlePaddle/PaddleOCR',
     `- ocr/ppocr/node_modules: onnxruntime-node and onnxruntime-common ${ORT} (Microsoft), unmodified, MIT`,
-    '  (LICENSE-onnxruntime.txt, ThirdPartyNotices-onnxruntime.txt). Windows x64, CPU only: DirectML.dll and',
-    '  dxcompiler.dll are left out. https://github.com/microsoft/onnxruntime',
+    ...(WIN
+      ? [
+          '  (LICENSE-onnxruntime.txt, ThirdPartyNotices-onnxruntime.txt). Windows x64, CPU only: DirectML.dll and',
+          '  dxcompiler.dll are left out. https://github.com/microsoft/onnxruntime',
+        ]
+      : [`  (LICENSE-onnxruntime.txt, ThirdPartyNotices-onnxruntime.txt). ${LABEL[target]}, CPU only.`, '  https://github.com/microsoft/onnxruntime']),
     '- diagram/cdn: Chess Diagram Net, unmodified, AGPL-3.0-or-later (diagram/cdn/LICENSE).',
     '  https://github.com/regard2462/chess-diagram-net',
     '',
@@ -89,7 +120,7 @@ fs.writeFileSync(
 );
 
 fs.mkdirSync(out, { recursive: true });
-const zip = path.join(out, 'Ruru-Chess-Scan-Pack-win-x64.zip');
+const zip = path.join(out, `Ruru-Chess-Scan-Pack-${WIN ? 'win-x64' : target}.zip`);
 fs.rmSync(zip, { force: true });
 execFileSync(sevenZip, ['a', '-tzip', '-mx=9', zip, '*'], { cwd: stage, stdio: 'ignore', windowsHide: true });
 fs.rmSync(stage, { recursive: true, force: true });

@@ -7,12 +7,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { GameDatabase } from '../src/server/db/store.ts';
-import { migrateFromSkakiBase } from '../src/server/rename.ts';
+import { localAppDataDir, migrateFromSkakiBase } from '../src/server/rename.ts';
 
 // ψεύτικος προσωπικός φάκελος, πριν φορτωθούν τα paths.ts / library.ts (διαλέγουν φακέλους στη φόρτωση)
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'knightbase-rename-'));
-const env = { USERPROFILE: process.env.USERPROFILE, HOME: process.env.HOME, LOCALAPPDATA: process.env.LOCALAPPDATA, APPDATA: process.env.APPDATA };
-Object.assign(process.env, { USERPROFILE: home, HOME: home, LOCALAPPDATA: path.join(home, 'Local'), APPDATA: path.join(home, 'Roaming') });
+const env = {
+  USERPROFILE: process.env.USERPROFILE,
+  HOME: process.env.HOME,
+  LOCALAPPDATA: process.env.LOCALAPPDATA,
+  APPDATA: process.env.APPDATA,
+  XDG_DATA_HOME: process.env.XDG_DATA_HOME,
+  XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+};
+Object.assign(process.env, {
+  USERPROFILE: home,
+  HOME: home,
+  LOCALAPPDATA: path.join(home, 'Local'),
+  APPDATA: path.join(home, 'Roaming'),
+  XDG_DATA_HOME: path.join(home, '.local', 'share'),
+  XDG_CONFIG_HOME: path.join(home, '.config'),
+});
+/** τοπικά δεδομένα (προφίλ παραθύρων): Windows LOCALAPPDATA, Linux XDG_DATA_HOME, macOS ~/Library/Application Support */
+const local = localAppDataDir();
 
 const docs = path.join(home, 'Documents');
 const oldDir = path.join(docs, 'SkakiBase');
@@ -21,7 +37,7 @@ const oldDb = (name: string) => path.join(oldDir, `${name}.skdb`);
 
 // η κατάσταση της παλιάς έκδοσης: βάσεις, κατάλογος, ρυθμίσεις (με μηχανή μέσα στον φάκελο), προφίλ παραθύρων
 fs.mkdirSync(path.join(oldDir, '.skakibase', 'training'), { recursive: true });
-fs.mkdirSync(path.join(home, 'Local', 'SkakiBase', 'browser'), { recursive: true });
+fs.mkdirSync(path.join(local, 'SkakiBase', 'browser'), { recursive: true });
 for (const name of ['Οι παρτίδες μου', 'Πρόχειρο', 'Greekbase']) new GameDatabase(oldDb(name), { create: true }).close();
 fs.writeFileSync(path.join(oldDir, 'Greekbase.pos'), '');
 fs.writeFileSync(
@@ -47,7 +63,7 @@ describe('μετονομασία SkakiBase → KnightBase', () => {
     expect(fs.existsSync(oldDir)).toBe(false);
     expect(fs.existsSync(path.join(newDir, '.knightbase', 'library.json'))).toBe(true);
     expect(fs.existsSync(path.join(newDir, '.skakibase'))).toBe(false);
-    expect(fs.existsSync(path.join(home, 'Local', 'KnightBase', 'browser'))).toBe(true);
+    expect(fs.existsSync(path.join(local, 'KnightBase', 'browser'))).toBe(true);
     // δεύτερη φορά: τίποτα
     migrateFromSkakiBase(1);
     expect(fs.existsSync(newDir)).toBe(true);

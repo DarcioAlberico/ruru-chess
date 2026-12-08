@@ -1,0 +1,25 @@
+// Τύποι του scripts/linux-release-lib.mjs για τα tests (tests/linuxRelease.test.ts).
+export const APP_NAME: string;
+export const PKG_NAME: string;
+export const ARCHS: string[];
+export const APPIMAGETOOL_VERSION: string;
+export const APPIMAGETOOL: Record<'x64' | 'arm64', { file: string; arch: string; url: string; sha256: string }>;
+export function appImageName(arch: string): string;
+export function debName(arch: string): string;
+export function debArch(arch: string): string;
+export function linuxNodeTarball(version: string, arch: string): string;
+export function debVersion(version: string): string;
+export function elfArch(buf: Buffer): string | null;
+export function desktopEntry(opts: { exec: string; icon?: string }): string;
+export function appRunScript(): string;
+export function debLauncherScript(): string;
+export function debControl(opts: { version: string; arch: string; installedSizeKb: number; homepage?: string }): string;
+export function debPostInst(): string;
+export function debPostRm(): string;
+export const BANNED: RegExp[];
+export function findBanned(files: string[]): string[];
+export function walkFiles(dir: string): string[];
+export function sha256From(sums: string, file: string): string | null;
+export function icoPngFrames(buf: Buffer): Array<{ width: number; height: number; png: Buffer }>;
+export function pngSize(buf: Buffer): { width: number; height: number } | null;
+export function thirdPartyNotices(root: string, pkg: { dependencies?: Record<string, string> }, electronDist: string): string;

@@ -202,6 +202,8 @@ export interface EngineConfig {
   human?: { elo: number };
   /** η Leela (Lc0) */
   leela?: boolean;
+  /** το build του Stockfish (π.χ. «BMI2 / AVX2») */
+  build?: string;
 }
 
 export interface PvLine {

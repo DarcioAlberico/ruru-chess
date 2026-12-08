@@ -15,7 +15,7 @@ Translated to TypeScript and modified for Ruru Chess, on the dates shown:
   src/server/tactics/dashboard.ts        2026-10-27  performance dashboard
   src/server/tactics/select.ts           2026-10-27  puzzle selection
   src/server/tactics/index.ts            2026-10-27 to 2026-11-22  Storm settings
-  src/web/annotate.ts                    2026-10-22 to 2026-11-22  winning chances, accuracy
+  src/core/review.ts                     2026-10-22 to 2026-12-05  winning chances, move and game accuracy, error thresholds
   src/web/components/EnginePanel.tsx     2026-10-22 to 2026-11-22  winning chances
 License text: licenses/AGPL-3.0.txt
 
@@ -128,9 +128,6 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
 ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-== RealChessBase — Lazaros Batsis (GNU GPL v3 or later) ==
-Tactics trainer, bots, Lc0 and Maia support, adapted for Ruru Chess. CREDITS.md lists the adapted files. License text: LICENSE.
 
 == Chess pieces (GNU GPL v2 or later) ==
 "Cburnett": Colin M.L. Burnett. "Merida": Armando Hernandez Marroquin. License text: LICENSE.

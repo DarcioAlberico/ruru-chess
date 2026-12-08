@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveNag } from '../src/web/annotate.ts';
+import { moveNag } from '../src/core/review.ts';
 
 describe('moveNag', () => {
   it('θέλει και πιθανότητα νίκης και απώλεια cp', () => {

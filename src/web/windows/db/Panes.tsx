@@ -425,6 +425,7 @@ export function OpeningsPane({ dbId, style, line, setLine, flipped, setFlipped, 
           onShape={drawn.onShape}
           theme={settings?.boardTheme}
           pieceSet={settings?.pieceSet}
+          frame={false}
           onMove={(from, to, promo) => {
             const p = Position.fromFen(fen);
             const m = p.findMove(from, to, promo);
@@ -579,7 +580,7 @@ export function GamePreview({ dbId, row, stepRef }: { dbId: string; row: GameRow
   return (
     <div className="preview">
       <div className="preview-board">
-        <Board fen={node ? node.fen : (data?.start ?? START_FEN)} orientation="white" movable="none" lastMove={node?.move} theme={settings?.boardTheme} pieceSet={settings?.pieceSet} coordinates={false} />
+        <Board fen={node ? node.fen : (data?.start ?? START_FEN)} orientation="white" movable="none" lastMove={node?.move} theme={settings?.boardTheme} pieceSet={settings?.pieceSet} coordinates={false} frame={false} />
       </div>
       {data && (
         <div className="muted small tnum" title={L('← / → στη λίστα: κίνηση πίσω / μπροστά', '← / → in the list: move back / forward')}>

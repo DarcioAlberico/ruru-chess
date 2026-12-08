@@ -1,10 +1,11 @@
 /**
  * Λήψη του πακέτου σκαναρισμένων βιβλίων (server: books/scanpack.ts): ο αναγνώστης εικόνας διαβάζει τα σκαναρισμένα πολύ
  * καλύτερα από το OCR των Windows. `hint`: κάτω από το «Διάλεξε PDF…» (και «εγκατεστημένο» όταν υπάρχει)· `offer`: στην
- * κάρτα ενός βιβλίου που διαβάστηκε με OCR, μόνο όσο το πακέτο λείπει.
+ * κάρτα ενός βιβλίου που διαβάστηκε με OCR, μόνο όσο το πακέτο λείπει. Εκτός Windows χωρίς αρχείο για λήψη: μόνο μια
+ * ήπια σημείωση στο `hint` (στο `offer` τίποτα: το σφάλμα της κάρτας λέει ήδη τι λείπει).
  */
 import { useEffect, useState } from 'react';
-import { Check, Download } from 'lucide-react';
+import { Check, Download, ScanSearch } from 'lucide-react';
 import { api, onServerEvent } from '../api.ts';
 import { L, fmtBytes } from '../i18n.ts';
 import { reportError } from '../store.ts';
@@ -19,8 +20,10 @@ interface PackState {
 interface PackInfo {
   supported: boolean;
   installed: boolean;
+  /** λειτουργικό-αρχιτεκτονική του server, π.χ. `win32-x64`, `linux-x64` */
+  target?: string;
   bytes: number;
-  vcRedistUrl: string;
+  vcRedistUrl: string | null;
   ramGB: number;
   state: PackState | null;
 }
@@ -36,12 +39,25 @@ export function ScanPack({ variant }: { variant: 'hint' | 'offer' }) {
     return onServerEvent('scanPack', (s: PackState | null) => setInfo((i) => (i ? { ...i, state: s, installed: i.installed || s?.status === 'done' } : i)));
   }, []);
 
-  if (!info?.supported) return null;
+  if (!info) return null;
+  const win = info.target?.startsWith('win32') ?? true;
+  // (στα Windows όπως πριν: χωρίς πακέτο για αυτόν τον υπολογιστή, τίποτα)
+  if (!info.supported && win) return null;
   const st = info.state;
   if (info.installed && st?.status !== 'done') {
     return variant === 'hint' ? (
       <p className="scanpack ok">
         <Check size={14} aria-hidden /> {L('Βελτιωμένη ανάγνωση σκαναρισμένων: εγκατεστημένη', 'Improved reading of scanned books: installed')}
+      </p>
+    ) : null;
+  }
+  if (!info.supported) {
+    return variant === 'hint' ? (
+      <p className="scanpack muted">
+        {L(
+          `Η ανάγνωση σκαναρισμένων βιβλίων δεν διατίθεται ακόμη για αυτό το λειτουργικό (${info.target}). Τα ψηφιακά PDF και τα EPUB διαβάζονται κανονικά.`,
+          `Reading scanned books is not yet available for this system (${info.target}). Digital PDFs and EPUBs work normally.`,
+        )}
       </p>
     ) : null;
   }
@@ -59,7 +75,7 @@ export function ScanPack({ variant }: { variant: 'hint' | 'offer' }) {
   else if (st?.status === 'installing') status = L('Εγκατάσταση και έλεγχος…', 'Installing and checking…');
 
   return (
-    <div className={`scanpack${variant === 'offer' ? ' offer' : ''}`}>
+    <div className={`scanpack${st?.status === 'done' ? ' done' : ' card'}${variant === 'offer' ? ' offer' : ''}`}>
       {st?.status === 'done' ? (
         <p className="scanpack-done">
           <Check size={14} aria-hidden />{' '}
@@ -69,22 +85,44 @@ export function ScanPack({ variant }: { variant: 'hint' | 'offer' }) {
         </p>
       ) : (
         <>
-          {variant === 'offer' && (
-            <p>{L('Τα σκαναρισμένα διαβάζονται πολύ καλύτερα με τον βελτιωμένο αναγνώστη (δωρεάν, τοπικά στον υπολογιστή σου).', 'Scanned books read much better with the improved reader (free, runs locally on your PC).')}</p>
-          )}
+          <div className="scanpack-head">
+            <span className="scanpack-ic" aria-hidden>
+              <ScanSearch size={18} />
+            </span>
+            <div className="scanpack-copy">
+              <div className="scanpack-title">
+                <b>{L('Βελτιωμένη ανάγνωση σκαναρισμένων', 'Improved reading of scanned books')}</b>
+                <span className="kb-pill ok">{L('Προτεινόμενο · Δωρεάν', 'Recommended · Free')}</span>
+              </div>
+              <p className="scanpack-desc">
+                {win
+                  ? L(
+                      'Διαβάζει σκαναρισμένα βιβλία και διαγράμματα πολύ πιο καθαρά από το OCR των Windows — 100% τοπικά στον υπολογιστή σου.',
+                      'Reads scanned books and diagrams much more accurately than Windows OCR — 100% locally on your PC.',
+                    )
+                  : L(
+                      'Διαβάζει σκαναρισμένα βιβλία και διαγράμματα — 100% τοπικά στον υπολογιστή σου.',
+                      'Reads scanned books and diagrams — 100% locally on your computer.',
+                    )}
+              </p>
+            </div>
+          </div>
           <div className="scanpack-row">
-            <button type="button" className="kb-btn ghost sm" disabled={busy} onClick={start}>
+            <button type="button" className="kb-btn primary scanpack-btn" disabled={busy} onClick={start}>
               <Download aria-hidden />
-              {L(`Βελτιωμένη ανάγνωση σκαναρισμένων (λήψη ${fmtBytes(info.bytes)})`, `Improved reading of scanned books (${fmtBytes(info.bytes)} download)`)}
+              {busy
+                ? status || L('Εγκατάσταση…', 'Installing…')
+                : L(`Λήψη αναγνώστη σκαναρισμένων (${fmtBytes(info.bytes)})`, `Download scanned-book reader (${fmtBytes(info.bytes)})`)}
             </button>
-            {status && <span>{status}</span>}
           </div>
           {/* μέτρηση 28/11 (1 διεργασία, 2 νήματα): ~2,7″ ανά σελίδα και ~1,2 GB, έναντι 0,4″ και ~0,6 GB με το OCR των Windows */}
           <p className="scanpack-note">
-            {L(
-              'Θέλει περίπου 1 GB μνήμης και είναι πιο αργός από το OCR των Windows (λίγα δευτερόλεπτα ανά σελίδα).',
-              'Needs about 1 GB of memory and is slower than Windows OCR (a few seconds per page).',
-            )}
+            {win
+              ? L(
+                  'Θέλει περίπου 1 GB μνήμης και είναι πιο αργός από το OCR των Windows (λίγα δευτερόλεπτα ανά σελίδα).',
+                  'Needs about 1 GB of memory and is slower than Windows OCR (a few seconds per page).',
+                )
+              : L('Θέλει περίπου 1 GB μνήμης (λίγα δευτερόλεπτα ανά σελίδα).', 'Needs about 1 GB of memory (a few seconds per page).')}
           </p>
           {info.ramGB > 0 && info.ramGB < 7 && (
             <p className="scanpack-warn">
@@ -97,7 +135,7 @@ export function ScanPack({ variant }: { variant: 'hint' | 'offer' }) {
           {st?.status === 'error' && (
             <p className="scanpack-error" role="alert">
               {st.error}{' '}
-              {st.vcRedist && (
+              {st.vcRedist && info.vcRedistUrl && (
                 <a href={info.vcRedistUrl} target="_blank" rel="noreferrer">
                   {L('Σελίδα της Microsoft', 'Microsoft page')}
                 </a>

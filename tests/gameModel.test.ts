@@ -25,3 +25,39 @@ describe('νέα παρτίδα και «Αποθήκευση;»', () => {
     expect(c.dirty).toBe(false);
   });
 });
+
+describe('καθαρισμός χρόνων και αξιολογήσεων', () => {
+  const PGN = '[Event "?"]\n\n1. e4 {[%eval 0.3] [%clk 0:05:00] καλή} e5 {[%clk 0:04:59.3]} (1... c5 {[%eval 0.4] [%clk 0:04:58]}) 2. Nf3 {[%eval 0.25]} *';
+  const nodes = (c: GameController) => {
+    const out: Array<{ clock: string; evalText: string; comment: string }> = [];
+    const walk = (n: GameController['game']['root']) => {
+      out.push({ clock: n.clock, evalText: n.evalText, comment: n.comment });
+      n.children.forEach(walk);
+    };
+    walk(c.game.root);
+    return out;
+  };
+
+  it('«Χρόνων» σβήνει μόνο τα [%clk] (και στις βαριάντες), με αναίρεση', () => {
+    const c = new GameController();
+    expect(c.loadPgn(PGN)).toBeNull();
+    c.strip({ clocks: true });
+    expect(nodes(c).every((n) => !n.clock)).toBe(true);
+    expect(nodes(c).filter((n) => n.evalText).length).toBe(3);
+    expect(nodes(c).some((n) => n.comment === 'καλή')).toBe(true);
+    c.undo();
+    expect(nodes(c).filter((n) => n.clock).length).toBe(3);
+  });
+
+  it('«Αξιολογήσεων» σβήνει μόνο τα [%eval], με αναίρεση', () => {
+    const c = new GameController();
+    c.loadPgn(PGN);
+    c.strip({ evals: true });
+    expect(nodes(c).every((n) => !n.evalText)).toBe(true);
+    expect(nodes(c).filter((n) => n.clock).length).toBe(3);
+    expect(c.pgn()).not.toContain('%eval');
+    expect(c.pgn()).toContain('%clk');
+    c.undo();
+    expect(nodes(c).filter((n) => n.evalText).length).toBe(3);
+  });
+});

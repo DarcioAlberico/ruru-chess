@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later AND GPL-3.0-or-later
 // Copyright (c) 2012-2026 the lila authors (AGPL-3.0-or-later), https://github.com/lichess-org/lila
 //   from lila: PuzzlePath, puzzle selection and Storm / Streak sets
-// Adapted through RealChessBase by Lazaros Batsis (GPL-3.0-or-later).
 // Translated to TypeScript and modified for Ruru Chess: 2026-10-27.
 // License texts: LICENSE, licenses/AGPL-3.0.txt, licenses/NOTICES.txt
 /** Επιλογή puzzles: παράθυρο βαθμού που ανοίγει (Lichess PuzzlePath), μάσκα θεμάτων, χρώμα, άνοιγμα, πηγή, σετ Storm/Streak/Rush. */

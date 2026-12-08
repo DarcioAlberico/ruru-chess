@@ -1,0 +1,167 @@
+name: Linux package test
+
+# Φτιάχνει το .AppImage και το .deb (--draft), δοκιμάζει πλήρως το .AppImage (Node 24, API, 7za, Stockfish, PDF/EPUB,
+# Τακτική, Σκακιέρα) και εγκαθιστά πραγματικά το .deb με apt-get σε Ubuntu. Μόνο με το χέρι ή σε κλάδους ci/linux-*.
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Architecture'
+        type: choice
+        options: [x64, arm64]
+        default: x64
+  push:
+    branches: ['ci/linux-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-package-${{ github.ref }}-${{ inputs.arch || 'x64' }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package & launch (Linux ${{ inputs.arch || 'x64' }})
+    runs-on: ${{ (inputs.arch || 'x64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    env:
+      ARCH: ${{ inputs.arch || 'x64' }}
+      KNIGHTBASE_PORT: '4752'
+      OUT: release/ruru-linux-draft
+      CI_OUT: release/linux-ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install system check tools (xvfb, desktop-file-utils, zip)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb desktop-file-utils zip
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Build .AppImage and .deb
+        run: node scripts/make-release-linux.mjs --draft --arch "$ARCH"
+
+      - name: Check build outputs and SHA256SUMS
+        run: |
+          set -euo pipefail
+          test -x "$OUT/Ruru-Chess-Linux-$ARCH.AppImage"
+          test -f "$OUT/Ruru-Chess-Linux-$ARCH.deb"
+          (cd "$OUT" && sha256sum -c SHA256SUMS.txt)
+          dpkg-deb --info "$OUT/Ruru-Chess-Linux-$ARCH.deb"
+
+      - name: Launch the packaged .AppImage under Xvfb
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/home-appimage" "$CI_OUT"
+          HOME="$RUNNER_TEMP/home-appimage" \
+          XDG_DATA_HOME="$RUNNER_TEMP/home-appimage/.local/share" \
+          XDG_CONFIG_HOME="$RUNNER_TEMP/home-appimage/.config" \
+          APPIMAGE_EXTRACT_AND_RUN=1 \
+          xvfb-run -a "$OUT/Ruru-Chess-Linux-$ARCH.AppImage" > "$CI_OUT/appimage.log" 2>&1 &
+          echo "APP_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Run full live feature checks on .AppImage
+        run: node scripts/linux-package-check.mjs "usr/lib/ruru-chess/resources/app" "$CI_OUT"
+
+      - name: Stop .AppImage cleanly with SIGTERM
+        run: |
+          set -uo pipefail
+          pkill -TERM -f 'usr/lib/ruru-chess/ruru-chess' || kill -TERM "$APP_PID" || true
+          for i in $(seq 1 60); do
+            if ! pgrep -f 'usr/lib/ruru-chess/resources/app/src/server/main.ts' >/dev/null && ! ss -tln | grep -q ":$KNIGHTBASE_PORT "; then
+              echo "AppImage closed cleanly after $((i / 2)) s"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::AppImage or its server did not close within 30 s"
+          ss -tlnp | grep ":$KNIGHTBASE_PORT " || true
+          exit 1
+
+      - name: Install and verify the .deb package
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y "./$OUT/Ruru-Chess-Linux-$ARCH.deb"
+          desktop-file-validate /usr/share/applications/ruru-chess.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/ruru-chess.png
+          test -x /usr/bin/ruru-chess
+          test -x /opt/ruru-chess/ruru-chess
+          test -x /opt/ruru-chess/resources/app/node/bin/node
+          test -x "/opt/ruru-chess/resources/app/node_modules/7zip-bin/linux/$ARCH/7za"
+          test "$(stat -c '%u:%a' /opt/ruru-chess/chrome-sandbox)" = "0:4755"
+          /opt/ruru-chess/resources/app/node/bin/node --version
+          mkdir -p "$RUNNER_TEMP/home-deb"
+          KNIGHTBASE_PORT=4753 \
+          HOME="$RUNNER_TEMP/home-deb" \
+          XDG_DATA_HOME="$RUNNER_TEMP/home-deb/.local/share" \
+          XDG_CONFIG_HOME="$RUNNER_TEMP/home-deb/.config" \
+          xvfb-run -a /usr/bin/ruru-chess > "$CI_OUT/deb.log" 2>&1 &
+          DEB_PID=$!
+          node -e '
+            const deadline = Date.now() + 60_000;
+            (async () => {
+              while (Date.now() < deadline) {
+                try {
+                  const r = await fetch("http://127.0.0.1:4753/api/version");
+                  if (r.ok) {
+                    const v = await r.json();
+                    if (v.name === "KnightBase" && v.root === "/opt/ruru-chess/resources/app" && /^24\./.test(v.node)) {
+                      const l = await fetch("http://127.0.0.1:4753/api/library");
+                      if (!l.ok) throw new Error("/api/library " + l.status);
+                      console.log("✓ .deb live OK:", v.version, "Node", v.node, "APP_ROOT", v.root);
+                      process.exit(0);
+                    }
+                  }
+                } catch {}
+                await new Promise((r) => setTimeout(r, 500));
+              }
+              throw new Error(".deb server did not become ready on :4753");
+            })();
+          '
+          pkill -TERM -f '/opt/ruru-chess/ruru-chess' || kill -TERM "$DEB_PID" || true
+          for i in $(seq 1 60); do
+            if ! pgrep -f '/opt/ruru-chess/resources/app/src/server/main.ts' >/dev/null && ! ss -tln | grep -q ':4753 '; then
+              echo ".deb closed cleanly after $((i / 2)) s"
+              break
+            fi
+            sleep 0.5
+          done
+          sudo dpkg -r ruru-chess
+          test ! -e /usr/bin/ruru-chess
+          test ! -e /opt/ruru-chess/ruru-chess
+
+      - name: Logs
+        if: always()
+        run: |
+          echo "=== appimage.log ==="
+          cat "$CI_OUT/appimage.log" 2>/dev/null || true
+          echo "=== deb.log ==="
+          cat "$CI_OUT/deb.log" 2>/dev/null || true
+
+      - name: Upload .AppImage, .deb, checksums and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ruru-chess-linux-${{ env.ARCH }}
+          path: |
+            ${{ env.OUT }}/Ruru-Chess-Linux-*.AppImage
+            ${{ env.OUT }}/Ruru-Chess-Linux-*.deb
+            ${{ env.OUT }}/SHA256SUMS.txt
+            ${{ env.CI_OUT }}/*.png
+            ${{ env.CI_OUT }}/*.log
+          if-no-files-found: warn
+          retention-days: 7

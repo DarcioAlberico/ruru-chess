@@ -1,7 +1,6 @@
 /*
- * Τακτική: στυλ από το RealChessBase (Λάζαρος Μπατσής, GPL-3.0), περιορισμένα μέσα στο `.tx`.
- * Οι μεταβλητές του σχεδίου του αντιστοιχίζονται στα χρώματα του Ruru (φωτεινό και σκοτεινό θέμα).
- * Παράγεται από τα αρχεία του RealChessBase· οι προσαρμογές για το Ruru είναι στο τέλος.
+ * Τακτική: στυλ περιορισμένα μέσα στο `.tx`.
+ * Οι μεταβλητές αντιστοιχίζονται στα χρώματα του Ruru (φωτεινό και σκοτεινό θέμα).
  */
 .tx,
 .tx-center {
@@ -867,14 +866,31 @@
   font-size: 12px;
   line-height: 1.5;
 }
+/* μάθημα: πλαίσιο όσο ψηλό η σκακιέρα· το κείμενο κυλά (.gl-scroll) και τα κουμπιά (.gl-nav) μένουν κάτω, στην ίδια
+   θέση σε κάθε κίνηση (αλλιώς το «Επόμενο» ανεβοκατέβαινε με το μήκος του σχολίου) */
 .tx .gl-side {
   gap: 12px;
+  height: var(--B);
+  overflow: hidden;
 }
 .tx .gl-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.tx .gl-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px;
+}
+.tx .gl-scroll > * {
+  flex-shrink: 0;
 }
 .tx .gl-title {
   margin: 0;
@@ -985,8 +1001,11 @@
 }
 .tx .gl-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 .tx .gl-next {
   min-width: 120px;

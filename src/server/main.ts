@@ -22,6 +22,7 @@ import { VERSION, newer, registerAbout } from './about.ts';
 import { registerWatch } from './watch.ts';
 import { registerMyGames } from './mygames.ts';
 import { registerPrep } from './prep.ts';
+import { registerOtb } from './otb.ts';
 import { registerTactics } from './tactics/index.ts';
 import { registerSounds } from './sounds.ts';
 import { connectBrowser, maximizeOnOpen } from './browser.ts';
@@ -45,7 +46,7 @@ if (fs.existsSync(path.join(webDir, 'index.html'))) router.staticDir = webDir;
 
 lib.onJob = (job) => router.broadcast('job', lib.publicJob(job));
 analysis.onUpdate = (session, u) => router.broadcast('analysis', { session, ...u });
-analysis.onJob = (job) => router.broadcast('gameAnalysis', { id: job.id, status: job.status, done: job.done, total: job.total, error: job.error, last: job.evals[job.evals.length - 1] ?? null });
+analysis.onJob = (job, updated) => router.broadcast('gameAnalysis', { id: job.id, status: job.status, done: job.done, total: job.total, pass: job.pass, error: job.error, updated });
 
 registerApi(router, lib, analysis);
 registerTraining(router, lib);
@@ -57,6 +58,7 @@ registerAbout(router, () => [...lib.jobs.values()].some((j) => j.status === 'run
 registerWatch(router, lib);
 registerMyGames(router, lib);
 registerPrep(router, lib);
+registerOtb(router);
 registerSounds(router);
 // νέο κύριο παράθυρο (όταν η εφαρμογή ανοίγει ξανά ενώ τρέχει ήδη)
 let appUrl = `http://127.0.0.1:${PORT}`;
@@ -84,8 +86,8 @@ async function autoEngines(): Promise<void> {
   if (lib.settings.engines.length) return;
   for (const exe of discoverEngines().slice(0, 3)) {
     try {
-      const idn = await probeEngine(exe);
-      const engines = [...lib.settings.engines, { id: Math.random().toString(36).slice(2, 10), name: idn.name, path: exe, options: engineLoad(64, 256) }];
+      const idn = await probeEngine(exe, [], { search: true });
+      const engines = [...lib.settings.engines, { id: Math.random().toString(36).slice(2, 10), name: idn.name, path: exe, options: engineLoad(64, 256), ...(idn.build ? { build: idn.build } : {}) }];
       lib.saveSettings({ engines, defaultEngine: lib.settings.defaultEngine ?? engines[0].id });
       console.log(`Βρέθηκε μηχανή: ${idn.name}`);
     } catch {

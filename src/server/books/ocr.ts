@@ -2,7 +2,8 @@
  * OCR των Windows 10/11 (Windows.Media.Ocr) και απόδοση σελίδων PDF (Windows.Data.Pdf), χωρίς λήψεις: ένα
  * PowerShell (`ocr.ps1`) που μένει ανοιχτό και παίρνει εντολές μία-μία, άρα πρόοδος ανά σελίδα και ακύρωση με
  * τερματισμό της διεργασίας. Το script περνά ως -EncodedCommand (όπως ο διάλογος αρχείων), ώστε να μην το
- * εμποδίζει η πολιτική εκτέλεσης scripts.
+ * εμποδίζει η πολιτική εκτέλεσης scripts. Μόνο στα Windows (`winOcrAvailable`): σε Linux / macOS δεν ξεκινά ποτέ
+ * PowerShell και οι σκαναρισμένες σελίδες διαβάζονται μόνο με τον αναγνώστη `ppocr.ts`.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,6 +29,9 @@ export interface OcrPage {
   error?: string;
 }
 
+/** Το OCR των Windows (και η απόδοση σελίδων του) υπάρχει μόνο στα Windows. */
+export const winOcrAvailable = (platform: NodeJS.Platform = process.platform): boolean => platform === 'win32';
+
 type Raw = { page?: number; w?: number; h?: number; lines?: Array<Array<[number, number, number, number, string]>>; error?: string; pages?: number; lang?: string };
 
 export class WinOcr {
@@ -39,6 +43,8 @@ export class WinOcr {
   readonly ready: Promise<{ pages: number; lang: string }>;
 
   constructor(pdf: string | null, lang = 'en-US') {
+    // (εκτός Windows: σφάλμα αμέσως, χωρίς καμία διεργασία· το `pdf.ts` ελέγχει πριν και δεν φτάνει εδώ)
+    if (!winOcrAvailable()) throw new Error('Το OCR των Windows υπάρχει μόνο στα Windows');
     const script = fs.readFileSync(fileURLToPath(new URL('./ocr.ps1', import.meta.url)), 'utf8').replace(/^﻿/, '');
     const command = `& {\n${script}\n} -Pdf ${psQuote(pdf ?? '')} -Lang ${psQuote(lang)}`;
     // (στον προσωρινό φάκελο: το PowerShell γράφει μερικές φορές cache στον τρέχοντα φάκελο)
