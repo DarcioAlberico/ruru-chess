@@ -2652,7 +2652,7 @@ class Builder {
           const after = pending.slice(mention.end);
           pending = pending.slice(0, mention.start);
           const n0 = put(m0, before, false);
-          this.after(n0, mention.tok, mention.ply);
+          this.after(n0, mention.tok);
           last = n0;
           pending = after;
           before = n0;
@@ -2780,7 +2780,7 @@ class Builder {
       const keepMain = t.main && !altDemoted;
       const node = put(spot, before, keepMain);
       if (t.top) this.topTip = node;
-      this.after(node, t, ply);
+      this.after(node, t);
       // βιβλίο χωρίς έντονα για την κύρια γραμμή (OCR των Windows): μία εναλλακτική κίνηση και μετά σχόλιο («6 d3 is correct»)
       // είναι βαριάντα· η ανάγνωση συνεχίζει από την κίνηση της γραμμής («6…♘c5» μετά το 6.a3?)
       if (lone && letterCipher && boldless && !before.isRoot && spot.parent === before.parent && node !== before) this.cursor = before;
@@ -2849,8 +2849,10 @@ class Builder {
     return out;
   }
 
-  private after(node: GameNode, t: Extract<Token, { k: 'move' }>, ply: number): void {
-    const white = ply % 2 === 1;
+  private after(node: GameNode, t: Extract<Token, { k: 'move' }>): void {
+    // ποιος έπαιξε, από τη θέση μετά την κίνηση: η ημικίνηση του κειμένου μετριέται από το διάγραμμα (`base`) και σε
+    // παρτίδα από διάγραμμα με τα μαύρα να παίζουν έδινε το ανάποδο χρώμα («26.♔f1→» ως $41)
+    const white = node.fen.split(' ')[1] === 'b';
     // «Qh5+=»: σαχ και «=» όταν η κίνηση δίνει σαχ, αλλιώς «+=» = ⩲
     const nags = t.plus && /[+#]$/.test(node.san) ? t.nags.slice(1) : t.nags;
     const pre = t.pre ? [PREFIX_NAGS[t.pre]] : [];
