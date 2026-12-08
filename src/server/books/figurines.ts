@@ -748,17 +748,37 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
   const order = [...figs.keys()].sort((a, b) => a - b);
   let next = 0;
   let prevG = -1;
+  // ο γλύφος του τελευταίου κελιού με μελάνι (χαρακτήρας ή σύμβολο)
+  let lastG = -1;
   const flush = (upto: number) => {
     while (next < order.length && order[next] < upto) {
       if (cells.length && !/[\s.(\[…=]/.test(last())) cells.push({ s: ' ', g: -1 });
       cells.push({ s: figs.get(order[next])!, g: order[next] });
+      lastG = order[next];
       next++;
       prevG = -1;
     }
   };
+  // (το δεξί άκρο ενός γλύφου, ή ενός συμβόλου από ενωμένους γλύφους)
+  const right = (g: number) => l.glyphs[g + (spans.get(g) ?? 1) - 1].x1;
+  // «h1= 6.f7» για «h1=♕ 6.f7»: το μοντέλο παρέλειψε το σύμβολο της προαγωγής και έγραψε το κενό πριν από αυτό, και το
+  // «♕6.f7» έκοβε τη γραμμή. Το κενό πάει στο μεγαλύτερο διάκενο του μελανιού ανάμεσα στον προηγούμενο γλύφο, στα σύμβολα
+  // που περιμένουν και στον επόμενο γλύφο· επιστρέφει ως πού γράφονται τα σύμβολα πριν από το κενό
+  const spaceAt = (i: number): number => {
+    let j = i + 1;
+    while (j < l.chars.length && l.chars[j].ch === ' ') j++;
+    const gn = j < l.chars.length ? (host.get(l.assign[j]) ?? l.assign[j]) : -1;
+    if (lastG < 0 || gn <= lastG) return -1;
+    const chain = [lastG, ...order.slice(next).filter((f) => f > lastG && f < gn), gn];
+    const gap = (t: number) => l.glyphs[chain[t + 1]].x0 - right(chain[t]);
+    let best = 0;
+    for (let t = 1; t < chain.length - 1; t++) if (gap(t) > gap(best)) best = t;
+    return best ? chain[best] + 1 : -1;
+  };
   l.chars.forEach((ch, i) => {
     const g = host.get(l.assign[i]) ?? l.assign[i];
     if (ch.ch === ' ') {
+      flush(spaceAt(i));
       if (cells.length && last() !== ' ') cells.push({ s: ' ', g: -1 });
       return;
     }
@@ -780,6 +800,7 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
     }
     cells.push({ s: ch.ch, g });
     prevG = g;
+    if (g >= 0) lastG = g;
   });
   flush(Infinity);
   if (!figs.size) return cells;
@@ -791,8 +812,8 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
     for (let m = re.exec(t); m; m = re.exec(t)) fn(m, drop);
     if (drop.size) cs = cs.filter((_, i) => !drop.has(i));
   };
-  // το σύμβολο κολλά στην κίνησή του («♘ c7» → «♘c7»)
-  each(new RegExp(`${FIG_SRC}( +)(?=x?[a-h1-8])`, 'g'), (m, drop) => {
+  // το σύμβολο κολλά στην κίνησή του («♘ c7» → «♘c7»), όχι στον αριθμό της επόμενης κίνησης («h1=♕ 6.f7»)
+  each(new RegExp(`${FIG_SRC}( +)(?=x?[a-h1-8])(?!\\d+(?:\\.|…))`, 'g'), (m, drop) => {
     for (let k = 0; k < m[1].length; k++) drop.add(m.index + 1 + k);
   });
   // «7. ♗xh6», «6... ♘h6»: το κενό ανάμεσα στον αριθμό κίνησης και το σύμβολο φεύγει (το μοντέλο το γράφει εκεί που δεν
