@@ -113,6 +113,8 @@ export interface BookStats {
   verified?: number;
   /** σελίδες που διαβάστηκαν με OCR */
   ocrPages?: number;
+  /** σύμβολα αξιολόγησης που έγραψε στο κείμενο το μοντέλο συμβόλων του αναγνώστη εικόνας */
+  glyphSymbols?: number;
 }
 
 export interface BookWarning {
