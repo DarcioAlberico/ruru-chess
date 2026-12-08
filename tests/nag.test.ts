@@ -27,6 +27,12 @@ describe('σύμβολα (NAG)', () => {
     expect(textToNag('+')).toBe(0);
   });
 
+  it('κείμενο που δεν είναι σύμβολο δίνει 0, και τα ονόματα του Object.prototype', () => {
+    for (const s of ['xyz', 'toString', 'valueOf', 'isPrototypeOf', 'hasOwnProperty', 'constructor', '__proto__']) {
+      expect(textToNag(s)).toBe(0);
+    }
+  });
+
   it('ποιότητα κίνησης: μόνο τα !! ! !? ?! ? ??, το πρώτο που υπάρχει', () => {
     expect(qualityNag([])).toBe(0);
     expect(qualityNag([14, 146])).toBe(0);

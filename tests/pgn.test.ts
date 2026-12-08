@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseGame, parseGames, writeGame, findGameStarts, parseComment } from '../src/core/pgn.ts';
+import { parseGame, parseGames, writeGame, writeMovetext, findGameStarts, parseComment } from '../src/core/pgn.ts';
 import { encodeGame, decodeGame, encodeMovetext, createIndexSink, replayMainline, GF_VARIATIONS, GF_COMMENTS } from '../src/core/codec.ts';
 import { Position, START_FEN } from '../src/core/chess.ts';
 
@@ -64,6 +64,13 @@ describe('PGN', () => {
     const r = parseGame('[Event "x"]\n\n1. e4 e5 2. Ke3 Nc6 *');
     expect(r.error).toContain('Ke3');
     expect(r.game.mainline().length).toBe(2);
+  });
+
+  it('λέξη όπως «toString» ανάμεσα στις κινήσεις δεν γίνεται σύμβολο (NAG)', () => {
+    const r = parseGame('[Event "x"]\n\n1. e4 toString e5 *');
+    expect(r.error).toContain('toString');
+    expect(r.game.mainline().map((n) => n.nags)).toEqual([[]]);
+    expect(writeMovetext(r.game)).not.toContain('function');
   });
 
   it('θέση FEN και κολλητοί αριθμοί κινήσεων', () => {

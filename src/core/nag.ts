@@ -142,9 +142,12 @@ const TEXT_TO_NAG: Record<string, number> = {
   N: 146,
 };
 
-/** Μετατρέπει σύμβολο κειμένου σε NAG (0 αν δεν αναγνωρίζεται). */
+/**
+ * Μετατρέπει σύμβολο κειμένου σε NAG (0 αν δεν αναγνωρίζεται). Μόνο τα κλειδιά του ίδιου του πίνακα: είναι απλό
+ * αντικείμενο, και λέξεις όπως «toString» ή «__proto__» θα έβρισκαν ό,τι κληρονομεί από το `Object.prototype`.
+ */
 export function textToNag(s: string): number {
-  return TEXT_TO_NAG[s] ?? 0;
+  return Object.hasOwn(TEXT_TO_NAG, s) ? TEXT_TO_NAG[s] : 0;
 }
 
 /** Αν το κείμενο είναι αρχή κάποιου συμβόλου (για πληκτρολόγηση όπως «+», «+/», «+/-»). */
