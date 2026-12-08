@@ -222,6 +222,24 @@ describe('figurines: κείμενο και λέξεις', () => {
     expect(lineText(moveLine('knight', ['e', 0.6]).l, new Map([[2, N]]))).toBe(`1.${N}f3 d5`);
   });
 
+  it('το κενό που το μοντέλο έγραψε πριν από το σύμβολο της προαγωγής πάει μετά από αυτό («h1= 6.f7» → «h1=♕ 6.f7»)', () => {
+    const Q = figChar(1);
+    const R = figChar(2);
+    // «h1=♕ 6.f7»: 0 'h', 1 '1', 2 '=', 3 βασίλισσα, 4 '6', 5 '.', 6 'f', 7 '7'· το μοντέλο διαβάζει «h1= 6.f7»
+    const p = drawLine([['tall', 4], ['tall', 3], ['low', 3], ['knight', 3], ['tall', 16], ['dot', 3], ['tall', 4], ['tall', 3]]);
+    const prom = analyseLine(p.c, chars(p.c, p.mid, [['h', 0], ['1', 1], ['=', 2], [' ', -1], ['6', 4], ['.', 5], ['f', 6], ['7', 7]]), BOX, 44, 1, 0).l;
+    expect(prom.assign[4]).toBe(4);
+    expect(lineText(prom, new Map([[3, Q]]))).toBe(`h1=${Q} 6.f7`);
+    // «e8=♕ ♖xe8» διαβασμένο «e8= xe8»: το κενό ανάμεσα στα δύο σύμβολα
+    const q = drawLine([['tall', 4], ['tall', 3], ['low', 3], ['knight', 3], ['bishop', 16], ['low', 3], ['tall', 3], ['tall', 3]]);
+    const two = analyseLine(q.c, chars(q.c, q.mid, [['e', 0], ['8', 1], ['=', 2], [' ', -1], ['x', 5], ['e', 6], ['8', 7]]), BOX, 44, 1, 0).l;
+    expect(lineText(two, new Map([[3, Q], [4, R]]))).toBe(`e8=${Q} ${R}xe8`);
+    // κενό του βιβλίου ανάμεσα στον αριθμό και το σύμβολο («7. ♘f3»): το σύμβολο μένει μετά το κενό
+    const m = drawLine([['tall', 4], ['dot', 3], ['knight', 14], ['tall', 4], ['tall', 3]]);
+    const spaced = analyseLine(m.c, chars(m.c, m.mid, [['7', 0], ['.', 1], [' ', -1], ['f', 3], ['3', 4]]), BOX, 44, 1, 0).l;
+    expect(lineText(spaced, new Map([[2, Q]]))).toBe(`7.${Q}f3`);
+  });
+
   it('διορθώσεις γύρω από το σύμβολο: κενό πριν από την κίνηση, «cl» = c1', () => {
     const items: Array<[Kind, number]> = [['knight', 4], ['low', 4], ['tall', 3]];
     const { c, mid } = drawLine(items);
