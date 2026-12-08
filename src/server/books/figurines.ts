@@ -766,6 +766,11 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
       // («12.♘f3»: η τελεία μένει, πριν από το σύμβολο)
       if ((ch.ch === '.' || ch.ch === '…') && next < order.length && order[next] === g) cells.push({ s: ch.ch, g: -1 });
       flush(g + 1);
+      // «21.♗f3» με το «f» κολλημένο στο «3» (ένας γλύφος): το μοντέλο διαβάζει «f3» και η στοίχιση δίνει το «f» στο
+      // σύμβολο. Γράμμα στήλης πάνω στο σύμβολο με ψηφίο σειράς αμέσως μετά, σε άλλον γλύφο: είναι η στήλη της κίνησης
+      const after = l.chars[i + 1];
+      const ga = after ? (host.get(l.assign[i + 1]) ?? l.assign[i + 1]) : -1;
+      if (/^[a-h]$/.test(ch.ch) && after && /^[1-8]$/.test(after.ch) && ga >= 0 && ga !== g && !figs.has(ga)) cells.push({ s: ch.ch, g: -1 });
       return;
     }
     flush(g);
