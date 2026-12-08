@@ -870,6 +870,9 @@ const IDEA_RE = /^[∆Δ∇]$/;
 const REGLUE_RE = new RegExp(String.raw`([a-h][1-8](?:=?[QRBN])?[+#†‡]?[!?]{0,2}|O-O(?:-O)?[+#†‡]?[!?]{0,2})\s+(?=(?:${DETACHED_EVAL_SRC})+(?:\s|$|[.,;)]))`, 'g');
 /** η λεκτική μονάδα μετά από κίνηση και κενό που είναι μόνο σύμβολο αξιολόγησης (και σημεία στίξης) */
 const DETACHED_RE = new RegExp(String.raw`^((?:${DETACHED_EVAL_SRC})+)([.,;:)]*)$`);
+/** κίνηση στο τέλος ενός κομματιού με τα σύμβολά της (ομάδα 1), πριν από την κανονικοποίηση (και με figurines) */
+const RUN_MOVE_END_RE = new RegExp(String.raw`(?:O-O|0-0|[a-h][1-8](?:=?[QRBN♕♖♗♘♛♜♝♞])?)(${SUFFIX_SRC})$`);
+const RUN_SUFFIX_RE = new RegExp(String.raw`^${SUFFIX_SRC}`);
 const PREFIX_GLUED_RE = new RegExp(String.raw`(^|[\s(\[])([∆Δ∇⌓≤])(?=(?:\d{1,3}\s?\.(?:\s?\.\.)?\s?)?${SAN_SRC})`, 'g');
 const SAN_RE = new RegExp(SAN_SRC + SUFFIX_SRC, 'y');
 const NUM_RE = /(\d{1,3})\s?\.(\s?(?:\.\.\.|\.\.))?\s?/y;
@@ -940,6 +943,20 @@ export function tokenize(runs: BookRun[], bare = false): Token[] {
     runs[i - 1].text = runs[i - 1].text.slice(0, m.index + (m[0].length - m[0].trimStart().length));
     runs[i].text = '';
     runs[i + 1].text = `${m[1]} … ${runs[i + 1].text.trimStart()}`;
+  }
+  // σύμβολα αξιολόγησης σε άλλη γραμματοσειρά, κολλητά στην κίνηση («7.Kf7» έντονα + «ʘ» + « 7...Kh7», «3.a5+» +
+  // «–, as…»): με την κίνηση, όπως στο ίδιο κομμάτι (αλλιώς γίνονταν σχόλιο, και το «+» του «+–» σαχ)· όχι μέρος λέξης
+  // («Nb1» + «→d2»)
+  for (let i = 1; i < runs.length; i++) {
+    const end = RUN_MOVE_END_RE.exec(runs[i - 1].text);
+    if (!end) continue;
+    const both = end[1] + runs[i].text;
+    const m = RUN_SUFFIX_RE.exec(both)!;
+    const n = m[0].length - end[1].length;
+    const after = both[m[0].length] ?? runs[i + 1]?.text[0] ?? '';
+    if (n <= 0 || (after && !/[\s.,;:)\]]/.test(after))) continue;
+    runs[i - 1].text += runs[i].text.slice(0, n);
+    runs[i].text = runs[i].text.slice(n);
   }
   for (const run of runs) {
     const s = normalizeBookText(run.text);

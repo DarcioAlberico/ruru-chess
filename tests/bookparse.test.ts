@@ -87,6 +87,26 @@ describe('Βιβλίο σε βάση', () => {
     expect(pgn(diagram('w'), '25.Kf1→ Kf8↑ 26.Ke2')).toContain('25. Kf1 $40 Kf8 $37 26. Ke2');
   });
 
+  it('σύμβολο σε άλλη γραμματοσειρά, κολλητά στην κίνηση: της κίνησης, όχι σχόλιο', () => {
+    const moves = (runs: Array<[string, boolean]>) => tokenize(runs.map(([text, main]) => ({ text, main }))).flatMap((t) => (t.k === 'move' ? [`${t.san}:${t.nags}`] : []));
+    // «7.Kf7» έντονα, «ʘ» στη γραμματοσειρά των συμβόλων, « 7...Kh7» έντονα
+    expect(moves([['6.Kf8! Kh6 7.Kf7', true], ['ʘ', false], [' 7...Kh7 8.Ke6', true]])).toEqual(['Kf8:!', 'Kh6:', 'Kf7:ʘ', 'Kh7:', 'Ke6:']);
+    expect(moves([['2.Kf5!', true], ['ʘ', false], [' 2...f6', true]])).toEqual(['Kf5:!ʘ', 'f6:']);
+    // «+–» σε δύο κομμάτια: αξιολόγηση, όχι σαχ και κείμενο· και πριν από κείμενο της άλλης στήλης
+    expect(moves([['3.a5+', true], ['–, as Black cannot play 3...Kd5.', false]])).toEqual(['a5:+–', 'Kd5:']);
+    expect(moves([['8.Kc3', true], ['= the side of the new square', false]])).toEqual(['Kc3:=']);
+    // όχι μέρος λέξης ή γραμμής κίνησης του κειμένου
+    expect(moves([['12.Nb1', true], ['→d2 is the idea', false]])).toEqual(['Nb1:']);
+    expect(moves([['12.Nb1', true], ['→', false], ['d2', true]])[0]).toBe('Nb1:');
+    const runs = [
+      { text: '1.e4 e5 2.Nf3', main: true },
+      { text: '±', main: false },
+      { text: ' Nc6', main: true },
+    ];
+    const p: BookParagraph = { page: 1, indent: 0, heading: false, caption: false, runs, text: runs.map((r) => r.text).join('') };
+    expect(parseBook([heading('Chapter 1 – Test'), p], { title: 'Test', author: '', shapes: false }).pgn.replace(/\s+/g, ' ')).toContain('2. Nf3 $16 Nc6');
+  });
+
   it('«0-0, a4 και Rc1»: βέλη για το ροκέ, το πιόνι και τον πύργο', () => {
     const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R b KQkq - 0 5';
     expect(shapes('The plan is 0-0, a4 and Rc1.', fen)).toEqual(['Ge1g1', 'Ga2a4', 'Ga1c1']);
