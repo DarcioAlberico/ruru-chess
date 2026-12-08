@@ -50,6 +50,8 @@ const links = {
   macX64: base ? `${base}Ruru-Chess-macOS-x64.dmg` : '#download',
   linuxAppImage: base ? `${base}Ruru-Chess-Linux-x64.AppImage` : '#download',
   linuxDeb: base ? `${base}Ruru-Chess-Linux-x64.deb` : '#download',
+  linuxArmAppImage: base ? `${base}Ruru-Chess-Linux-arm64.AppImage` : '#download',
+  linuxArmDeb: base ? `${base}Ruru-Chess-Linux-arm64.deb` : '#download',
   release: gh ? `${gh}/releases/latest` : '#download',
   releases: gh ? `${gh}/releases` : '#download',
   repo: gh ?? '#',
@@ -172,6 +174,8 @@ for (const [i, { lang, dir }] of LANGS.entries()) {
       macX64Url: links.macX64,
       linuxAppImageUrl: links.linuxAppImage,
       linuxDebUrl: links.linuxDeb,
+      linuxArmAppImageUrl: links.linuxArmAppImage,
+      linuxArmDebUrl: links.linuxArmDeb,
       setupVt: setupVt ?? '',
       date,
       issues: links.issues,
@@ -289,23 +293,43 @@ if (site) {
     path.join(out, 'llms.txt'),
     `# Ruru Chess
 
-> Free, open-source chess desktop application for Windows 10 & 11 (64-bit). Combines large chess database management, Stockfish / Leela Chess Zero / Maia engine analysis, PDF chess book to playable database conversion, opponent preparation, and live shared analysis.
+> Free, open-source chess desktop application for Windows, macOS (Apple Silicon & Intel), and Linux (x64 & arm64). Combines local chess databases (.pgn, .cbh, .cbv, .si4), Full Game Review with the local Ruru Coach, Stockfish / Leela Chess Zero / Maia analysis, PDF & EPUB chess book study and conversion, an OTB tournament finder, opponent preparation, and live shared analysis.
 
 - Website (English): ${site}
 - Website (Greek / Ελληνικά): ${site}el/
 - Latest Release: v${pkg.version} (${lastmod})
+- Platforms: Windows 10 & 11 (64-bit), macOS 12+ (Apple Silicon & Intel), Linux (x64 & arm64, .AppImage & .deb)
 - License: Free & open source (GPL-3.0-or-later, with parts under AGPL-3.0)
-- Cost: Free and open source — no subscriptions, no ads, no telemetry
+- Cost: Free and open source, with no subscriptions, no ads, and no telemetry
 - Live Shared Analysis Server: https://play.ruruchess.com/
-${gh ? `- GitHub Repository: ${gh}\n- Windows Installer: ${links.full}\n- Portable ZIP: ${links.portable}\n` : ''}
+- YouTube Channel (video guides): https://www.youtube.com/@RuruChess
+${
+  gh
+    ? `- GitHub Repository: ${gh}
+
+## Downloads (latest release)
+
+- Windows Installer (.exe): ${links.full}
+- Windows Portable ZIP: ${links.portable}
+- macOS Apple Silicon (.dmg): ${links.macArm}
+- macOS Intel (.dmg): ${links.macX64}
+- Linux x64 (.AppImage): ${links.linuxAppImage}
+- Linux x64 (.deb): ${links.linuxDeb}
+- Linux arm64 (.AppImage): ${links.linuxArmAppImage}
+- Linux arm64 (.deb): ${links.linuxArmDeb}
+- SHA-256 checksums: ${base}SHA256SUMS.txt
+- All releases & release notes: ${links.releases}
+`
+    : ''
+}
 ## Key Capabilities
 
-- **Chess Databases (opens ChessBase & Scid files, read-only):** Opens PGN, ChessBase (.cbh, .cbv), and Scid (.si4) files directly, including inside .7z and .zip archives. Handles millions of games locally in SQLite indexes.
-- **PDF Chess Book to Playable Database:** Converts PDF chess books into searchable, interactive games with variations, commentary, and tactical exercises.
-- **Engine Analysis & Blunder Check:** Supports Stockfish, Leela Chess Zero (Lc0), and Maia human-like engines with multi-PV lines, board arrows, evaluation graph, accuracy, and full-game blunder checks.
-- **Opponent Preparation:** Combines FIDE/OTB databases with Lichess and Chess.com games into an opponent dossier and opening repertoire tree.
-- **Live Shared Study, Friends & Teams:** Real-time shared chess analysis rooms with encrypted WebRTC voice, camera, chat, shared engine, PGN sharing, and synced YouTube, Twitch & Kick video.
-- **Training:** Glicko-2 tactics trainer, classic master lessons, opening repertoire builder, and human-like bots.
+- **Local Chess Databases:** Opens PGN, ChessBase (.cbh, .cbv) and Scid (.si4) files read-only, even inside .7z and .zip archives, without modifying the originals. Millions of games stay on your computer in fast SQLite indexes, with position, material and maneuver search, duplicate cleanup, game merging, and a manual Lichess / Chess.com "My Games" sync.
+- **Live Shared Analysis on play.ruruchess.com:** Guests join from any browser with no account. Live moves, variations, arrows and the host's engine lines, encrypted WebRTC voice and camera, synced YouTube plus Twitch and Kick video, and optional Friends & Study Teams (16+).
+- **Book to Database & Side-by-Side Study (PDF and DRM-free EPUB):** Turns chess books you own into playable games with variations, comments and exercises, or keeps the book open next to the board (one click on a diagram sets up its position, with full FEN). Reads Greek piece letters, improved scanned-book OCR and Snip, and a local ONNX figurine classifier for scanned pages (scanned-book OCR is currently Windows only). Everything runs 100% locally.
+- **Full Game Review & Ruru Coach:** Two-pass parallel Stockfish pool (up to 4x faster), deterministic Coach explanations checked on the board with no AI language model (so no invented moves), accuracy and ACPL per phase, Game Story, quality badges including the only-move badge, and "Practise my mistakes". Play with Bots: 10 human-like bots plus optional Maia networks.
+- **OTB Tournaments Finder & Opponent Prep:** Live OTB tournament catalog, currently focused on Europe. A local-only profile computes your personal entry fee with early-bird deadlines and an "Offers for me" filter (free stay, hotel discounts, women's prizes), with 79 currencies and .ics calendar export. Load a Chess-Results starting list (.xlsx) locally to scout the field and open Opponent Prep in one click. Always double-check the official tournament brochure before registering or booking travel.
+- **Training, Watch Live & Themes:** Glicko-2 tactics trainer with millions of offline puzzles, 50 interactive strategy lessons, 36 endgame lessons with live Stockfish drills, Watch Live tournament broadcasts, new pattern themes and a GPU-accelerated board.
 
 ## Pages
 

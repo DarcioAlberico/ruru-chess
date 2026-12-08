@@ -131,7 +131,7 @@ export function render(lang, t, c, icon) {
             name: 'Ruru Chess Source Code',
             codeRepository: c.links.repo,
             programmingLanguage: ['TypeScript', 'JavaScript'],
-            runtimePlatform: 'Windows 10, Windows 11',
+            runtimePlatform: 'Windows 10, Windows 11, macOS 12+, Linux',
             license: ['https://www.gnu.org/licenses/gpl-3.0.html', 'https://www.gnu.org/licenses/agpl-3.0.html'],
             targetProduct: { '@id': `${siteBase}#app` },
           },
@@ -280,6 +280,8 @@ ${c.preview ? `<div class="preview-bar">${t.preview}</div>` : ''}
           </a>
           <p class="hero-links">
             <a href="${c.links.portable}">${t.hero.portable}</a>
+            <span aria-hidden="true">·</span>
+            <a href="#download">macOS &amp; Linux</a>
             <span aria-hidden="true">·</span>
             <a href="#download">${t.hero.checksums}</a>
             <span aria-hidden="true">·</span>
@@ -721,6 +723,9 @@ export function renderLanding(lang, page, t, c, icon) {
       ? '../../'
       : '../el/';
   const related = (c.guides ?? []).filter((g) => g.slug !== page.slug && g[lang]);
+  // σελίδες για macOS / Linux: τα κουμπιά λήψης πάνε στις λήψεις όλων των συστημάτων, όχι στο .exe
+  const ctaHref = page.ctaDownloads ? `${homeHref}#download` : c.links.full;
+  const ctaGuide = page.ctaDownloads ? '' : ' data-dl-guide';
 
   const graph = [
     {
@@ -753,7 +758,8 @@ export function renderLanding(lang, page, t, c, icon) {
       '@type': 'SoftwareApplication',
       '@id': `${siteBase}#app`,
       name: 'Ruru Chess',
-      operatingSystem: 'Windows 10, Windows 11',
+      operatingSystem: 'Windows 10, Windows 11, macOS 12+, Linux',
+      softwareRequirements: 'Windows 10/11 (64-bit), macOS 12+ (Apple Silicon / Intel), or Linux (x64 / arm64)',
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'Chess',
       softwareVersion: c.rev,
@@ -846,7 +852,7 @@ ${THEME_INIT}
         <span class="ic-sun">${icon('sun')}</span>
         <span class="ic-moon">${icon('moon')}</span>
       </button>
-      <a class="btn btn-ink btn-sm nav-dl" href="${c.links.full}" data-dl-guide>${icon('download')}<span>${t.nav.download}</span></a>
+      <a class="btn btn-ink btn-sm nav-dl" href="${ctaHref}"${ctaGuide}>${icon('download')}<span>${t.nav.download}</span></a>
       <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="${escAttr(t.menu)}">${icon('menu')}</button>
     </div>
   </div>
@@ -867,7 +873,7 @@ ${THEME_INIT}
           <h1>${p.h1}</h1>
           <p class="lead">${p.lead}</p>
           <div class="guide-actions">
-            <a class="btn btn-cobalt btn-lg" href="${c.links.full}" data-dl-guide>
+            <a class="btn btn-cobalt btn-lg" href="${ctaHref}"${ctaGuide}>
               ${icon('download')}
               <span class="btn-stack">
                 <strong>${p.cta}</strong>
@@ -882,6 +888,7 @@ ${THEME_INIT}
               <a href="${c.links.repo}"${ext(c.links.repo)}>${t.hero.source}</a>
               ${page.demoUrl ? `<span aria-hidden="true">·</span>\n              <a href="${page.demoUrl}" rel="noopener" target="_blank">${t.hero.demo}</a>` : ''}
             </p>
+            ${d.otherPlatforms ? `<p class="hero-links"><span>${fill(d.otherPlatforms)}</span></p>` : ''}
           </div>
         </div>
         <div class="book-visual">
@@ -998,7 +1005,8 @@ ${THEME_INIT}
           <p class="ch-lead">${p.ctaLead}</p>
         </div>
         <div class="guide-cta-act">
-          <a class="btn btn-cobalt btn-lg" href="${c.links.full}" data-dl-guide>${icon('download')}<span>${p.cta}</span></a>
+          <a class="btn btn-cobalt btn-lg" href="${ctaHref}"${ctaGuide}>${icon('download')}<span>${p.cta}</span></a>
+          ${d.otherPlatforms ? `<p class="small muted">${fill(d.otherPlatforms)}</p>` : ''}
           <a class="small" href="${homeHref}">${lang === 'el' ? '← Δες όλες τις δυνατότητες του Ruru Chess' : '← Explore all Ruru Chess features'}</a>
         </div>
       </div>

@@ -10,12 +10,15 @@ export default {
       'Free, open-source chess workspace for Windows, macOS & Linux. Save & edit games locally (.pgn, .cbh, .cbv, .si4), review games with Ruru Coach, browse OTB tournaments, study PDF & EPUB books, and analyze live with friends.',
     ogAlt: 'Ruru Chess desktop interface showing Stockfish multi-line game analysis on a chess board',
     schemaKeywords:
-      'free chess database, open source chess database Windows macOS Linux, open cbh file, open cbv file, PDF chess book to PGN, EPUB chess book to PGN, study chess PDF next to the board, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
+      'free chess database, open source chess database Windows macOS Linux, free ChessBase alternative Mac Linux, open cbh file, open cbv file, PDF chess book to PGN, EPUB chess book to PGN, study chess PDF next to the board, free chess game review, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
     schemaFeatures: [
+      'Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage & .deb)',
+      'Two-pass parallel Full Game Review with local Ruru Coach explanations and mistake practice',
+      'OTB Tournaments finder (personal entry fees, hotel discounts, 79 currencies, .ics export & Chess-Results .xlsx scouting)',
       'Stockfish, Leela Chess Zero & Maia engine analysis',
-      'PDF chess book to playable PGN and database conversion',
+      'PDF & DRM-free EPUB chess book side-by-side study and database conversion with local ONNX figurine classifier',
       'Opens PGN, ChessBase (.cbh, .cbv) and Scid (.si4) databases, including inside .7z and .zip archives',
-      'Opponent preparation across FIDE/OTB, Lichess and Chess.com',
+      'Opponent preparation across FIDE/OTB, Lichess and Chess.com + manual My Games sync',
       'Shared live chess analysis with encrypted WebRTC voice, camera and video',
       'Glicko-2 tactics trainer, classic master lessons and human-like bots',
     ],
@@ -253,23 +256,23 @@ export default {
           items: [
             ['PGN, ChessBase & Scid', 'Open .pgn, .cbh, .cbv and .si4 files, even inside .7z/.zip, without altering originals.'],
             ['Deep search engine', 'Filter by player, Elo, ECO, year, exact position, material balance, or piece maneuvers.'],
-            ['Database cleanup & merge', 'Remove duplicate games, unify player name spellings, and merge many games into one with all their variations.'],
-            ['Tournaments & printing', 'Generate crosstables with tie-breaks, printable scoresheets, and diagrams.'],
+            ['Database cleanup & merge', 'Remove duplicate games, unify player name spellings, merge games with all variations, and manually sync Lichess / Chess.com “My Games”.'],
+            ['OTB Tournaments & Scouting', 'Live OTB tournament catalog with personal entry fees, hotel & early-bird offers, 79 currencies, .ics calendar export, and local Chess-Results (.xlsx) scouting.'],
           ],
         },
         {
           title: 'Analysis & Study',
           items: [
-            ['Stockfish, Lc0 & Maia', 'Run one or two engines side by side, plus optional 7-piece Syzygy endgame lookups.'],
-            ['Move-by-move training', 'Hide upcoming moves in any game and test yourself finding the next move.'],
-            ['Opening trees & novelties', 'Build move trees from any database (flip the board, double-click to open a game, optional engine) and spot theoretical novelties instantly.'],
-            ['Clock & Chess960', 'Play bots with increment clocks, set up any position from either side, and Chess960 starting positions with proper castling.'],
+            ['Full Game Review & Ruru Coach', 'Two-pass parallel engine (up to 4x faster), 100% local board-verified Coach explanations, Game Story, quality badges (including □), arrows, and “Practise my mistakes”.'],
+            ['Stockfish, Lc0 & Maia', 'Run one or two engines side by side, safe pre-install probes, clock/eval notation toggles, plus optional 7-piece Syzygy endgame lookups.'],
+            ['Books: PDF & EPUB study', 'Study PDF and DRM-free EPUB books next to the board, with a local ONNX figurine classifier, Greek piece letters, and improved OCR / Snip.'],
+            ['Opening trees, training & Chess960', 'Build move trees from any database, spot theoretical novelties, move-by-move training, and full Chess960 support.'],
           ],
         },
         {
           title: 'Craft & Privacy',
           items: [
-            ['Desktop app for Windows, macOS & Linux', 'Runs in its own standalone window with multi-window support, clean themes, and GPU-accelerated board animations.'],
+            ['Desktop app for Windows, macOS & Linux', 'Standalone app with multi-window support, 5 classic pattern themes, new wood board, optional Christmas theme with snow, GPU board animations, and visual ↑ / ↓ notation navigation.'],
             ['English & Greek', 'Figurine (♘f3), English (Nf3) or Greek (Ιf3) notation and real piece sounds.'],
             ['Strict privacy by design', 'No ads, no analytics, no cookies. Online features only send what is documented.'],
             ['Open source licenses', 'GPL-3.0-or-later with AGPL-3.0 components; source code and credits are public.'],
@@ -285,7 +288,7 @@ export default {
       fileInfo: 'Version {version} · {date} · {setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Prefer no installer? Download the <a href="{portableUrl}">Windows portable ZIP</a> ({portableMB} MB).',
       otherPlatforms:
-        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a>',
+        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a> · <a href="{linuxArmAppImageUrl}">ARM64 AppImage</a> · <a href="{linuxArmDebUrl}">ARM64 .deb</a>',
       whatsNew: 'Release notes',
       allReleases: 'All releases',
       filesTitle: 'Files & SHA-256 checksums',
@@ -322,7 +325,7 @@ export default {
       items: [
         [
           'What is Ruru Chess, and why is it called Ruru?',
-          'Ruru Chess (often called simply <b>Ruru</b>) is a free, open-source chess database and training program for Windows. It is named after the <em>ruru</em>—the small nocturnal owl of New Zealand—reflected in our owl-and-chessboard emblem.',
+          'Ruru Chess (often called simply <b>Ruru</b>) is a free, open-source chess database and training program for Windows, macOS and Linux. It is named after the <em>ruru</em>, the small nocturnal owl of New Zealand, which is also the owl in our owl-and-chessboard emblem.',
         ],
         [
           'Is Ruru Chess really free?',
@@ -358,7 +361,7 @@ export default {
         ],
         [
           'Is there a Mac or Linux version?',
-          'Yes! From v4.0.0 on, Ruru Chess provides native macOS <code>.dmg</code> packages (Apple Silicon &amp; Intel) and Linux <code>.AppImage</code> and <code>.deb</code> packages. On macOS (not yet Apple-notarized), if Gatekeeper warns when opening, run once in Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>.',
+          'Yes! From v4.0.0 on, Ruru Chess provides native macOS <code>.dmg</code> packages (Apple Silicon &amp; Intel) and Linux <code>.AppImage</code> and <code>.deb</code> packages. On macOS (not yet Apple-notarized), if Gatekeeper warns when opening, run once in Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. More in the <a href="chessbase-alternative-mac-linux/">Mac and Linux guide</a>.',
         ],
         [
           'How do I uninstall it, or report a bug?',
@@ -399,12 +402,15 @@ export default {
       'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4), πλήρης ανάλυση με Ruru Coach, OTB τουρνουά, μελέτη βιβλίων PDF/EPUB και ζωντανή κοινή ανάλυση.',
     ogAlt: 'Το Ruru Chess σε ανάλυση παρτίδας με Stockfish, σκακιέρα με βέλη και σημειογραφία',
     schemaKeywords:
-      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, μελέτη PDF δίπλα στη σκακιέρα, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
+      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, εναλλακτική ChessBase Mac Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, μελέτη PDF δίπλα στη σκακιέρα, δωρεάν ανάλυση παρτίδας σκακιού, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
     schemaFeatures: [
+      'Εγγενής εφαρμογή για Windows, macOS (Apple Silicon & Intel) και Linux (.AppImage & .deb)',
+      'Πλήρης Ανάλυση 2 περασμάτων με τοπικό Ruru Coach και εξάσκηση στα λάθη σου',
+      'OTB Τουρνουά (παράβολο για μένα, εκπτώσεις ξενοδοχείου, 79 νομίσματα, .ics και τοπικό scouting από Chess-Results .xlsx)',
       'Ανάλυση παρτίδων με Stockfish, Leela Chess Zero & Maia',
-      'Μετατροπή σκακιστικών βιβλίων PDF σε διαδραστική βάση και PGN',
+      'Μελέτη βιβλίων PDF & EPUB δίπλα στη σκακιέρα και μετατροπή σε βάση με τοπικό ONNX ταξινομητή συμβόλων',
       'Άνοιγμα αρχείων PGN, ChessBase (.cbh, .cbv) και Scid (.si4), ακόμα και μέσα από .7z ή .zip',
-      'Προετοιμασία αντιπάλου από βάσεις FIDE/OTB, Lichess και Chess.com',
+      'Προετοιμασία αντιπάλου από βάσεις FIDE/OTB, Lichess και Chess.com + χειροκίνητος συγχρονισμός «Οι παρτίδες μου»',
       'Ζωντανή κοινή ανάλυση με κρυπτογραφημένη φωνή WebRTC, κάμερα και βίντεο',
       'Προπόνηση τακτικής με Glicko-2, κλασικά μαθήματα και bots με ανθρώπινο στιλ',
     ],
@@ -642,23 +648,23 @@ export default {
           items: [
             ['PGN, ChessBase & Scid', 'Άνοιγμα .pgn, .cbh, .cbv και .si4, ακόμη και μέσα σε .7z/.zip, χωρίς αλλοίωση αρχικών.'],
             ['Βαθιά αναζήτηση', 'Ανά παίκτη, Elo, ECO, χρονιά, θέση, υλικό ή διαδρομή κομματιού.'],
-            ['Καθαρισμός & συγχώνευση', 'Αφαίρεση διπλών παρτίδων, ενοποίηση ορθογραφιών ονομάτων και συγχώνευση πολλών παρτίδων σε μία με όλες τις βαριάντες.'],
-            ['Τουρνουά & εκτύπωση', 'Πίνακες αποτελεσμάτων με ισοβαθμίες, φύλλα σημειογραφίας και διαγράμματα.'],
+            ['Καθαρισμός, συγχώνευση & Sync', 'Αφαίρεση διπλών παρτίδων, συγχώνευση παρτίδων με όλες τις βαριάντες και χειροκίνητος συγχρονισμός Lichess / Chess.com στις «Παρτίδες μου».'],
+            ['OTB Τουρνουά & Scouting', 'Ζωντανός κατάλογος τουρνουά OTB με το δικό σου παράβολο, «Προσφορές για μένα» (διαμονή/ξενοδοχεία), 79 νομίσματα, .ics και τοπικό scouting από Chess-Results (.xlsx).'],
           ],
         },
         {
           title: 'Ανάλυση & Μελέτη',
           items: [
-            ['Stockfish, Lc0 & Maia', 'Μία ή δύο μηχανές ταυτόχρονα, συν προαιρετικούς πίνακες φινάλε 7 κομματιών Syzygy.'],
-            ['Εκπαίδευση κίνηση προς κίνηση', 'Κρύψε τις επόμενες κινήσεις σε οποιαδήποτε παρτίδα και δοκίμασε να βρεις τη συνέχεια.'],
-            ['Δέντρα & καινοτομίες', 'Στατιστικά κινήσεων από κάθε βάση (με αναστροφή, διπλό κλικ για άνοιγμα παρτίδας και προαιρετική μηχανή) και άμεσος εντοπισμός θεωρητικής καινοτομίας.'],
-            ['Ρολόι & Chess960', 'Παιχνίδι με bots με προσαύξηση χρόνου, στήσιμο θέσης και από την πλευρά των μαύρων, και αρχικές θέσεις Chess960 με σωστό ροκέ.'],
+            ['Πλήρης Ανάλυση & Ruru Coach', 'Παράλληλη μηχανή 2 περασμάτων (έως 4× πιο γρήγορη), 100% τοπικά σχόλια Coach, Ιστορία Παρτίδας, σήματα (και □), βέλη και «Εξάσκηση στα λάθη μου».'],
+            ['Stockfish, Lc0 & Maia', 'Μία ή δύο μηχανές ταυτόχρονα, ασφαλής έλεγχος μηχανής, εμφάνιση/απόκρυψη χρόνων & eval, συν προαιρετικά Syzygy 7 κομματιών.'],
+            ['Βιβλία: Μελέτη PDF & EPUB', 'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα, με τοπικό ταξινομητή συμβόλων ONNX, ελληνικά γράμματα και αναβαθμισμένο OCR / Snip.'],
+            ['Δέντρα, εκπαίδευση & Chess960', 'Στατιστικά κινήσεων από κάθε βάση, εντοπισμός καινοτομιών, εκπαίδευση κίνηση προς κίνηση και πλήρης υποστήριξη Chess960.'],
           ],
         },
         {
           title: 'Εμπειρία & Απόρρητο',
           items: [
-            ['Αυτόνομη εφαρμογή Windows, macOS & Linux', 'Τρέχει σε δικό της παράθυρο με πολλαπλά παράθυρα, νέα καθαρά θέματα και ομαλή σκακιέρα με GPU.'],
+            ['Αυτόνομη εφαρμογή Windows, macOS & Linux', 'Πολλαπλά παράθυρα, 5 νέα pattern θέματα, νέα ξύλινη σκακιέρα, προαιρετικό Χριστουγεννιάτικο θέμα με χιόνι, GPU animations και οπτική πλοήγηση ↑ / ↓ στη σημειογραφία.'],
             ['Ελληνικά & Αγγλικά', 'Σύμβολα κομματιών (♘f3), αγγλικά ή ελληνικά γράμματα (Ιf3) και πραγματικοί ήχοι.'],
             ['Απόρρητο από σχεδιασμό', 'Χωρίς διαφημίσεις, analytics ή cookies. Οι online λειτουργίες στέλνουν μόνο όσα γράφονται.'],
             ['Ανοιχτός κώδικας', 'Άδεια GPL-3.0-or-later με μέρη AGPL-3.0· ο κώδικας και οι πηγές είναι δημόσια.'],
@@ -674,7 +680,7 @@ export default {
       fileInfo: 'Έκδοση {version} · {date} · {setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Προτιμάς χωρίς εγκατάσταση; Κατέβασε το <a href="{portableUrl}">φορητό ZIP για Windows</a> ({portableMB} MB).',
       otherPlatforms:
-        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a>',
+        'macOS: <a href="{macArmUrl}">Apple Silicon (.dmg)</a> · <a href="{macX64Url}">Intel (.dmg)</a> &nbsp;|&nbsp; Linux: <a href="{linuxAppImageUrl}">AppImage (x64)</a> · <a href="{linuxDebUrl}">Debian/Ubuntu (.deb)</a> · <a href="{linuxArmAppImageUrl}">ARM64 AppImage</a> · <a href="{linuxArmDebUrl}">ARM64 .deb</a>',
       whatsNew: 'Τι νέο φέρνει',
       allReleases: 'Όλες οι εκδόσεις',
       filesTitle: 'Αρχεία & SHA-256 checksums',
@@ -711,7 +717,7 @@ export default {
       items: [
         [
           'Τι είναι το Ruru Chess και γιατί λέγεται Ruru;',
-          'Το Ruru Chess (ή απλά <b>Ruru</b>) είναι ένα δωρεάν, ανοιχτού κώδικα πρόγραμμα βάσης δεδομένων και προπόνησης σκακιού για Windows. Πήρε το όνομά του από τη <em>ruru</em> — τη μικρή νυχτερινή κουκουβάγια της Νέας Ζηλανδίας — που αποτυπώνεται και στο έμβλημά μας.',
+          'Το Ruru Chess (ή απλά <b>Ruru</b>) είναι ένα δωρεάν, ανοιχτού κώδικα πρόγραμμα βάσης δεδομένων και προπόνησης σκακιού για Windows, macOS και Linux. Πήρε το όνομά του από τη <em>ruru</em>, τη μικρή νυχτερινή κουκουβάγια της Νέας Ζηλανδίας, που αποτυπώνεται και στο έμβλημά μας.',
         ],
         [
           'Είναι πραγματικά δωρεάν;',
@@ -747,7 +753,7 @@ export default {
         ],
         [
           'Υπάρχει για Mac ή Linux;',
-          'Ναι! Από την έκδοση 4.0.0 το Ruru Chess διατίθεται με εγγενή πακέτα macOS <code>.dmg</code> (Apple Silicon &amp; Intel) και πακέτα Linux <code>.AppImage</code> και <code>.deb</code>. Στο macOS (δεν έχει ακόμη Apple notarization), αν βγάλει προειδοποίηση το Gatekeeper, τρέξε μία φορά στο Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>.',
+          'Ναι! Από την έκδοση 4.0.0 το Ruru Chess διατίθεται με εγγενή πακέτα macOS <code>.dmg</code> (Apple Silicon &amp; Intel) και πακέτα Linux <code>.AppImage</code> και <code>.deb</code>. Στο macOS (δεν έχει ακόμη Apple notarization), αν βγάλει προειδοποίηση το Gatekeeper, τρέξε μία φορά στο Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. Περισσότερα στον <a href="chessbase-alternative-mac-linux/">οδηγό για Mac και Linux</a>.',
         ],
         [
           'Πώς το απεγκαθιστώ ή αναφέρω σφάλμα;',
