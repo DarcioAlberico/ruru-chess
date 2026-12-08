@@ -122,6 +122,8 @@ interface Comp {
   y0: number;
   x1: number;
   y1: number;
+  /** η μαυρίλα του χαρτιού της εικόνας (0…1) */
+  paper: number;
 }
 
 /**
@@ -153,7 +155,7 @@ export function candidates(img: Gray, minSide: number): Comp[] {
   for (let k = 0; k < bw * bh; k++) {
     if (map[k] <= t || label[k]) continue;
     next++;
-    const c: Comp = { x0: bw, y0: bh, x1: -1, y1: -1 };
+    const c = { x0: bw, y0: bh, x1: -1, y1: -1 };
     const stack = [k];
     label[k] = next;
     while (stack.length) {
@@ -175,9 +177,59 @@ export function candidates(img: Gray, minSide: number): Comp[] {
     }
     const w = (c.x1 - c.x0 + 1) * B;
     const h = (c.y1 - c.y0 + 1) * B;
-    if (Math.min(w, h) >= minSide && Math.abs(w - h) <= 0.15 * Math.max(w, h)) out.push({ x0: c.x0 * B, y0: c.y0 * B, x1: (c.x1 + 1) * B - 1, y1: (c.y1 + 1) * B - 1 });
+    if (Math.min(w, h) >= minSide && Math.abs(w - h) <= 0.15 * Math.max(w, h)) out.push({ x0: c.x0 * B, y0: c.y0 * B, x1: (c.x1 + 1) * B - 1, y1: (c.y1 + 1) * B - 1, paper: paper / 100 });
   }
   return out;
+}
+
+/**
+ * Η περιοχή χωρίς τις λωρίδες που χωρίζει από τη σκακιέρα ένα λεπτό λευκό διάκενο: οι συντεταγμένες (1–8, a–h) πολύ
+ * κοντά στο πλαίσιο, που τα μπλοκ των υποψηφίων ενώνουν με τη σκακιέρα. Σε κάθε πλευρά, ως 10% προς τα μέσα: μελάνι,
+ * διάκενο (στήλες ή γραμμές σχεδόν μόνο χαρτί, τουλάχιστον 1/16 τετραγώνου) και ύστερα η σκακιέρα· κόβει στο
+ * εσωτερικότερο διάκενο. Μέσα στη σκακιέρα δεν υπάρχει τέτοιο: κάθε στήλη και κάθε γραμμή της περνά από σκούρα τετράγωνα.
+ */
+function trimLabels(dk: Dark, c: Comp): Comp {
+  const gap = c.paper + 0.025;
+  // (διάκενο τουλάχιστον 1/16 τετραγώνου: σε γραμμοσκίαση 1 bit οι στήλες ανάμεσα στις κουκκίδες είναι κι αυτές σχεδόν λευκές)
+  const least = Math.max(3, (c.x1 - c.x0 + c.y1 - c.y0) / 256);
+  const edge = (from: number, dir: 1 | -1, len: number, dark: (i: number) => number) => {
+    let ink = false;
+    let run = 0;
+    let at = from;
+    for (let k = 0; k < len * 0.1; k++) {
+      const i = from + dir * k;
+      if (dark(i) <= gap) {
+        if (ink) run++;
+      } else {
+        if (ink && run >= least) at = i;
+        ink = true;
+        run = 0;
+      }
+    }
+    return at;
+  };
+  const col = (x: number) => dk(x, c.y0, x + 1, c.y1 + 1);
+  const row = (y: number) => dk(c.x0, y, c.x1 + 1, y + 1);
+  const w = c.x1 - c.x0 + 1;
+  const h = c.y1 - c.y0 + 1;
+  const x0 = edge(c.x0, 1, w, col);
+  const x1 = edge(c.x1, -1, w, col);
+  const y0 = edge(c.y0, 1, h, row);
+  const y1 = edge(c.y1, -1, h, row);
+  // η λωρίδα φεύγει μόνο με χωριστά σημάδια (οι συντεταγμένες), όχι με συνεχή γραμμή κατά μήκος: λεπτό πλαίσιο με λευκό
+  // περιθώριο μέσα του (διάγραμμα από γραμματοσειρά) μένει για τη δεύτερη ευθυγράμμιση του pagediagrams
+  const marks = (ink: (i: number) => number, from: number, to: number) => {
+    let n = 0;
+    for (let i = from; i <= to; i++) if (ink(i) > gap) n++;
+    return n < 0.8 * (to - from + 1);
+  };
+  return {
+    x0: x0 > c.x0 && marks((y) => dk(c.x0, y, x0, y + 1), c.y0, c.y1) ? x0 : c.x0,
+    x1: x1 < c.x1 && marks((y) => dk(x1 + 1, y, c.x1 + 1, y + 1), c.y0, c.y1) ? x1 : c.x1,
+    y0: y0 > c.y0 && marks((x) => dk(x, c.y0, x + 1, y0), c.x0, c.x1) ? y0 : c.y0,
+    y1: y1 < c.y1 && marks((x) => dk(x, y1 + 1, x + 1, c.y1 + 1), c.x0, c.x1) ? y1 : c.y1,
+    paper: c.paper,
+  };
 }
 
 /** Το μοτίβο σκακιέρας (a8 ανοιχτό) στο κουτί: ποσοστό τετραγώνων στη σωστή πλευρά και η μαυρίλα ανοιχτών/σκούρων. */
@@ -259,14 +311,20 @@ export function findBoards(img: Gray, minSide = 64, weak?: BoardBox[]): BoardBox
   const out: BoardBox[] = [];
   // οι μεγαλύτερες πρώτα: μια περιοχή μέσα σε σκακιέρα που βρέθηκε δεν χρειάζεται ευθυγράμμιση
   const cands = candidates(img, minSide).sort((p, q) => q.x1 - q.x0 - (p.x1 - p.x0));
-  for (const c of cands) {
+  for (const c0 of cands) {
+    const w0 = c0.x1 - c0.x0 + 1;
+    const h0 = c0.y1 - c0.y0 + 1;
+    const side0 = (w0 + h0) / 2;
+    const cx = c0.x0 + w0 / 2;
+    const cy = c0.y0 + h0 / 2;
+    if (out.some((o) => cx > o.x && cx < o.x + o.side && cy > o.y && cy < o.y + (o.h ?? o.side))) continue;
+    const dk = integral(img, c0.x0 - side0 * 0.1, c0.y0 - side0 * 0.1, side0 * 1.2, side0 * 1.2);
+    // συντεταγμένες κολλημένες στο πλαίσιο: η ευθυγράμμιση ξεκινά χωρίς τις λωρίδες τους
+    const k = trimLabels(dk, c0);
+    const c = Math.abs(k.x1 - k.x0 - (k.y1 - k.y0)) <= 0.15 * Math.max(k.x1 - k.x0 + 1, k.y1 - k.y0 + 1) ? k : c0;
     const w = c.x1 - c.x0 + 1;
     const h = c.y1 - c.y0 + 1;
     const side = (w + h) / 2;
-    const cx = c.x0 + w / 2;
-    const cy = c.y0 + h / 2;
-    if (out.some((o) => cx > o.x && cx < o.x + o.side && cy > o.y && cy < o.y + (o.h ?? o.side))) continue;
-    const dk = integral(img, c.x0 - side * 0.1, c.y0 - side * 0.1, side * 1.2, side * 1.2);
     // γεμάτες σκακιέρες (π.χ. η αρχική θέση) κρύβουν γωνίες: λιγότερη συμφωνία αρκεί όταν η αντίθεση είναι μεγάλη
     const good = (t: { ok: number; light: number; dark: number }) => !(t.ok < (t.dark - t.light > 0.15 ? 0.75 : 0.85) || t.dark - t.light < 0.06);
     let { b, s } = align(dk, { x: c.x0, y: c.y0, side });
@@ -292,7 +350,7 @@ export function findBoards(img: Gray, minSide = 64, weak?: BoardBox[]): BoardBox
       }
     }
     if (!good(s)) {
-      if (weak && s.ok >= 0.7 && s.dark - s.light >= 0.05) weak.push({ x: c.x0, y: c.y0, side: w, h });
+      if (weak && s.ok >= 0.7 && s.dark - s.light >= 0.05) weak.push({ x: c0.x0, y: c0.y0, side: w0, h: h0 });
       continue;
     }
     // μία σκακιέρα ανά περιοχή: όχι «υπο-σκακιέρες» μέσα σε μια μεγαλύτερη (ή η ίδια δύο φορές)

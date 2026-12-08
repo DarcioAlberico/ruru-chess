@@ -5,32 +5,32 @@ import { annotateDiagrams, turnOf, type Item } from '../src/server/books/diagram
 import { dropStrayLabels, pageLines, textQuality } from '../src/server/books/pdf.ts';
 import { movesFit, placementDiff, type DiagramEvidence } from '../src/core/bookparse.ts';
 
-// Συνθετική σελίδα: σκακιέρα με πλαίσιο, γραμμοσκιασμένα σκούρα τετράγωνα και «κομμάτια» (γεμάτοι ή άδειοι κύκλοι)
-function page(pieces: Record<string, 'b' | 'w'>, x0 = 100, y0 = 150, side = 400): Gray {
-  const w = 700;
-  const h = 800;
+// Συνθετική σελίδα: σκακιέρα με πλαίσιο, γραμμοσκιασμένα σκούρα τετράγωνα και «κομμάτια» (γεμάτοι ή άδειοι κύκλοι)·
+// `high`: το ύψος της σκακιέρας, αν δεν είναι τετράγωνη
+function page(pieces: Record<string, 'b' | 'w'>, x0 = 100, y0 = 150, side = 400, w = 700, h = 800, high = side): Gray {
   const px = new Uint8Array(w * h).fill(255);
   const cell = side / 8;
+  const rowH = high / 8;
   const set = (x: number, y: number, v: number) => {
     if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = v;
   };
-  for (let y = y0 - 4; y < y0 + side + 4; y++)
+  for (let y = y0 - 4; y < y0 + high + 4; y++)
     for (let x = x0 - 4; x < x0 + side + 4; x++) {
-      const inside = x >= x0 && x < x0 + side && y >= y0 && y < y0 + side;
+      const inside = x >= x0 && x < x0 + side && y >= y0 && y < y0 + high;
       if (!inside) {
-        if (x < x0 - 1 || x > x0 + side || y < y0 - 1 || y > y0 + side) set(x, y, 0);
+        if (x < x0 - 1 || x > x0 + side || y < y0 - 1 || y > y0 + high) set(x, y, 0);
         continue;
       }
       const c = Math.floor((x - x0) / cell);
-      const r = Math.floor((y - y0) / cell);
+      const r = Math.floor((y - y0) / rowH);
       if ((r + c) % 2 === 1 && (x + y) % 6 < 2) set(x, y, 0);
     }
   for (const [sq, color] of Object.entries(pieces)) {
     const c = sq.charCodeAt(0) - 97;
     const r = 8 - Number(sq[1]);
     const cx = x0 + (c + 0.5) * cell;
-    const cy = y0 + (r + 0.5) * cell;
-    for (let y = Math.floor(cy - cell / 2); y < cy + cell / 2; y++)
+    const cy = y0 + (r + 0.5) * rowH;
+    for (let y = Math.floor(cy - rowH / 2); y < cy + rowH / 2; y++)
       for (let x = Math.floor(cx - cell / 2); x < cx + cell / 2; x++) {
         const d = Math.hypot(x - cx, y - cy);
         if (d < cell * 0.4) set(x, y, 255); // λευκός περίγυρος (καθαρίζει τη γραμμοσκίαση)
@@ -62,6 +62,36 @@ describe('διαγράμματα-εικόνες: εντοπισμός σκακι
     expect(Math.abs(boards[0].x - 100)).toBeLessThanOrEqual(8);
     expect(Math.abs(boards[0].y - 150)).toBeLessThanOrEqual(8);
     expect(Math.abs(boards[0].side - 400)).toBeLessThanOrEqual(12);
+  });
+
+  it('βρίσκει σκακιέρα με συντεταγμένες κολλημένες στο πλαίσιο (λεπτό λευκό διάκενο αριστερά και κάτω)', () => {
+    // σελίδα όπως τη ζωγραφίζει η ανάγνωση σκαναρισμένων (μπλοκ 8 pixel): τα 8 pixel λευκό ανάμεσα στο πλαίσιο και στους
+    // αριθμούς 1–8 και τα γράμματα a–h δεν τα χωρίζουν από τη σκακιέρα, και η περιοχή ξεκινά σχεδόν μισό τετράγωνο έξω
+    // από το πλαίσιο. Σκακιέρα και λίγο πλατιά (800 × 784, 800 × 776), όπως συχνά στη ζωγραφισμένη σελίδα.
+    const full: Record<string, 'b' | 'w'> = {};
+    for (const sq of 'b8 c8 d8 e8 g8 b7 f7 g7 e6 g6 a5 c5 e5 h5'.split(' ')) full[sq] = 'b';
+    for (const sq of 'b6 b5 a4 c4 e4 g4 e3 f3 h3 c2 g2 d1 f1 g1'.split(' ')) full[sq] = 'w';
+    const x0 = 400;
+    const y0 = 300;
+    const side = 800;
+    for (const high of [784, 776]) {
+      const labelled = page(full, x0, y0, side, 1800, 2000, high);
+      const outline = (xa: number, ya: number, xb: number, yb: number) => {
+        for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) if (x < xa + 4 || x >= xb - 4 || y < ya + 4 || y >= yb - 4) labelled.px[y * labelled.w + x] = 0;
+      };
+      for (let i = 0; i < 8; i++) {
+        const cy = Math.round(y0 + (i + 0.5) * (high / 8));
+        outline(x0 - 38, cy - 20, x0 - 12, cy + 20);
+        const cx = Math.round(x0 + (i + 0.5) * (side / 8));
+        outline(cx - 11, y0 + high + 12, cx + 11, y0 + high + 36);
+      }
+      const boards = findBoards(labelled);
+      expect(boards).toHaveLength(1);
+      expect(Math.abs(boards[0].x - x0)).toBeLessThanOrEqual(15);
+      expect(Math.abs(boards[0].y - y0)).toBeLessThanOrEqual(15);
+      const occ = boardCells(labelled, boards[0]).flatMap((c, i) => (c.occ ? [`${'abcdefgh'[i % 8]}${8 - (i >> 3)}`] : []));
+      expect(occ.sort()).toEqual(Object.keys(full).sort());
+    }
   });
 
   it('κατειλημμένα τετράγωνα: μόνο όπου υπάρχει κομμάτι, σε ανοιχτά και γραμμοσκιασμένα', () => {
