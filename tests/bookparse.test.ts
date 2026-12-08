@@ -80,6 +80,13 @@ describe('Βιβλίο σε βάση', () => {
     expect(pgn('1.e4 e5 2.Nf3 Nc6 with ⯹ for the pawn.')).toContain('{with =/∞ for the pawn.}');
   });
 
+  it('↑ → ⇄ για όποιον έπαιξε την κίνηση, και σε παρτίδα από διάγραμμα με τα μαύρα να παίζουν', () => {
+    const diagram = (turn: 'w' | 'b'): BookParagraph => ({ ...para(''), diagram: { placement: '3r2k1/5ppp/8/8/8/8/5PPP/3R2K1', turn, label: null, caption: '' } });
+    const pgn = (d: BookParagraph, text: string) => parseBook([heading('Chapter 1 – Test'), d, para(text, true)], { title: 'Test', author: '', shapes: false }).pgn.replace(/\s+/g, ' ');
+    expect(pgn(diagram('b'), '25...Kf8↑ 26.Kf1→ Ke7 27.Ke2⇄')).toContain('25... Kf8 $37 26. Kf1 $40 Ke7 27. Ke2 $132');
+    expect(pgn(diagram('w'), '25.Kf1→ Kf8↑ 26.Ke2')).toContain('25. Kf1 $40 Kf8 $37 26. Ke2');
+  });
+
   it('«0-0, a4 και Rc1»: βέλη για το ροκέ, το πιόνι και τον πύργο', () => {
     const fen = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R b KQkq - 0 5';
     expect(shapes('The plan is 0-0, a4 and Rc1.', fen)).toEqual(['Ge1g1', 'Ga2a4', 'Ga1c1']);
