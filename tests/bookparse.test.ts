@@ -87,6 +87,14 @@ describe('Βιβλίο σε βάση', () => {
     expect(pgn(diagram('w'), '25.Kf1→ Kf8↑ 26.Ke2')).toContain('25. Kf1 $40 Kf8 $37 26. Ke2');
   });
 
+  it('κωδικοί των γραμματοσειρών SemFig: «‚» →, «ƒ» ↑, «„» ⇄, «‰» ⟳, όπως τους σχεδιάζει η γραμματοσειρά', () => {
+    expect([nagsOf('ƒ', true), nagsOf('ƒ', false)]).toEqual([[36], [37]]);
+    expect([nagsOf('„', true), nagsOf('„', false)]).toEqual([[132], [133]]);
+    expect([nagsOf('‚', true), nagsOf('‰', true), nagsOf('‰', false)]).toEqual([[40], [32], [33]]);
+    const pgn = (text: string) => parseBook([heading('Chapter 1 – Test'), para(text, true)], { title: 'Test', author: '', shapes: false }).pgn.replace(/\s+/g, ' ');
+    expect(pgn('1.e4 e5 2.Nf3ƒ Nc6„ 3.Bb5‰ a6‚')).toContain('2. Nf3 $36 Nc6 $133 3. Bb5 $32 a6 $41');
+  });
+
   it('σύμβολο σε άλλη γραμματοσειρά, κολλητά στην κίνηση: της κίνησης, όχι σχόλιο', () => {
     const moves = (runs: Array<[string, boolean]>) => tokenize(runs.map(([text, main]) => ({ text, main }))).flatMap((t) => (t.k === 'move' ? [`${t.san}:${t.nags}`] : []));
     // «7.Kf7» έντονα, «ʘ» στη γραμματοσειρά των συμβόλων, « 7...Kh7» έντονα
