@@ -209,6 +209,11 @@ describe('κείμενο από τον αναγνώστη εικόνας: κολ
     expect(mainLine(castle)).toMatch(/5\. Bxc6 O-O 6\. O-O d6/);
   });
 
+  it('ροκέ με μηδενικά και γράμματα ανακατεμένα («24.0-O», «17...0-O-0»)', () => {
+    const g = parse(paraOf(run(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}c4 ${B}c5 4.0-O ${N}f6 5.d3 d6 6.${N}c3 ${B}e6 7.a3 ${N}d4 8.h3 Qd7 9.b4 O-0-0 10.bxc5`, true)));
+    expect(mainLine(g)).toMatch(/4\. O-O Nf6 5\. d3 d6 6\. Nc3 Be6 7\. a3 Nd4 8\. h3 Qd7 9\. b4 O-O-O 10\. bxc5/);
+  });
+
   it('«3..♘f6»: η τελεία που χάθηκε· «3♗b5»: ο αριθμός που κόλλησε στην κίνηση (βιβλίο με αριθμούς χωρίς τελεία)', () => {
     const g = parse(para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6`, true), para(`Or 3..${N}f6 4.0-0 with a good game.`));
     expect(moves(g)).toMatch(/\(.*3\.\.\. Nf6 4\. O-O/);
