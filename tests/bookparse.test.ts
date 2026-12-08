@@ -60,6 +60,15 @@ describe('Βιβλίο σε βάση', () => {
     expect(moves('the constructor 12.Nf3 toString 12...Nc6')).toEqual(['Nf3:', 'Nc6:']);
   });
 
+  it('«+—», «—+»: το μείον με μεγάλη παύλα, όχι η παύλα που ανοίγει φράση μετά από σαχ', () => {
+    const moves = (text: string) => tokenize([{ text, main: false }]).flatMap((t) => (t.k === 'move' ? [`${t.san}:${t.nags}`] : []));
+    expect(moves('17.h3+— Nf6 18.Rd1!—+')).toEqual(['h3:+−', 'Nf6:', 'Rd1:!−+']);
+    expect(moves('22.Bxf8 +— Kxf8 23.Qd2 —/+')).toEqual(['Bxf8:+−', 'Kxf8:', 'Qd2:−/+']);
+    expect(nagsOf('!−+', false)).toEqual([1, 19]);
+    // σαχ και μετά φράση: δεν είναι αξιολόγηση
+    expect(moves('25.Rxh7+—a typical sacrifice. 25...Kxh7')).toEqual(['Rxh7:', 'Kxh7:']);
+  });
+
   it('«+=» κολλητά: σαχ και «=» αν η κίνηση δίνει σαχ, αλλιώς ⩲· το πρόθεμα «⌓» γίνεται NAG της κίνησης', () => {
     const pgn = (...ps: Array<string | BookParagraph>) =>
       parseBook([heading('Chapter 1 – Test'), ...ps.map((p) => (typeof p === 'string' ? para(p, true) : p))], { title: 'Test', author: '', shapes: false }).pgn.replace(/\s+/g, ' ');
