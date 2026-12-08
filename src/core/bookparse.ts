@@ -1092,13 +1092,19 @@ export function tokenize(runs: BookRun[], bare = false): Token[] {
     out.splice(i + 1, 2, ...(m[2] ? [{ k: 'text' as const, raw: m[2], main: ev.main }] : []));
   }
   // σύμβολο πριν από την κίνηση («⌓ 15.Nf3», «(⌓ 15.Nf3)»): της κίνησης (το κείμενό της το κρατά, αν δεν μπει στο δέντρο)·
-  // «∆ Ng5» (η ιδέα της κίνησης που παίχτηκε) μένει κείμενο, αλλιώς το Ng5 έμπαινε ως η απάντηση του αντιπάλου
+  // «∆ Ng5» (η ιδέα της κίνησης που παίχτηκε) μένει κείμενο, αλλιώς το Ng5 έμπαινε ως η απάντηση του αντιπάλου. Σύμβολο
+  // κολλητά στο τέλος της προηγούμενης κίνησης («d5≤ 3.Nc3») δεν είναι πρόθεμα: εκεί το «≤» είναι συνήθως βέλος (⇄) που η
+  // ανάγνωση κειμένου διάβασε λάθος. Μένει στο κείμενο εκείνης της κίνησης, χωρίς NAG, για να μη σπάσει η σειρά των κινήσεων
   for (let i = 0; i + 2 < out.length; i++) {
     const t = out[i];
     const sp = out[i + 1];
     const mv = out[i + 2];
     if (t.k !== 'text' || sp.k !== 'text' || sp.raw !== ' ' || mv.k !== 'move') continue;
-    if (Object.hasOwn(PREFIX_NAGS, t.raw)) {
+    const prev = out[i - 1];
+    if (Object.hasOwn(PREFIX_NAGS, t.raw) && prev?.k === 'move') {
+      prev.raw += t.raw;
+      out.splice(i, 1);
+    } else if (Object.hasOwn(PREFIX_NAGS, t.raw)) {
       mv.pre = t.raw;
       mv.raw = `${t.raw} ${mv.raw}`;
       out.splice(i, 2);

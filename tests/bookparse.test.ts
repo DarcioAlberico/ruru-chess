@@ -52,6 +52,10 @@ describe('Βιβλίο σε βάση', () => {
     // «⌓» (καλύτερο είναι) πριν από την κίνηση, και κολλητά
     expect(moves('15.Nd2? ⌓ 15.Nf3')).toEqual(['Nd2:?', '⌓Nf3:']);
     expect(moves('15.Nd2? (⌓15.Nf3!)')).toEqual(['Nd2:?', '⌓Nf3:!']);
+    expect(moves('15.Nd2? ≤ 15.Nf3')).toEqual(['Nd2:?', '≤Nf3:']);
+    // κολλητά στο τέλος της προηγούμενης κίνησης δεν είναι πρόθεμα (η ανάγνωση κειμένου βγάζει «≤» πάνω στο ⇄)
+    expect(moves('2.Bd2 d5≤ 3.Nc3')).toEqual(['Bd2:', 'd5:', 'Nc3:']);
+    expect(moves('4.e4≤ d5')).toEqual(['e4:', 'd5:']);
     // «∆ Bc5»: η ιδέα της κίνησης μένει κείμενο· ελληνικό «Δ» μέσα στο κείμενο ή σε ετικέτα δεν αλλάζει
     expect(moves('2.Nf3 ∆ Bc5 2...Nc6')).toEqual(['Nf3:', 'Nc6:']);
     expect(moves('2.Nf3 ∆Bc5')).toEqual(['Nf3:']);
@@ -77,6 +81,8 @@ describe('Βιβλίο σε βάση', () => {
     expect(pgn('1.e4 f6 2.Qh5+ += g6')).toContain('2. Qh5+ $14 g6');
     expect(pgn('1.e4 e5 2.Nf3 Nc6 3.Bc4?!', para('⌓3.Bb5 a6 is the Spanish.'), '3...Bc5')).toContain('3. Bc4 $6 (3. Bb5 $142 a6 {is the Spanish.}) 3... Bc5');
     expect(pgn('1.e4 e5 2.Nf3 ∆ Bc5 2...Nc6 3.Bb5 =/∞')).toContain('2. Nf3 {∆ Bc5} 2... Nc6 3. Bb5 $44');
+    // «≤» κολλητά στο τέλος της κίνησης: ούτε NAG της επόμενης ούτε σχόλιο που κόβει τη σειρά (το «Nc6» χωρίς αριθμό)
+    expect(pgn('1.e4 e5 2.Nf3≤ Nc6 3.Bb5')).toContain('2. Nf3 Nc6 3. Bb5');
     expect(pgn('1.e4 e5 2.Nf3 Nc6 with ⯹ for the pawn.')).toContain('{with =/∞ for the pawn.}');
   });
 
