@@ -3381,22 +3381,20 @@ export function commentShapes(text: string, fen: string, bare = false): Shape[] 
 
 const PART_RE = /^(part|μέρος|teil)\s+([IVXLC\d]+)\b/i;
 const CHAPTER_RE = /^(chapter|κεφάλαιο|kapitel|глава)\s+(\d+|[a-z]+(?:[-\s](?:one|two|three|four|five|six|seven|eight|nine))?)\b/i;
-/** ενότητα «Game 7» (μία παρτίδα ανά ενότητα) */
+/** ενότητα «Game 7» ή «♖ GAME ONE ♜» (μία παρτίδα ανά ενότητα) */
 const GAME_RE = /^game\s+(\d{1,3})\b/i;
+const GAME_WORD_RE = /^[♔-♟\s]*game\s+(\d{1,3}|[a-z]+(?:[-\s](?:one|two|three|four|five|six|seven|eight|nine))?)[♔-♟\s]*$/i;
 /** «Game 10» και οι παίκτες με παύλα (ή «■») στην ίδια γραμμή, ίσως και ο τόπος με τη χρονιά. */
 const GAME_LINE_RE = /^game\s+\d{1,3}\s+[A-Z][^!?\d]{0,40}?\s[–—■-]\s?[A-Z][^!?\d]{0,60}?(?:\b(?:1[5-9]|20)\d\d\b\.?)?$/i;
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40 };
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 
-/** Ο αριθμός του κεφαλαίου μιας επικεφαλίδας («Chapter 3», «Chapter Three», «Chapter III»)· null αν δεν είναι κεφάλαιο. */
-function chapterOf(text: string): string | null {
-  const m = CHAPTER_RE.exec(text);
-  if (!m) return null;
-  const w = m[2].toLowerCase().replace(/\s+/g, '-');
+function parseNumberWord(raw: string): string | null {
+  const w = raw.toLowerCase().replace(/\s+/g, '-');
   if (/^\d+$/.test(w)) return w;
   const word = NUMBER_WORDS.indexOf(w);
   if (word >= 0) return String(word + 1);
-  const tens = /^(twenty|thirty|forty)(?:-(\w+))?$/.exec(w);
+  const tens = /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(\w+))?$/.exec(w);
   if (tens) {
     const unit = tens[2] ? NUMBER_WORDS.indexOf(tens[2]) + 1 : 0;
     return tens[2] && (unit < 1 || unit > 9) ? null : String(TENS[tens[1]] + unit);
@@ -3405,6 +3403,18 @@ function chapterOf(text: string): string | null {
   if (!roman) return null;
   const units = roman[2] === 'ix' ? 9 : roman[2] === 'iv' ? 4 : (roman[2].startsWith('v') ? 5 : 0) + (roman[2].match(/i/g)?.length ?? 0);
   return String((roman[1] === 'xl' ? 40 : roman[1].length * 10) + units);
+}
+
+/** Ο αριθμός του κεφαλαίου μιας επικεφαλίδας («Chapter 3», «Chapter Three», «Chapter III»)· null αν δεν είναι κεφάλαιο. */
+function chapterOf(text: string): string | null {
+  const m = CHAPTER_RE.exec(text);
+  return m ? parseNumberWord(m[2]) : null;
+}
+
+/** Ο αριθμός μιας αυτόνομης γραμμής «GAME ONE» / «♖ GAME SIXTY-TWO ♜»· null αν δεν ταιριάζει. */
+function gameWordOf(text: string): string | null {
+  const m = GAME_WORD_RE.exec(text);
+  return m ? parseNumberWord(m[1]) : null;
 }
 
 /** Γράφει το βιβλίο τους αριθμούς των κινήσεων χωρίς τελεία («10 h4», «10 ... Nh4»); */
@@ -3446,8 +3456,12 @@ const CONCLUSION_RE = /^(?:conclusions?|summary|in conclusion|verdict|final rema
 // (και τα ευρετήρια και η βιβλιογραφία στο τέλος του βιβλίου)
 const TOC_RE = /^(table of contents|contents|spis treści|περιεχόμενα|inhalt|inhaltsverzeichnis|содержание|index of (?:games|players|variations|openings|names)|bibliography)\b/i;
 const SKIP_RE = /^(chapter guide|show in text mode|show\/hide solution|show\/hide|solution)$/i;
-/** Γραμμή παικτών πριν από παρτίδα: «Kochiev — Ivanov USSR 1976», «B. Schneider – Kirst, Porz 1992» */
-const PLAYERS_RE = /^((?:[A-Z][\p{L}'.]*\.?\s)?[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?)([A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$/u;
+/** Γραμμή παικτών πριν από παρτίδα: «Kochiev — Ivanov USSR 1976», «B. Schneider – Kirst, Porz 1992», «J. R. Capablanca – S. Tartakover», «F.J. Marshall – T. von Scheve» */
+const PLAYER_PARTICLE_SRC = String.raw`(?:(?:van|von|de|di|del|la|le)\s+(?:den\s+|der\s+|de\s+)?)?`;
+const PLAYERS_RE = new RegExp(
+  String.raw`^((?:(?:[A-Z]\.\s?){1,2}|[A-Z][\p{L}'.]+\s)?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?)((?:(?:[A-Z]\.\s?){1,2})?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$`,
+  'u',
+);
 /** Κεφαλίδα αριθμημένου παραδείγματος σε βιβλίο από εικόνα («6.1 Alpha-Beta City 1924», και με σφιχτή παύλα χωρίς κενά) */
 const DECIMAL_NAME_SRC = String.raw`(?:(?:[A-Z]\.){1,2}\s?)?(?:(?:Van|Von|De|Di|Del|La|Le|El)\s+(?:den\s+|der\s+|de\s+)?)?\p{Lu}[\p{L}'.]{1,22}`;
 const DECIMAL_EXAMPLE_RE = new RegExp(String.raw`^[▶▸•]?\s*(\d{1,3}\.\d{1,2})\s+(${DECIMAL_NAME_SRC})\s*[-–—]\s*(${DECIMAL_NAME_SRC})(?:\s+(.*?))?(?:,?\s*((?:1[89]|20)\d\d(?:\/\d\d)?))?\.?$`, 'u');
@@ -4596,8 +4610,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   // παρτίδα μέσα στο κείμενο: γραμμή με παίκτες («Kochiev — Ivanov USSR 1976») και μετά κινήσεις από την πρώτη
   const FIRST_NUM_RE = new RegExp(String.raw`(?:^|\s)(\d{1,3})\s?\.?\s?(?:\.\.\.)?\s?(?=${SAN_SRC})`);
   const startsGame = (at: number): boolean => {
-    for (let k = at + 1; k < Math.min(paragraphs.length, at + 5); k++) {
-      const t = normalizeBookText(paragraphs[k].text);
+    for (let k = at + 1; k < Math.min(paragraphs.length, at + 12); k++) {
+      const q = paragraphs[k];
+      if (q.heading || q.diagram) return false;
+      const t = normalizeBookText(q.text);
       const m = FIRST_NUM_RE.exec(t);
       if (m) return m[1] === '1' && m.index < 3;
     }
@@ -5185,9 +5201,14 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       waitPartTitle = false;
       continue;
     }
-    // βιβλία με μία παρτίδα ανά ενότητα «Game 7»: κι αυτή κεφάλαιο, και ας μην είναι επικεφαλίδα
+    // βιβλία με μία παρτίδα ανά ενότητα «Game 7» ή «♖ GAME ONE ♜»: κι αυτή κεφάλαιο, και ας μην είναι επικεφαλίδα
     // (και «Game 10 A.White ■ B.Black City 2002» σε μία γραμμή, από εικόνα: η παύλα διαβάστηκε «■»)
-    const gameNo = p.heading || /^game\s+\d{1,3}$/i.test(text) || GAME_LINE_RE.test(text.replace(/\s*■\s*/g, ' ■ ')) || (/^game\s+\d{1,3}\s/i.test(text) && gamePlayers(text.replace(GAME_RE, '')) !== null) ? (GAME_RE.exec(text)?.[1] ?? null) : null;
+    const gameWordNo = text.length <= 36 ? gameWordOf(text) : null;
+    const gameNo =
+      gameWordNo ??
+      (p.heading || /^game\s+\d{1,3}$/i.test(text) || GAME_LINE_RE.test(text.replace(/\s*■\s*/g, ' ■ ')) || (/^game\s+\d{1,3}\s/i.test(text) && gamePlayers(text.replace(GAME_RE, '')) !== null)
+        ? (GAME_RE.exec(text)?.[1] ?? null)
+        : null);
     const sectionNo = p.heading && SECTION_HEAD_RE ? (SECTION_HEAD_RE.exec(text)?.[1] ?? null) : null;
     // «Chapter One» σε έντονα αλλά όχι επικεφαλίδα (από εικόνα), με τον τίτλο από κάτω ως επικεφαλίδα («1 e4 e5»)
     const titleNext = paragraphs[pi + 1]?.heading && !paragraphs[pi + 1].diagram ? paragraphs[pi + 1] : null;
@@ -5215,7 +5236,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       else if (!gameChapter) outer = { no: chapterNo, title: chapterTitle, section };
       chapterNo = chapter;
       gameChapter = gameNo !== null;
-      chapterTitle = sectionNo !== null ? text : text.replace(gameChapter ? GAME_RE : CHAPTER_RE, '').replace(/^[\s–:-]+/, '').trim();
+      chapterTitle = sectionNo !== null ? text : gameWordNo !== null ? '' : text.replace(gameChapter ? GAME_RE : CHAPTER_RE, '').replace(/^[\s–:-]+/, '').trim();
       if (chapterLine && !chapterTitle && titleNext) {
         chapterTitle = titleNext.text.replace(/\s+/g, ' ').trim();
         ex.consumed.add(pi + 1);
@@ -5344,8 +5365,8 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       let ni = pi + 1;
       while (ni < paragraphs.length && !paragraphs[ni].text.trim() && !paragraphs[ni].diagram) ni++;
       const next = paragraphs[ni]?.text.trim() ?? '';
-      const nextYear = /^(.*?),?\s*((?:1[5-9]|20)\d\d)\.?$/.exec(fixSplitYear(next));
-      if (!year && next.length < 40 && nextYear && !FIRST_NUM_RE.test(normalizeBookText(next))) {
+      const nextYear = /^(.*?),?\s*((?:1[5-9]|20)\d\d)(?:,\s*[^\d]{2,45})?\.?$/.exec(fixSplitYear(next));
+      if (!year && next.length < 65 && nextYear && !FIRST_NUM_RE.test(normalizeBookText(next))) {
         // (όταν ο τόπος και η χρονιά είναι στην επόμενη γραμμή, ό,τι ακολουθεί τον μαύρο στην ίδια είναι το υπόλοιπο όνομά
         // του: π.χ. «First Last – First Last» / «City 2011»)
         if (site && nextYear[1].trim() && /^\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?$/u.test(site)) {

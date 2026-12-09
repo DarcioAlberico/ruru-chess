@@ -157,4 +157,36 @@ describe('κεφάλαια με παρτίδες «GAME N» στη μέση', ()
     expect(chapter).toBeLessThan(game);
     expect(sans(res.games[game])).not.toContain('Bg5');
   });
+
+  it('ξεχωρίζει παρτίδες «♖ GAME ONE ♜»..«♖ GAME SIXTY ♜» με αρχικά και σωματίδια (π.χ. J. R. Capablanca – T. von Scheve)', () => {
+    const res = parseBook(
+      [
+        para('♖ GAME ONE ♜'),
+        heading('Rook on the Seventh Rank'),
+        para('J. R. Capablanca – S. Tartakover'),
+        para('New York 1924, DUTCH DEFENSE'),
+        para('Intro paragraph 1.'),
+        para('Intro paragraph 2.'),
+        para('Intro paragraph 3.'),
+        para('Intro paragraph 4.'),
+        para('Intro paragraph 5.'),
+        para('1 d4 e6 2 Nf3 f5', true),
+        para('♖ GAME FIFTEEN ♜'),
+        heading('The King Side Attack'),
+        para('S. Tarrasch – T. von Scheve'),
+        para('Leipzig 1894, QUEEN’S GAMBIT DECLINED'),
+        para('1 d4 d5 2 c4 e6', true),
+        para('♖ GAME SIXTY ♜'),
+        heading('Lured into Zugzwang'),
+        para('F.J. Marshall – J.R. Capablanca'),
+        para('New York 1918, QUEEN’S GAMBIT DECLINED'),
+        para('1 d4 d5 2 c4 e6', true),
+      ],
+      { title: 'Chernev', author: 'Irving Chernev' },
+    );
+    expect(res.games).toHaveLength(3);
+    expect(res.games[0].headers).toMatchObject({ White: 'Capablanca, J. R.', Black: 'Tartakover, S.', Site: 'New York', Date: '1924.??.??', Event: '1. Rook on the Seventh Rank' });
+    expect(res.games[1].headers).toMatchObject({ White: 'Tarrasch, S.', Black: 'von Scheve, T.', Site: 'Leipzig', Date: '1894.??.??', Event: '15. The King Side Attack' });
+    expect(res.games[2].headers).toMatchObject({ White: 'Marshall, F.J.', Black: 'Capablanca, J.R.', Site: 'New York', Date: '1918.??.??', Event: '60. Lured into Zugzwang' });
+  });
 });
