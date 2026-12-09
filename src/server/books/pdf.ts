@@ -1416,7 +1416,8 @@ function bandGutter(text: Item[], byY: Item[], rowOf: number[], minX: number, wi
 
 /**
  * Το κενό των στηλών του βιβλίου (`hint`) σε σελίδα όπου δεν βρέθηκε: ισχύει όταν τουλάχιστον τρεις γραμμές της έχουν
- * κείμενο και στις δύο πλευρές του χωρίς τίποτα μέσα του (οι υπόλοιπες είναι κείμενο σε όλο το πλάτος).
+ * κείμενο και στις δύο πλευρές του χωρίς τίποτα μέσα του (οι υπόλοιπες είναι κείμενο σε όλο το πλάτος), ή χωρίς τίποτα
+ * στο τελευταίο μέγεθος γραμμάτων του, όταν το δεξί τους κείμενο αρχίζει εκεί που αρχίζει η δεξιά στήλη.
  */
 function hintedGutter(items: Item[], hint: { left: number; right: number }): { left: number; right: number; loose: boolean } | null {
   const text = items.filter((it) => !it.diagram && it.str.trim() && it.w > 0);
@@ -1429,11 +1430,17 @@ function hintedGutter(items: Item[], hint: { left: number; right: number }): { l
     if (row) row.push(it);
     else rows.push([it]);
   }
+  // (η δεξιά στήλη αρχίζει στο ίδιο x σε κάθε σελίδα, αλλά η αριστερή είναι στοιχισμένη μόνο αριστερά και οι μεγάλες
+  // γραμμές της μπαίνουν στο κενό του βιβλίου, «…The rook can go to c4 to» ως το 287 με κενό 264–310: σε σελίδα όπου η
+  // δεξιά στήλη είναι σχεδόν μόνο διαγράμματα έμεναν λιγότερες από τρεις γραμμές και οι γραμμές των δύο στηλών στο ίδιο
+  // ύψος ενώνονταν. Όχι όμως κελιά πίνακα σε σελίδα μίας στήλης, «22 points and above | Excellent» με κενό 222–257 και
+  // το Excellent στο 280: εκεί το δεξί κείμενο δεν αρχίζει στη δεξιά στήλη)
+  const size = text.map((it) => it.size).sort((a, b) => a - b)[text.length >> 1] ?? 0;
+  const near = Math.max(left, right - size);
+  const apart = (row: Item[], l: number) => !row.some((it) => it.x < right && it.x + it.w > l) && row.some((it) => it.x + it.w <= l) && row.some((it) => it.x >= right);
+  const atColumn = (row: Item[]) => Math.min(...row.filter((it) => it.x >= right).map((it) => it.x)) <= hint.right + size;
   let split = 0;
-  for (const row of rows) {
-    if (row.some((it) => it.x < right && it.x + it.w > left)) continue;
-    if (row.some((it) => it.x + it.w <= left) && row.some((it) => it.x >= right)) split++;
-  }
+  for (const row of rows) if (apart(row, left) || (apart(row, near) && atColumn(row))) split++;
   return split >= 3 ? { left: hint.left, right: hint.right, loose: true } : null;
 }
 

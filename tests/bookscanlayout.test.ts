@@ -58,6 +58,30 @@ describe('στήλες σε σελίδες από εικόνα', () => {
     for (let r = 0, yy = 700; r < 20; r++, yy -= 12) plain.push(...fullRow(`f${r}w`, yy));
     expect(pageLines(plain as never, 1, 0, { left: 247, right: 257 }).every((l) => l.segs.length === 8)).toBe(true);
   });
+
+  it('το κενό του βιβλίου και όταν μεγάλες γραμμές της αριστερής στήλης μπαίνουν σε αυτό, αν η δεξιά αρχίζει στη θέση της', () => {
+    // αριστερή στήλη ως το 280, ενώ το κενό του βιβλίου (διάμεσος των σελίδων) είναι 240–300· δεξιά στήλη από το 300 με
+    // λίγες λέξεις (δίπλα σε διαγράμματα), οπότε μόνη της η σελίδα δεν βρίσκει τις στήλες
+    const leftRow = (tag: string, y: number, end: number) => [0, 1, 2, 3].map((k) => word(`${tag}${k}`, 50 + k * 50, y, k < 3 ? 47 : end - 200));
+    const rightRow = (tag: string, y: number, x0: number) => [0, 1].map((k) => word(`${tag}${k}`, x0 + k * 50, y));
+    const page = (end: number, x0 = 300) => {
+      const items = [];
+      let y = 700;
+      for (let r = 0; r < 20; r++, y -= 12) items.push(...leftRow(`a${r}L`, y, end));
+      for (let r = 0; r < 4; r++, y -= 12) items.push(...leftRow(`b${r}L`, y, end), ...rightRow(`b${r}R`, y, x0));
+      return items;
+    };
+    const hint = { left: 240, right: 300 };
+    // μόνη της η σελίδα ενώνει τις γραμμές των δύο στηλών στο ίδιο ύψος
+    expect(pageLines(page(280) as never, 1)).toHaveLength(24);
+    const order = first(pageLines(page(280) as never, 1, 0, hint));
+    expect(order).toHaveLength(28);
+    expect(order.slice(20)).toEqual(['b0L0', 'b1L0', 'b2L0', 'b3L0', 'b0R0', 'b1R0', 'b2R0', 'b3R0']);
+    // λιγότερο από ένα μέγεθος γραμμάτων πριν από τη δεξιά στήλη δεν είναι κενό στηλών
+    expect(pageLines(page(292) as never, 1, 0, hint)).toHaveLength(24);
+    // ούτε όταν το δεξί κείμενο αρχίζει πιο δεξιά από τη δεξιά στήλη (κελιά πίνακα σε σελίδα μίας στήλης)
+    expect(pageLines(page(280, 330) as never, 1, 0, hint)).toHaveLength(24);
+  });
 });
 
 const seg = (text: string, x: number, font = 'ocr') => ({ text, font, x, end: x + text.length * 5 });
