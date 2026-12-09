@@ -510,8 +510,15 @@ export function ppSizes(h: PpHeld, fallbackPt = 0): { em: number[]; body: number
   // αριθμός ≥ 1,15·body — π.χ. μεγάλος αριθμός άσκησης δίπλα σε σκακιέρα — δεν κατεβαίνει στο `body`)
   const few = (i: number) => h.words[i].reduce((n, w) => n + w.text.length, 0) <= 12;
   const soleNum = (i: number) => h.words[i].length === 1 && /^\d{1,3}$/.test(h.words[i][0].text.trim());
+  const near = (e: number, i: number, b: number) => e >= (few(i) ? 0.55 : 0.78) * b && e <= (soleNum(i) ? 1.14 : 1.28) * b;
+  // (σε γεμάτη σελίδα με διάγραμμα, οι «γραμμές» που διαβάστηκαν μέσα στη σκακιέρα — συντεταγμένες, κομμάτια — είναι συχνά
+  // περισσότερες από τις γραμμές κειμένου, και η διάμεσος πέφτει στο μέγεθός τους, πάνω από το κείμενο. Μια γραμμή κειμένου
+  // με λιγότερα ψηλά γράμματα έμενε τότε κάτω από το εύρος, μικρότερη, και τα γράμματά της έβγαιναν παχιά για το μέγεθός
+  // της: έντονα, σαν κύρια γραμμή. Παίρνει κι αυτή το `body`, όπως οι άλλες, όταν είναι κοντά στη διάμεσο των γραμμών
+  // κειμένου)
+  const text = real.length >= MIN_BODY_LINES ? [...real].sort((p, q) => p - q)[real.length >> 1] : body;
   return {
-    em: h.ems.map((e, i) => (e >= (few(i) ? 0.55 : 0.78) * body && e <= (soleNum(i) ? 1.14 : 1.28) * body ? body : e)),
+    em: h.ems.map((e, i) => (near(e, i, body) || (text < body && e < body && near(e, i, text)) ? body : e)),
     body,
   };
 }
