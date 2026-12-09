@@ -2,7 +2,7 @@
 // σελίδες με ζώνες (κείμενο σε όλο το πλάτος ανάμεσα σε ζώνες δύο στηλών), κεφαλίδες σελίδας με κείμενο που αλλάζει,
 // και τα βιβλία με μία κίνηση ανά γραμμή («3 … f5»), όπου η κύρια γραμμή σώζεται από τη θέση των κινήσεων.
 import { describe, expect, it } from 'vitest';
-import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
 import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
@@ -672,5 +672,48 @@ describe('ppItems & joinSegs: σταθερότητα έντονων σε μικ�
     expect(byStr('c5!').font).toBe('ocr-b');
     expect(byStr('could').font).toBe('ocr');
     expect(byStr('26.Rg3').font).toBe('ocr-b');
+  });
+});
+
+describe('σελίδες από εικόνα: το ύψος κάθε γραμμής είναι η γραμμή βάσης των γλύφων της', () => {
+  /** γλύφος στο απόκομμα της γραμμής (εδώ μετράει μόνο το κάτω άκρο του) */
+  const glyph = (x0: number, y1: number, h = 30) => ({ x0, y0: y1 - h, x1: x0 + 20, y1, n: 100, sw: 4, chars: [] });
+
+  it('`lineBase`: η διάμεσος του κάτω άκρου των γλύφων της γραμμής, όσες παρενθέσεις και g, p, y κι αν έχει', () => {
+    // «2.b5 g4+ 3.♔e2 (3.♔e3 ♔g5 4.f3 g3»: 21 γλύφοι στη γραμμή βάσης (39), 6 κάτω από αυτήν (47) και ο σταυρός (32)
+    const glyphs = [
+      ...Array.from({ length: 21 }, (_, i) => glyph(i * 25, 39)),
+      ...Array.from({ length: 6 }, (_, i) => glyph(600 + i * 25, 47, 40)),
+      glyph(800, 32, 12),
+    ];
+    const l = { box: { x0: 10, y0: 100, x1: 900, y1: 160 }, em: 40, chars: [], cx: new Float32Array(0), glyphs, assign: new Int32Array(0) };
+    expect(lineBase(l)).toBe(140);
+    expect(lineBase({ ...l, glyphs: [] })).toBeNaN();
+  });
+
+  it('γραμμή όπου οι περισσότερες λέξεις κατεβαίνουν κάτω από τη γραμμή βάσης: το κενό από τις διπλανές μένει το κανονικό', () => {
+    // πρόζα με γραμμή βάσης 200, κινήσεις στο 238 (τέσσερις από τις επτά λέξεις τελειώνουν στο 246), πρόζα στο 276
+    const w = (text: string, i: number, y1: number) => ({ text, x0: 50 + i * 80, y0: y1 - 40, x1: 120 + i * 80, y1, sw: 4.4 });
+    const words = [
+      ['He', 'would', 'also', 'have', 'lost'].map((t, i) => w(t, i, 200)),
+      ['2.b5', 'g4+', '3.Ke2', '(3.Ke3', 'Kg5', '4.f3', 'g3'].map((t, i) => w(t, i, /^\(|g/.test(t) ? 246 : 238)),
+      ['Black', 'king', 'would', 'be', 'tied'].map((t, i) => w(t, i, t === 'king' ? 284 : 276)),
+    ];
+    const held = (bases?: number[]): PpHeld => ({
+      job: { page: 1, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+      fr: { x0: 0, y0: 0, w: 600, h: 800 },
+      iw: 1200,
+      ih: 1600,
+      boards: { items: [], areas: [] },
+      words,
+      ems: [40, 40, 40],
+      ...(bases ? { bases } : {}),
+      pending: [],
+    });
+    const ys = (h: PpHeld) => [...new Set(ppItems(h, 0.11).map((it) => it.y))];
+    // (σε σημεία της σελίδας, sy = 0,5: κενά 19 και 19)
+    expect(ys(held([200, 238, 276]))).toEqual([700, 681, 662]);
+    // χωρίς τη γραμμή βάσης, η διάμεσος του κάτω άκρου των λέξεων: η γραμμή των κινήσεων κατέβαινε 4 σημεία (κενά 23 και 15)
+    expect(ys(held())).toEqual([700, 677, 662]);
   });
 });
