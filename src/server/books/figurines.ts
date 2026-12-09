@@ -735,6 +735,36 @@ interface Cell {
 }
 
 /**
+ * Κενό λέξης που ο αναγνώστης δεν έγραψε: το διάκενο του μελανιού φτάνει τουλάχιστον τόσο από το κενό λέξης της γραμμής
+ * (`wordGap`). Μέσα σε μια λέξη ή σε μια κίνηση («16.♘», «10...O-O») είναι πολύ μικρότερο, όσο κι αν το em της γραμμής
+ * έχει μετρηθεί λάθος.
+ */
+const LOST_LETTER_GAP = 0.75;
+/** και τουλάχιστον τόσο, σε em της γραμμής */
+const LOST_LETTER_MIN_GAP = 0.2;
+/** ύψος γράμματος, σε em της γραμμής (κόμμα, απόστροφος και τελεία μένουν από κάτω) */
+const LOST_LETTER_H = 0.4;
+
+/** Το κενό λέξης της γραμμής σε pixel: η διάμεσος των διάκενων του μελανιού εκεί όπου ο αναγνώστης έγραψε κενό (χωρίς τέτοιο, `Infinity`). */
+function wordGap(l: PLine, host: Map<number, number>, spans: Map<number, number>): number {
+  const gaps: number[] = [];
+  let before = -1;
+  l.chars.forEach((ch, i) => {
+    const g = host.get(l.assign[i]) ?? l.assign[i];
+    if (ch.ch !== ' ') {
+      if (g >= 0) before = g;
+      return;
+    }
+    const k = before + (spans.get(before) ?? 1);
+    // (μόνο διάκενο που φαίνεται στο μελάνι: σε μια γραμμή από θόρυβο οι γλύφοι επικαλύπτονται)
+    if (before >= 0 && k < l.glyphs.length && l.glyphs[k].x0 > l.glyphs[k - 1].x1) gaps.push(l.glyphs[k].x0 - l.glyphs[k - 1].x1);
+    before = -1;
+  });
+  gaps.sort((a, b) => a - b);
+  return gaps.length ? gaps[gaps.length >> 1] : Infinity;
+}
+
+/**
  * Το κείμενο της γραμμής ως χαρακτήρες με τον γλύφο τους. `figs`: γλύφος → σύμβολο κομματιού που γράφεται στη θέση του
  * (οι χαρακτήρες του μοντέλου πάνω σε τέτοιο γλύφο φεύγουν, εκτός από την τελεία του αριθμού κίνησης, που η στοίχιση
  * δίνει συχνά στο σύμβολο)· `spans`: σύμβολα από ενωμένους γλύφους (πρώτος γλύφος → πόσοι).
@@ -748,10 +778,13 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
   const order = [...figs.keys()].sort((a, b) => a - b);
   let next = 0;
   let prevG = -1;
+  // ο γλύφος του τελευταίου κελιού με μελάνι (χαρακτήρας ή σύμβολο)
+  let lastG = -1;
   const flush = (upto: number) => {
     while (next < order.length && order[next] < upto) {
       if (cells.length && !/[\s.(\[…=]/.test(last())) cells.push({ s: ' ', g: -1 });
       cells.push({ s: figs.get(order[next])!, g: order[next] });
+      lastG = order[next];
       next++;
       prevG = -1;
     }
@@ -769,12 +802,22 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
       return;
     }
     flush(g);
+    // γράμμα που ο αναγνώστης έχασε μαζί με το κενό πριν από αυτό («♘db6 Now,» → «♘db6ow,»): ο γλύφος μετά το τελευταίο
+    // κελί με μελάνι δεν πήρε χαρακτήρα, έχει ύψος γράμματος, ο γλύφος του χαρακτήρα αρχίζει μετά από αυτόν (όχι στο
+    // «Chapter Guide», όπου το «p» κολλημένο στην υπογράμμιση πιάνει όλο το πλάτος της γραμμής) και το διάκενο πριν από
+    // αυτόν είναι κενό λέξης. Το κενό μένει, αλλιώς η κίνηση κολλά στη λέξη και χάνεται
+    const k = lastG + (spans.get(lastG) ?? 1);
+    if (lastG >= 0 && g > k && last() !== ' ' && !l.glyphs[k].chars.length && l.glyphs[k].y1 - l.glyphs[k].y0 + 1 >= LOST_LETTER_H * l.em && l.glyphs[g].x0 > l.glyphs[k].x0) {
+      const gap = l.glyphs[k].x0 - l.glyphs[k - 1].x1;
+      if (gap >= LOST_LETTER_MIN_GAP * l.em && gap >= LOST_LETTER_GAP * wordGap(l, host, spans)) cells.push({ s: ' ', g: -1 });
+    }
     // «23.a4!N a6»: το «N» (νέα κίνηση) κολλημένο σε κίνηση, και μετά κενό στο μελάνι που το μοντέλο δεν έγραψε
     if (prevG >= 0 && g !== prevG && /[a-h]/.test(ch.ch) && /[KQRBN]/.test(last()) && /[!?+#\d]/.test(cells[cells.length - 2]?.s ?? '') && l.glyphs[g].x0 - l.glyphs[prevG].x1 >= 0.15 * l.em) {
       cells.push({ s: ' ', g: -1 });
     }
     cells.push({ s: ch.ch, g });
     prevG = g;
+    if (g >= 0) lastG = g;
   });
   flush(Infinity);
   if (!figs.size) return cells;
