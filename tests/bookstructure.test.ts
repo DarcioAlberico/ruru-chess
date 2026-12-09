@@ -49,6 +49,17 @@ describe('γραμμές και παράγραφοι', () => {
     expect(text('and then 12.', 'Kg2 Rh7')).toBe('and then 12. Kg2 Rh7');
   });
 
+  it('κίνηση κομμένη στην αλλαγή γραμμής σε στήλη με αραιωμένες γραμμές: η παράγραφος συνεχίζει', () => {
+    // (βήμα 21 με μέγεθος 10: πάνω από το όριο της παραγράφου, 15,5)
+    const texts = (a: string, b: string, gap = 21) => toParagraphs([line(600, a), line(600 - gap, b)] as never, {}).map((p) => p.text);
+    expect(texts('17...Rab8 18.Na4 Qb4 19.gxf5 Qxa4 20.hxg', '6 Qxa2 This happened')).toEqual(['17...Rab8 18.Na4 Qb4 19.gxf5 Qxa4 20.hxg6 Qxa2 This happened']);
+    expect(texts('27.g4 Rd3 28.R', 'e4 Rd5 29.a4')).toEqual(['27.g4 Rd3 28.Re4 Rd5 29.a4']);
+    // ολόκληρη κίνηση ή πρόζα στο τέλος της γραμμής, ή κενό πολύ μεγάλο: δύο παράγραφοι
+    expect(texts('19.gxf5 Qxa4 20.hxg6', 'Qxa2 This happened')).toEqual(['19.gxf5 Qxa4 20.hxg6', 'Qxa2 This happened']);
+    expect(texts('this is plan B', 'e4 is the move')).toEqual(['this is plan B', 'e4 is the move']);
+    expect(texts('19.gxf5 Qxa4 20.hxg', '6 Qxa2 This happened', 40)).toEqual(['19.gxf5 Qxa4 20.hxg', '6 Qxa2 This happened']);
+  });
+
   it('κίνηση κομμένη στην αλλαγή γραμμής εκεί όπου αλλάζει το πάχος: όλη με τη συνέχειά της', () => {
     const fontLine = (y: number, text: string, font: string) => ({ page: 1, x: 50, y, size: 10, segs: [{ text, font, x: 50, end: 50 + text.length * 5 }] });
     const [p] = toParagraphs([fontLine(600, '14.Bf1 Bxf1 15.R', 'f1'), fontLine(588, 'xf1 c4 and wins', 'f2')] as never, { f1: 'prose', f2: 'main' });
