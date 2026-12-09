@@ -109,15 +109,22 @@ export type StartMode = 'auto' | 'board' | 'start';
 const MOVE_TEXT_RE = /(?:^|[\s(.…])(?:[KQRBNΡΒΠΑΙ♔-♟\uE000-\uE0FF\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
 const FIRST_NUM_MOVE_RE = /(?:^|[\s(])(\d+)(\.{1,3})\s*(?:[KQRBNΡΒΠΑΙ♔-♟\uE000-\uE0FF\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
 
-const TABLE_MOVE_RE = /^(?:[\uE000-\uE0FF\uF100-\uF1FFKQRBNΡΒΠΑΙ♔-♟]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBNΒΠΑΙ\uE000-\uE0FF\uF100-\uF1FF])?|O-O(?:-O)?|0-0(?:-0)?)[+#!?]*$/;
+const TABLE_CASTLE_RE = /^([Oo0])[-–—−]?([Oo0])(?:[-–—−]?([Oo0]))?([+#!?]*)$/;
+const TABLE_MOVE_RE = /^(?:[\uE000-\uE0FF\uF100-\uF1FFKQRBNΡΒΠΑΙ♔-♟]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBNΒΠΑΙ\uE000-\uE0FF\uF100-\uF1FF])?|O-O(?:-O)?)[+#!?]*$/;
 const TABLE_RESULT_RE = /^(?:1-0|0-1|1\/2-1\/2|½-½|\*)$/;
 const TABLE_NOISE_RE = /^(?:\d{1,2}:\d{2}(?:\.\d+)?|[+-]\d+(?:\.\d+)?)$/;
+
+function normalizeTableMove(tok: string): string | null {
+  const m = TABLE_CASTLE_RE.exec(tok);
+  if (m) return `${m[3] ? 'O-O-O' : 'O-O'}${m[4]}`;
+  return TABLE_MOVE_RE.test(tok) ? tok : null;
+}
 
 /**
  * Μετατρέπει πίνακα κινήσεων 2 στηλών χωρίς τελείες (π.χ. Lichess / Chess.com / live broadcast:
  * `1 e4 e6`, `Nf3 a6`, `3 d3 b5`) σε αριθμημένη ροή (`1. e4 e6 2. Nf3 a6 3. d3 b5 ...`) ώστε να
  * την αναλύσει κανονικά το `parseBook`. Χρησιμοποιείται μόνο ως fallback στο Snip όταν το κανονικό
- * parse δεν βρει καμία κίνηση, άρα δεν επηρεάζει καθόλου βιβλία PDF/EPUB.
+ * parse δεν βρει όλες τις κινήσεις, άρα δεν επηρεάζει καθόλου βιβλία PDF/EPUB.
  */
 export function normalizeMoveTable(paragraphs: BookParagraph[]): BookParagraph[] | null {
   const leadingDiagrams: BookParagraph[] = [];
@@ -133,7 +140,10 @@ export function normalizeMoveTable(paragraphs: BookParagraph[]): BookParagraph[]
       if (!matchedRows) leadingDiagrams.push(p);
       continue;
     }
-    const raw = p.text.trim();
+    const raw = p.text
+      .trim()
+      // ροκέ με κενά γύρω από την παύλα (π.χ. «O - O» ή «0 - 0 - 0»)
+      .replace(/\b([Oo0])\s*[-–—−]\s*([Oo0])(?:\s*[-–—−]\s*([Oo0]))?(?=$|[\s+#!?])/g, (_m, _a, _b, c) => (c ? 'O-O-O' : 'O-O'));
     if (!raw) continue;
     const toks = raw
       .split(/\s+/)
@@ -163,8 +173,9 @@ export function normalizeMoveTable(paragraphs: BookParagraph[]): BookParagraph[]
       i = 1;
     }
 
-    const moves = toks.slice(i);
-    if (moves.length >= 1 && moves.length <= 2 && moves.every((t) => TABLE_MOVE_RE.test(t))) {
+    const rawMoves = toks.slice(i);
+    const moves = rawMoves.length >= 1 && rawMoves.length <= 2 ? rawMoves.map(normalizeTableMove) : null;
+    if (moves && moves.every((m): m is string => m !== null)) {
       if (!matchedRows) firstPage = p.page || 1;
       if (blackOnly && moves.length === 1) {
         parts.push(`${nextNum}... ${moves[0]}`);

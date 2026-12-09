@@ -61,6 +61,18 @@ describe('normalizeMoveTable & Lichess/Chess.com screen snip fallback', () => {
     expect(writeGame(parsed.res.games[0])).toContain('3. Bb5 a6 4. Ba4 Nf6');
   });
 
+  it('handles OCR castling variants (O-0, 0-O, unicode dash, spaces around dash)', () => {
+    const lines = ['1 e4 e6', '2 Nf3 a6', '3 d3 b5', '4 Be2 Bb7', '5 O-0 Nf6', '6 a3 d5'];
+    const parsed = resolveStartParse(lines.map(para), null, { title: 'Castle', author: '' });
+    expect(parsed.score.plies).toBe(12);
+    expect(writeGame(parsed.res.games[0])).toContain('5. O-O Nf6 6. a3 d5');
+
+    const lines2 = ['1 e4 e6', '2 Nf3 a6', '3 d3 b5', '4 Be2 Bb7', '5 0 - O Nf6', '6 a3 d5'];
+    const parsed2 = resolveStartParse(lines2.map(para), null, { title: 'Castle2', author: '' });
+    expect(parsed2.score.plies).toBe(12);
+    expect(writeGame(parsed2.res.games[0])).toContain('5. O-O Nf6 6. a3 d5');
+  });
+
   it('returns null for ordinary prose', () => {
     expect(normalizeMoveTable([para('White stands slightly better here.'), para('Black should castle soon.')])).toBeNull();
   });
