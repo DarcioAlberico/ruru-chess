@@ -120,6 +120,67 @@ function base64ToPngBlob(b64: string): Blob {
   return new Blob([bytes], { type: 'image/png' });
 }
 
+/**
+ * Προετοιμασία αποκόμματος οθόνης για OCR κινήσεων:
+ * - Μεγέθυνση 2x όταν η ανάλυση οθόνης είναι χαμηλή (96-144 DPI) για καθαρά μικρά γράμματα.
+ * - Αυτόματη αντιστροφή (dark mode -> μαύρα γράμματα σε λευκό φόντο) όταν η μέση φωτεινότητα είναι χαμηλή.
+ * - Μικρό λευκό περιθώριο γύρω-γύρω ώστε το OCR να μην κόβει γράμματα στην άκρη.
+ */
+async function prepareSnipForOcr(snip: CapturedSnip): Promise<{ png: string; dpi: number }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('image decode failed'));
+    el.src = `data:image/png;base64,${snip.png}`;
+  });
+  const srcW = img.naturalWidth || snip.width;
+  const srcH = img.naturalHeight || snip.height;
+  const scale = snip.dpi < 240 && Math.max(srcW, srcH) <= 1300 ? 2 : 1;
+  const drawW = Math.round(srcW * scale);
+  const drawH = Math.round(srcH * scale);
+  const pad = 24;
+  const canvas = document.createElement('canvas');
+  canvas.width = drawW + pad * 2;
+  canvas.height = drawH + pad * 2;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { png: snip.png, dpi: snip.dpi };
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, pad, pad, drawW, drawH);
+
+  // έλεγχος φωτεινότητας στην περιοχή της εικόνας (εκτός περιθωρίου)
+  const imgData = ctx.getImageData(pad, pad, drawW, drawH);
+  const d = imgData.data;
+  let lumSum = 0;
+  let count = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    count++;
+  }
+  const avgLum = count > 0 ? lumSum / count : 255;
+  if (avgLum < 120) {
+    // dark mode (π.χ. Lichess / Chess.com / YouTube dark): invert + ελαφρύ contrast stretch για OCR
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 255 - (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+      const stretched = Math.max(0, Math.min(255, Math.round((g - 35) * 1.25)));
+      d[i] = stretched;
+      d[i + 1] = stretched;
+      d[i + 2] = stretched;
+    }
+    ctx.putImageData(imgData, pad, pad);
+  }
+
+  const outUrl = canvas.toDataURL('image/png');
+  const comma = outUrl.indexOf(',');
+  if (comma < 0) return { png: snip.png, dpi: snip.dpi };
+  return {
+    png: outUrl.slice(comma + 1),
+    dpi: Math.min(360, Math.round(snip.dpi * scale)),
+  };
+}
+
 const withTurn = (fen: string, turn: 'w' | 'b') => fen.split(' ').map((p, i) => (i === 1 ? turn : p)).join(' ');
 
 function snipErrorText(code: string): string {
@@ -348,10 +409,11 @@ export function ScreenSnipHost() {
     setMovesBusy({ status: 'upload', page: 0, pages: snips.length });
     try {
       const mode = hasBoard ? startMode : 'start';
+      const prepared = await Promise.all(snips.map((s) => prepareSnipForOcr(s).catch(() => ({ png: s.png, dpi: s.dpi }))));
       const body = {
         id,
         name: 'ScreenSnip',
-        snips: snips.map((s, idx) => ({ page: idx + 1, png: s.png, dpi: s.dpi })),
+        snips: prepared.map((s, idx) => ({ page: idx + 1, png: s.png, dpi: s.dpi })),
         startMode: mode,
         ...(mode !== 'start' && currentBoardFen ? { startFen: currentBoardFen } : {}),
         ...(movesOnly ? { movesOnly: true } : {}),
