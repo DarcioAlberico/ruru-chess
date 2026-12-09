@@ -315,6 +315,19 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/1\. Nc7\+ \$1 Kc4 2\. Ne8/);
   });
 
+  it('και σε ψηφιακό κείμενο: κίνηση της πρόζας πριν από τη λύση της επόμενης παραγράφου μένει κείμενο («The threat is e5.», «1.Bb5!»)', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const lead = [heading('Chapter 1'), para('1.e4 e5 2.f3', true)];
+    const threat: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1b1r1k1/ppp3pp/2n1pq2/3p4/3P4/2PB1N2/PP2QPPP/R3K2R' } };
+    const res = parseBook([...lead, threat, para('White to move'), para('The threat is e5. White must stop it.'), para('1.Bb5! The right way.'), para('1.Ne5!? also stops e5.')], opts);
+    expect(res.pgn).toMatch(/\[FEN "r1b1r1k1\/ppp3pp\/2n1pq2\/3p4\/3P4\/2PB1N2\/PP2QPPP\/R3K2R w[^\]]*\][^[]*1\. Bb5 \$1/);
+    expect(res.pgn).not.toMatch(/1\.\.\. e5/);
+    // (αλλιώς η πρώτη κίνηση της λύσης χανόταν: «1...Nef4» από τη θέση, και το «1.Rb5!» γινόταν σχόλιο)
+    const plan: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '4r1k1/pp1q1rpp/4n1n1/4p2N/P1RpP1Q1/B2P3P/5PP1/1R4K1' } };
+    const res2 = parseBook([...lead, plan, para('White to move'), para('Black would like to play Nef4 or Rc8.'), para('1.Rb5! Aiming at Rd5.'), para('1...Nef4 2.Nxf4 Qxg4 3.hxg4 Nxf4 4.Rxe5!')], opts);
+    expect(res2.pgn).toMatch(/1\. Rb5 \$1 \{[^}]*\}\s+1\.\.\. Nef4\s+2\. Nxf4\s+Qxg4\s+3\. hxg4\s+Nxf4\s+4\. Rxe5 \$1/);
+  });
+
   it('η πρώτη κίνηση με αριθμό ορίζει τη θέση και όταν είναι στην επόμενη παράγραφο («weakness on b3…», «19...d4!»)', () => {
     const ex: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '5rk1/pb2q1pp/1r1bpn2/2ppNp2/2P5/PP2P1P1/1BQ2PBP/2R2RK1', turn: null } };
     // (σύμβολο κομματιού από εικόνα κάπου στο βιβλίο: κείμενο από τον αναγνώστη εικόνας)
