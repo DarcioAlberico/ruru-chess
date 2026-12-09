@@ -169,6 +169,13 @@ describe('κείμενο από τον αναγνώστη εικόνας: κολ
     expect(mainLine(parse(para(`1.e4e52.${N}f3${N}c63.${B}b5a6 4.${B}a4${N}f6`, true)))).toMatch(/1\. e4 e5 2\. Nf3 Nc6 3\. Bb5 a6 4\. Ba4 Nf6/);
   });
 
+  it('προαγωγή κολλημένη στην απάντηση ή στον αριθμό της επόμενης κίνησης («17.h8=♕b1=♕ 18.♕a8+», «a1=♕4.♔c2#»)', () => {
+    const Q = '';
+    // (ο αναγνώστης δεν έγραψε το κενό μετά από το σύμβολο της προαγωγής και η γραμμή σταματούσε στην προαγωγή)
+    expect(mainLine(parse(para(`1.e4 d5 2.exd5 c6 3.dxc6 ${N}f6 4.cxb7 ${N}bd7 5.bxa8=${Q}e5 6.${Q}xa7 ${B}b4`, true)))).toMatch(/5\. bxa8=Q e5 6\. Qxa7 Bb4/);
+    expect(mainLine(parse(para(`1.e4 d5 2.Nc3 dxe4 3.d3 exd3 4.Be3 dxc2 5.Qd2 c1=${Q}+6.Qxc1 e5`, true)))).toMatch(/5\. Qd2 c1=Q\+ 6\. Qxc1 e5/);
+  });
+
   it('ιδεόγραμμα πριν από τετράγωνο είναι σύμβολο κομματιού, μετά από κίνηση σύμβολο αξιολόγησης', () => {
     const g = parse(para(`1.e4 e5 2.${N}f3 ${N}c6 3.盒c4 ${N}f6 4.d3 d5!干`, true));
     expect(mainLine(g)).toMatch(/3\. Bc4 Nf6 4\. d3 d5/);
