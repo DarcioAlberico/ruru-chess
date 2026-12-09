@@ -379,6 +379,31 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/\[FEN "r1bqk1nr\/pppp1ppp\/2n5\/2b1p3\/2B1P3\/5N2\/PPPP1PPP\/RNBQK2R w[^\]]*\]\s+4\. c3 Nf6 5\. d4 exd4 6\. cxd4 Bb4\+/);
   });
 
+  it('παράκαμψη που δεν τελείωσε ως την επόμενη επικεφαλίδα ενότητας τελειώνει εκεί: το διάγραμμα της νέας ενότητας ανοίγει τη δική του', () => {
+    // η βαριάντα του πρώτου διαγράμματος πάει σε απόσπασμα, και το «6.Re1 b5» παίζεται κι εκεί: η παρτίδα της ενότητας a)
+    // δεν ξαναπιάνεται πριν από την επικεφαλίδα b). Η ενότητα b) ξαναρχίζει από το 1.e4, και μετά τη βαριάντα του δικού
+    // της διαγράμματος η κύρια γραμμή της συνεχίζει με «7.c3 O-O 8.Nbd2»
+    const diag = (placement: string, id: number): BookParagraph => ({ ...img, diagram: { ...img.diagram!, placement, turn: null, id } });
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        heading('a) 5.O-O'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7', true),
+        diag('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1', 1), // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.O-O Nf6
+        para('The Italian set-up 3.Bc4 Bc5 4.O-O Nf6 is different.'),
+        para('6.Re1 b5', true),
+        heading('b) 5.d3'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.d3 b5 6.Bb3 Be7', true),
+        diag('rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR', 2), // 1.d4 d5 2.c4 e6
+        para('3.Nc3 Nf6 4.Bg5 Be7 is a different opening.'),
+        para('7.c3 O-O 8.Nbd2', true),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const b = games(res.pgn).find((g) => g.includes('[Black "b) 5.d3"]') && !g.includes('[FEN '));
+    expect(moves(b ?? '')).toMatch(/6\. Bb3 Be7 7\. c3 O-O 8\. Nbd2/);
+  });
+
   it('θέση «W/B»: η γραμμή «If Black is to move… 1...» γίνεται δεύτερη παρτίδα από την ίδια θέση', () => {
     const wb: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'n7/P7/2K5/8/3k4/8/8/8', turn: null } };
     const text = para('With White to move, Black is too late: 1.Kb7! Kc5 2.Kxa8! Kc6 3.Kb8. If Black is to move, he draws: 1...Ke5! 2.Kb7 Kd6! 3.Kxa8 Kc7! stalemate.');

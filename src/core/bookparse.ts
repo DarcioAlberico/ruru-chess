@@ -5367,6 +5367,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
           restore(suspended);
           numberedRun = false;
         }
+        // (το ίδιο με παράκαμψη διαγράμματος που δεν τελείωσε ως εδώ: η αναζήτηση της επιστροφής σταματά στην
+        // επικεφαλίδα, `mainResumes`, και η ενότητα είναι νέα παρτίδα. Αλλιώς η παρτίδα έμενε «σε αναμονή»: κίνηση της
+        // νέας ενότητας που χωρούσε στη γραμμή της γύριζε εκεί, και το επόμενο διάγραμμα δεν άνοιγε δική του παράκαμψη)
+        if (detour && suspended) finalize();
         start(chapterName(), index && lastHeading ? lastHeading : text, true);
         if (!index) {
           lastHeading = text;
