@@ -1871,6 +1871,38 @@ function topLevelFont(lines: Line[], roles: Record<string, FontRole>): void {
  * Γραμμές σε παραγράφους: νέα παράγραφος όταν το κενό από την προηγούμενη γραμμή είναι μεγάλο, όταν αλλάζει
  * η εσοχή, σε επικεφαλίδες και λεζάντες· έξω μένουν οι αριθμοί σελίδων και οι επαναλαμβανόμενες κεφαλίδες.
  */
+/**
+ * Το βήμα των γραμμών κειμένου στις σελίδες από εικόνα: η πιο συχνή απόσταση δύο διαδοχικών γραμμών της ίδιας σελίδας
+ * (σε βήματα του 2% του `base`, μαζί με τα δύο διπλανά), και από αυτές όσες απέχουν ως 4% η διάμεσος. 0 όταν οι
+ * αποστάσεις είναι λιγότερες από 40.
+ */
+export function scanPitch(lines: Line[], base: number): number {
+  const scanned = (l: Line) => !l.diagram && l.segs.length > 0 && l.segs.every((s) => s.font.startsWith('ocr'));
+  const gaps: number[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const a = lines[i - 1];
+    const b = lines[i];
+    if (a.page !== b.page || !scanned(a) || !scanned(b)) continue;
+    const g = a.y - b.y;
+    if (g >= 0.9 * base && g <= 2.5 * base) gaps.push(g);
+  }
+  if (gaps.length < 40) return 0;
+  const bin = 0.02 * base;
+  const count = new Map<number, number>();
+  for (const g of gaps) count.set(Math.round(g / bin), (count.get(Math.round(g / bin)) ?? 0) + 1);
+  let best = 0;
+  let most = -1;
+  for (const k of count.keys()) {
+    const n = (count.get(k - 1) ?? 0) + count.get(k)! + (count.get(k + 1) ?? 0);
+    if (n > most || (n === most && k < best)) {
+      most = n;
+      best = k;
+    }
+  }
+  const near = gaps.filter((g) => Math.abs(g - best * bin) <= 0.04 * best * bin).sort((p, q) => p - q);
+  return near[near.length >> 1];
+}
+
 export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Paragraph[] {
   if (!lines.length) return [];
   const all = lines;
@@ -1948,6 +1980,15 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
   // τουλάχιστον. Μόνο σε σελίδες από εικόνα (στα ψηφιακά αρκούν οι κανόνες πιο πάνω)· τα σύμβολα κομματιών όλα ίδια,
   // γιατί η ομάδα σχήματος του ίδιου κομματιού αλλάζει από σελίδα σε σελίδα.
   const scannedLine = (l: Line) => l.segs.every((s) => s.font.startsWith('ocr'));
+  // το κενό που αρχίζει παράγραφο: 1,55 φορές το μέγεθος των γραμμάτων. Σε σελίδες από εικόνα μένει ανάμεσα σε 1,08
+  // και 1,25 φορές το βήμα των γραμμών του βιβλίου, γιατί το μέγεθος που μετριέται εκεί δεν λέει πόσο αραιές είναι:
+  // σε βιβλίο με βήμα 1,53 φορές το μέγεθος, οι γραμμές μιας παραγράφου (κενό 15,8 ή 16,0 με όριο 16,0) χωρίζονταν
+  // στην τύχη, και σε βιβλίο με βήμα 1,19 φορές οι παράγραφοι (κενό 23,2 με όριο 23,25) δεν χώριζαν
+  const pitch = scanPitch(lines, base);
+  const paraGap = (l: Line, prev: Line | null) => {
+    const limit = 1.55 * Math.max(base, prev?.size ?? base);
+    return pitch > 0 && prev !== null && scannedLine(prev) && scannedLine(l) ? Math.min(Math.max(limit, 1.08 * pitch), 1.25 * pitch) : limit;
+  };
   const topKey = (l: Line) => textOf(l).replace(/[-]/g, '').replace(/\s+/g, '');
   const topPages = new Map<string, Set<number>>();
   for (const l of lines) {
@@ -2185,7 +2226,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       caption ||
       cur.heading ||
       cur.caption ||
-      (gap > 1.55 * Math.max(base, prev?.size ?? base) && !carry) ||
+      (gap > paraGap(l, prev) && !carry) ||
       (prev !== null && prev.page !== l.page && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)\s/.test(t)) ||
       (Math.abs(indent - cur.indent) > 4 && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)/.test(t)));
     const runs = runsHere;
