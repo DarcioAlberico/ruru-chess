@@ -105,6 +105,28 @@ describe('figurines: γλύφοι και στοίχιση', () => {
     expect(glyphsOf({ w: 60, h: H, px: new Uint8Array(60 * H).fill(250) }, 44).glyphs).toHaveLength(0);
   });
 
+  it('`baseEm`: το μέγεθος των γραμμάτων από τους γλύφους στη γραμμή βάσης, χωρίς τις παρενθέσεις («2.♔f3 (2.♔g2 g4)»)', () => {
+    // γράμματα 28, τρία σύμβολα βασιλιά 34 (με τον σταυρό), δύο παρενθέσεις 36 που κατεβαίνουν 8 κάτω από τη γραμμή βάσης
+    const w = 340;
+    const c: Gray = { w, h: H, px: new Uint8Array(w * H).fill(255) };
+    let x = 4;
+    const shape = (gw: number, gh: number, below: number, solid: boolean) => {
+      const y0 = BASE + below - gh + 1;
+      for (let dy = 0; dy < gh; dy++) for (let dx = 0; dx < gw; dx++) if (solid || dx < 3 || dx >= gw - 3 || dy < 3 || dy >= gh - 3) c.px[(y0 + dy) * w + x + dx] = 0;
+      x += gw + 4;
+    };
+    const letters = (n: number) => {
+      for (let i = 0; i < n; i++) shape(12, 28, 0, false);
+    };
+    const king = () => shape(28, 34, 0, true);
+    const paren = () => shape(4, 36, 8, true);
+    letters(1), king(), letters(5), king(), letters(2), paren(), letters(1), king(), letters(4), paren();
+    const { glyphs, em, baseEm } = glyphsOf(c, 60);
+    expect(glyphs).toHaveLength(18);
+    expect(em).toBeCloseTo(1.25 * 36, 5);
+    expect(baseEm).toBeCloseTo(1.25 * 34, 5);
+  });
+
   it('το σύμβολο που το μοντέλο παρέλειψε μένει χωρίς χαρακτήρα και γίνεται υποψήφιος-σπόρος', () => {
     const { l, cands } = moveLine('knight', null);
     expect(Array.from(l.assign)).toEqual([0, 1, 3, 4, -1, 5, 6]);

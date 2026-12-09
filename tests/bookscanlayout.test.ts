@@ -318,6 +318,22 @@ describe('ppBodyPt / ppSizes: σταθερό μέγεθος σε αραιές σ
     expect(sz.em[3]).toBeCloseTo(21.6, 5); // λεζάντα (≥ 0,78·body) γίνεται snap
   });
 
+  it('γραμμή που μεγαλώνει μόνο από τις παρενθέσεις (μέγεθος χωρίς αυτές στο `baseEms`) γίνεται snap στο body· επικεφαλίδα όχι', () => {
+    // 10 γραμμές των 50px· «1.♔f2?? h4! 2.♔f3 (2.♔g2 g4) 2...h3» 65px (1,3·body) με τις παρενθέσεις, 60px χωρίς αυτές·
+    // επικεφαλίδα 65px χωρίς παρενθέσεις
+    const lines = [
+      ...Array.from({ length: 10 }, (_, i) => ({ em: 50, text: `Normal body line ${i}` })),
+      { em: 65, text: '1.Kf2?? h4! 2.Kf3 (2.Kg2 g4) 2...h3' },
+      { em: 65, text: 'Queen versus Pawns' },
+    ];
+    const sz = ppSizes({ ...heldPage(1, 2000, lines), baseEms: [...lines.slice(0, 10).map((l) => l.em), 60, 65] }, 20);
+    expect(sz.body).toBe(50);
+    expect(sz.em[10]).toBe(50);
+    expect(sz.em[11]).toBe(65);
+    // (χωρίς `baseEms`, όπως πριν)
+    expect(ppSizes(heldPage(1, 2000, lines), 20).em[10]).toBe(65);
+  });
+
   it('labelsFromImage: σελίδα OCR όπου όλες οι λέξεις καταναλώθηκαν από annotateDiagrams μένει scanned (δεν σβήνονται οι ετικέτες), ενώ ψηφιακή σελίδα όχι', () => {
     const diagLine = (page: number, id: number, label: string) => ({
       page,
