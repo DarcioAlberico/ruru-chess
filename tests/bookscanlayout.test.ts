@@ -2,7 +2,7 @@
 // σελίδες με ζώνες (κείμενο σε όλο το πλάτος ανάμεσα σε ζώνες δύο στηλών), κεφαλίδες σελίδας με κείμενο που αλλάζει,
 // και τα βιβλία με μία κίνηση ανά γραμμή («3 … f5»), όπου η κύρια γραμμή σώζεται από τη θέση των κινήσεων.
 import { describe, expect, it } from 'vitest';
-import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
 import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
@@ -822,5 +822,41 @@ describe('σελίδες από εικόνα: το ύψος κάθε γραμμ�
     expect(ys(held([200, 238, 276]))).toEqual([700, 681, 662]);
     // χωρίς τη γραμμή βάσης, η διάμεσος του κάτω άκρου των λέξεων: η γραμμή των κινήσεων κατέβαινε 4 σημεία (κενά 23 και 15)
     expect(ys(held())).toEqual([700, 677, 662]);
+  });
+});
+
+describe('σελίδες από εικόνα: το κενό της παραγράφου μετριέται και από το βήμα των γραμμών του βιβλίου', () => {
+  const ROLES = { ocr: 'prose', f1: 'prose' } as const;
+  /** τρεις σελίδες των 16 γραμμών: βήμα `pitch` ± `jitter` εναλλάξ, κενό `para` μετά την 8η (δύο παράγραφοι ανά σελίδα) */
+  const book = (pitch: number, jitter: number, para: number, size: number, font = 'ocr') => {
+    const out: Array<ReturnType<typeof row>> = [];
+    for (let p = 1; p <= 3; p++) {
+      let y = 700;
+      for (let i = 0; i < 16; i++) {
+        out.push({ ...row(p, y, [seg(`Line ${p}.${i} of the text${i === 7 || i === 15 ? '.' : ''}`, 50, font)]), size });
+        y -= i === 7 ? para : pitch + (i % 2 ? jitter : -jitter);
+      }
+    }
+    return out;
+  };
+  const texts = (lines: Array<ReturnType<typeof row>>) => toParagraphs(lines as never, ROLES as never).map((p) => p.text);
+
+  it('`scanPitch`: η πιο συχνή απόσταση δύο διαδοχικών γραμμών της σελίδας· 0 με λιγότερες από 40 ή σε ψηφιακές σελίδες', () => {
+    expect(scanPitch(book(15.9, 0.1, 23.8, 10) as never, 10)).toBeCloseTo(15.8, 5);
+    expect(scanPitch(book(15.9, 0.1, 23.8, 10).slice(0, 32) as never, 10)).toBe(0);
+    expect(scanPitch(book(15.9, 0.1, 23.8, 10, 'f1') as never, 10)).toBe(0);
+  });
+
+  it('αραιές γραμμές (βήμα 1,59 φορές το μέγεθος, όριο 1,55): οι γραμμές μιας παραγράφου δεν χωρίζουν', () => {
+    const out = texts(book(15.9, 0.1, 23.8, 10));
+    expect(out).toHaveLength(6);
+    expect(out[0]).toBe(Array.from({ length: 8 }, (_, i) => `Line 1.${i} of the text${i === 7 ? '.' : ''}`).join(' '));
+    // (στις ψηφιακές σελίδες όπως πριν: κάθε γραμμή μόνη της)
+    expect(texts(book(15.9, 0.1, 23.8, 10, 'f1'))).toHaveLength(48);
+  });
+
+  it('πυκνές γραμμές (βήμα 1,19 φορές το μέγεθος): παράγραφος με κενό λίγο κάτω από 1,55 φορές το μέγεθος χωρίζει', () => {
+    expect(texts(book(17.8, 0.3, 23.2, 15))).toHaveLength(6);
+    expect(texts(book(17.8, 0.3, 23.2, 15, 'f1'))).toHaveLength(3);
   });
 });
