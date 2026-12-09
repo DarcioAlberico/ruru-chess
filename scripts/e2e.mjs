@@ -284,6 +284,7 @@ async function main() {
     animationMs: 0,
     onlineLookups: false,
     watchLive: false,
+    updateCheck: false,
     ui: { windows: 'tabs', guide: { off: true }, library: { welcomeOff: true }, releaseNotesOff: true },
   });
   const launched = await launchBrowser();

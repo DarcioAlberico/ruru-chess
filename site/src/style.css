@@ -1796,7 +1796,7 @@ code {
   font-weight: 500;
 }
 
-.compare-table td.col-hl {
+.compare-table .col-hl-in {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1808,6 +1808,16 @@ code {
   flex: none;
   margin-top: 3px;
   color: var(--green);
+}
+
+.compare-table-wide {
+  min-width: 780px;
+  font-size: 13.5px;
+}
+
+.compare-table-wide th,
+.compare-table-wide td {
+  padding: 12px 14px;
 }
 
 .guide-cta {

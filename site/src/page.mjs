@@ -117,6 +117,8 @@ export function render(lang, t, c, icon) {
               `${c.site}assets/img/analysis-${lang}.webp`,
               `${c.site}assets/img/share-${lang}.webp`,
               `${c.site}assets/img/book-${lang}.webp`,
+              `${c.site}assets/img/blunder-${lang}.webp`,
+              `${c.site}assets/img/otb-${lang}.webp`,
               `${c.site}assets/img/prep-${lang}.webp`,
               `${c.site}assets/img/tactics-${lang}.webp`,
             ],
@@ -952,23 +954,27 @@ ${THEME_INIT}
   </section>
 
   <section class="band band-warm" id="comparison">
-    <div class="wrap wrap-narrow">
+    <div class="wrap${p.compareCols.length > 3 ? '' : ' wrap-narrow'}">
       <header class="ch-head ch-head-tight">
         <p class="ch-eyebrow">${p.compareEyebrow}</p>
         <h2>${p.compareTitle}</h2>
       </header>
       <div class="compare-wrap">
-        <table class="compare-table">
+        <table class="compare-table${p.compareCols.length > 3 ? ' compare-table-wide' : ''}">
           <thead>
-            <tr>${p.compareCols.map((col, idx) => `<th${idx === 2 ? ' class="col-hl"' : ''}>${col}</th>`).join('')}</tr>
+            <tr>${p.compareCols.map((col, idx) => `<th${idx === p.compareCols.length - 1 ? ' class="col-hl"' : ''}>${col}</th>`).join('')}</tr>
           </thead>
           <tbody>
             ${p.compareRows
               .map(
                 (row) => `<tr>
-              <td><strong>${row[0]}</strong></td>
-              <td class="muted">${row[1]}</td>
-              <td class="col-hl">${icon('check')}<span>${row[2]}</span></td>
+              ${row
+                .map((cell, idx) => {
+                  if (idx === 0) return `<td><strong>${cell}</strong></td>`;
+                  if (idx === row.length - 1) return `<td class="col-hl"><div class="col-hl-in">${icon('check')}<span>${cell}</span></div></td>`;
+                  return `<td class="muted">${cell}</td>`;
+                })
+                .join('\n              ')}
             </tr>`,
               )
               .join('\n            ')}

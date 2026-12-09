@@ -74,6 +74,12 @@ export default {
           alt: 'Ruru Chess Prepare for opponent view displaying FIDE statistics and an opening repertoire tree',
         },
         {
+          id: 'otb',
+          label: 'OTB tournaments',
+          caption: 'Browse live OTB tournaments with your personal entry fee, early-bird deadlines, Offers for me, 79 currencies, .ics export, and Chess-Results .xlsx scouting.',
+          alt: 'OTB Tournaments tab in Ruru Chess showing live events, personal entry fees, currency conversion, and tournament sections',
+        },
+        {
           id: 'friends',
           label: 'Friends & teams',
           caption: 'Permanent friends list, study teams, live presence, direct PGN file import in chat, and one-click team invites to shared analysis or games.',
@@ -95,15 +101,15 @@ export default {
       tabs: [
         {
           id: 'blunder',
-          label: 'Blunder check',
-          heading: 'Find the turning points in seconds',
-          text: 'Run a full-game analysis on any tournament or online game. Stockfish checks every move, highlights inaccuracies, mistakes and blunders, shows the stronger continuation, and plots the evaluation curve.',
+          label: 'Game Review & Coach',
+          heading: 'Offline Full Game Review with Ruru Coach',
+          text: 'Run two-pass parallel Stockfish analysis locally in seconds. Ruru Coach explains mistakes with board-verified lines (no LLM hallucinations), marks quality badges and arrows on the board, plots accuracy per phase, and lets you practise your own mistakes.',
           points: [
-            'One-click blunder check with ?!, ?, ?? marks',
-            'Accuracy and average centipawn loss for both sides',
-            'Infinite multi-PV analysis with arrows and a second engine',
+            'Two-pass parallel Stockfish review with board quality badges (including only-move) and arrows',
+            'Deterministic Ruru Coach explanations checked on the board, plus Game Story and accuracy per phase',
+            'One-click "Practise my mistakes" to replay your critical moments offline',
           ],
-          alt: 'Full game blunder check in Ruru Chess with evaluation graph and annotated moves',
+          alt: 'Full Game Review and Ruru Coach in Ruru Chess showing Kasparov vs Topalov with blunder badge, board arrows, Coach card, and evaluation graph',
         },
         {
           id: 'annotate',
@@ -466,6 +472,12 @@ export default {
           alt: 'Προετοιμασία αντιπάλου στο Ruru Chess με στατιστικά FIDE και δέντρο ανοιγμάτων',
         },
         {
+          id: 'otb',
+          label: 'Τουρνουά OTB',
+          caption: 'Ζωντανός κατάλογος τουρνουά OTB με το δικό σου παράβολο, early-bird προθεσμίες, «Προσφορές για μένα», 79 νομίσματα, εξαγωγή .ics και scouting από Chess-Results .xlsx.',
+          alt: 'Καρτέλα Τουρνουά OTB στο Ruru Chess με ζωντανά τουρνουά, προσωπικά παράβολα, μετατροπή νομισμάτων και ομίλους',
+        },
+        {
           id: 'friends',
           label: 'Φίλοι & ομάδες',
           caption: 'Μόνιμη λίστα φίλων, ομάδες μελέτης, ποιος είναι online, απευθείας εισαγωγή αρχείων PGN μέσα από το chat και προσκλήσεις με ένα κλικ.',
@@ -487,15 +499,15 @@ export default {
       tabs: [
         {
           id: 'blunder',
-          label: 'Έλεγχος λαθών',
-          heading: 'Βρες τις κρίσιμες στιγμές σε δευτερόλεπτα',
-          text: 'Τρέξε πλήρη ανάλυση σε οποιαδήποτε παρτίδα τουρνουά ή online. Το Stockfish ελέγχει κάθε κίνηση, σημειώνει ανακρίβειες, λάθη και χοντρά λάθη, δείχνει την καλύτερη συνέχεια και σχεδιάζει το γράφημα αξιολόγησης.',
+          label: 'Πλήρης ανάλυση & Coach',
+          heading: 'Πλήρης ανάλυση παρτίδας offline με τον Ruru Coach',
+          text: 'Τρέξε παράλληλη ανάλυση Stockfish δύο περασμάτων τοπικά σε δευτερόλεπτα. Ο Ruru Coach εξηγεί τα λάθη με ελεγμένες κινήσεις στη σκακιέρα (χωρίς LLM), βάζει σήματα ποιότητας και βέλη, δείχνει ακρίβεια ανά φάση και σου επιτρέπει εξάσκηση στα δικά σου λάθη.',
           points: [
-            'Έλεγχος λαθών σε όλη την παρτίδα με ένα κλικ (?!, ?, ??)',
-            'Ακρίβεια και μέση απώλεια για κάθε παίκτη',
-            'Άπειρη ανάλυση σε πολλές γραμμές με βέλη και δεύτερη μηχανή',
+            'Παράλληλη ανάλυση Stockfish με σήματα ποιότητας (μαζί με μοναδική κίνηση) και βέλη στη σκακιέρα',
+            'Εξηγήσεις Ruru Coach ελεγμένες στη σκακιέρα, Ιστορία Παρτίδας και ακρίβεια ανά φάση',
+            'Εξάσκηση στα δικά σου λάθη με ένα κλικ, εντελώς offline',
           ],
-          alt: 'Έλεγχος λαθών στο Ruru Chess με γράφημα αξιολόγησης και σημάδια στις κινήσεις',
+          alt: 'Πλήρης ανάλυση και Ruru Coach στο Ruru Chess με σήμα σοβαρού λάθους, βέλη στη σκακιέρα, κάρτα Προπονητή και γράφημα αξιολόγησης',
         },
         {
           id: 'annotate',
