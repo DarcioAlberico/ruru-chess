@@ -1403,15 +1403,16 @@ class Builder {
    * Συνεχίζει πιο κάτω η κύρια γραμμή από το τέλος της (ή σε ετικετοποιημένο κλάδο προγόνου της, π.χ. «A) 6.Bf4»);
    * Διάγραμμα σε θέση μιας υποβαριάντας που δεν μπήκε στο δέντρο: η βαριάντα πάει σε απόσπασμα και η παρτίδα
    * περιμένει την κύρια γραμμή της («8.c3 d5 … 10.cxd5 ♗f5», διάγραμμα, «11.♕b5 …», και μετά «9.e3»).
+   * Με `diagram`, όχι όταν η κύρια γραμμή που ακολουθεί παίζεται περισσότερο από τη θέση του διαγράμματος.
    */
-  mainResumes(ps: BookParagraph[]): boolean {
+  mainResumes(ps: BookParagraph[], diagram?: { placement: string; turn: 'w' | 'b' | null }): boolean {
     // (μόνο όταν πριν από αυτήν υπάρχουν άλλες κινήσεις, η βαριάντα του διαγράμματος· αλλιώς είναι η πρώτη κίνηση ενός
     // νέου παραδείγματος από τη θέση του διαγράμματος)
     let before = 0;
     let boldSkipped = 0;
     const tipBoard = this.mainTip.fen.split(' ')[0];
     const curBoard = this.cursor.fen.split(' ')[0];
-    for (const p of ps) {
+    for (const [k, p] of ps.entries()) {
       if (p.heading) return false;
       if (p.diagram) {
         if (before > 0 && (p.diagram.placement === tipBoard || p.diagram.placement === curBoard)) return true;
@@ -1428,7 +1429,7 @@ class Builder {
         continue;
       }
       if (t.num === 1 && !t.black) return false;
-      if (before + toks.indexOf(t) > 0 && this.continuesMain(p, true)) return true;
+      if (before + toks.indexOf(t) > 0 && this.continuesMain(p, true)) return !diagram || !this.mainFitsDiagram(ps.slice(k), diagram.placement, diagram.turn);
       // νέα ετικετοποιημένη ενότητα («A1)», «C1)») που δεν δένει στο δέντρο: το κείμενο μπήκε σε άλλο κλάδο, όχι παράκαμψη
       if (first?.k === 'label') return false;
       // μόνο σε ενεργό δέντρο από την αρχή (`!fromImage`), ως 1 έντονη παράγραφος της ίδιας υποβαριάντας πριν την επιστροφή
@@ -1436,6 +1437,44 @@ class Builder {
       before += toks.length;
     }
     return false;
+  }
+
+  /**
+   * Οι έντονες κινήσεις των `ps`, από την πρώτη με αριθμό, παίζονται περισσότερο από τη θέση του διαγράμματος απ' ό,τι
+   * από το τέλος της κύριας γραμμής; Τότε είναι η γραμμή του διαγράμματος και η παρτίδα δεν περιμένει: κείμενο από
+   * εικόνα όπου οι στήλες μπλέκονται, η αρχή μιας σπουδής με μόνο το «7.g4?» μιας βαριάντας, το διάγραμμα μετά το
+   * «6...♔a3» και από κάτω «7.g3!! … 7...♔a4!?» (το 7.g3 παίζεται και στην αρχή της σπουδής, το 7...♔a4 μόνο στο
+   * διάγραμμα). Μόνο όταν η πρώτη τους συνεχίζει το τέλος, όχι ετικετοποιημένο πρόγονο.
+   */
+  private mainFitsDiagram(ps: BookParagraph[], placement: string, turn: 'w' | 'b' | null): boolean {
+    const toks: Array<Extract<Token, { k: 'move' }>> = [];
+    for (const p of ps) {
+      if (p.heading || p.diagram || toks.length >= 8) break;
+      for (const t of upcomingTokens(p, this.bare)) if (t.k === 'move' && t.main && (toks.length || t.num !== null) && toks.length < 8) toks.push(t);
+    }
+    const abs = (t: Extract<Token, { k: 'move' }>) => (t.num === null ? null : (t.num - 1) * 2 + (t.black ? 2 : 1));
+    const end = this.mainTip.ply + this.base;
+    if (!toks.length || abs(toks[0]) !== end + 1) return false;
+    const run = (fen: string, ply: number | null): number => {
+      let pos: Position;
+      try {
+        pos = Position.fromFen(fen);
+      } catch {
+        return 0;
+      }
+      let n = 0;
+      for (const t of toks) {
+        const at = abs(t);
+        if (at !== null && ply !== null && at !== ply + 1) break;
+        const m = sanIn(pos, t.san);
+        if (!m) break;
+        pos.makeMove(m);
+        ply = at ?? (ply === null ? null : ply + 1);
+        n++;
+      }
+      return n;
+    };
+    return run(diagramFen(placement, turn ?? (toks[0].black ? 'b' : 'w')), null) > run(this.mainTip.fen, end);
   }
 
   /** Η πρώτη κίνηση της κύριας γραμμής (έντονα) με αριθμό στην παράγραφο `p` συνεχίζει το τέλος της κύριας γραμμής (ή ετικετοποιημένο πρόγονό της). */
@@ -4866,7 +4905,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
               more.push(q);
               if (!q.diagram && q.text.trim()) textCount++;
             }
-            if (image && !suspended && b.mainResumes(more)) {
+            if (image && !suspended && b.mainResumes(more, d)) {
               flushProbe();
               if (!slots.has(b)) slots.set(b, games.length);
               suspended = { builder: b, gameChapter, chapterNo, chapterTitle, section, intro, introAlone, lastHeading };

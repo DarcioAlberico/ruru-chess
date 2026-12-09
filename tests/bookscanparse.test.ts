@@ -325,6 +325,27 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/19\.\.\. d4 \$1 20\. exd4 Bxg2/);
   });
 
+  it('όχι παράκαμψη όταν η κύρια γραμμή παίζεται περισσότερο από τη θέση του διαγράμματος («7.g3!! … 7...Ka4!? 8.Kc3!»)', () => {
+    // διάγραμμα A, η αρχή της σπουδής, και από κάτω μόνο μια βαριάντα της 7ης κίνησης (στήλες που μπλέχτηκαν)· διάγραμμα B,
+    // η θέση μετά το 6...Ka3, και η κύρια γραμμή του: το 7.g3 παίζεται και στο A, το 7...Ka4 μόνο στο B
+    const start: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '2K5/k7/7p/8/8/8/6P1/8', turn: null, id: 1 } };
+    const after: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '8/8/7p/8/8/k7/2K3P1/8', turn: null, id: 2 } };
+    const runs = [
+      { text: 'The straightforward 1.Kd7? fails. ', main: false },
+      { text: '7.g3!! ', main: true },
+      { text: 'Rather than a hasty 7.g4? Kb4. ', main: false },
+      { text: '7...Ka4!? 8.Kc3!', main: true },
+    ];
+    const text: BookParagraph = { ...para(''), runs, text: runs.map((r) => r.text).join('') };
+    const res = parseBook([heading('Chapter 1'), para('1.e4 e5', true), start, para('Now, if 6...Ka1, then 7.g4? Ka2 8.Kd3 wins.'), after, text], {
+      title: 'T',
+      author: '',
+      trusted: () => true,
+      fixed: () => true,
+    });
+    expect(res.pgn).toMatch(/\[FEN "8\/8\/7p\/8\/8\/k7\/2K3P1\/8 w[^\]]*\][^[]*7\. g3 \$3[^[]*7\.\.\. Ka4 \$5 8\. Kc3 \$1/);
+  });
+
   it('παράκαμψη: η βαριάντα ενός διαγράμματος σε απόσπασμα, και μετά η κύρια γραμμή συνεχίζει την παρτίδα', () => {
     // διάγραμμα: η θέση μετά από 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 (βαριάντα που δεν γράφτηκε), η κύρια γραμμή είναι 3.Bb5
     const side: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', turn: null } };
