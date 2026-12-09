@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Router } from '../src/server/http.ts';
 import { registerWindowHost } from '../src/server/api.ts';
-import { askHost, resolveHostReply, setWindowDelegate, showItem, type FileDialogRequest, type HostMessage } from '../src/server/window.ts';
+import { askHost, hasHostCap, normalizeZoomFactor, resolveHostReply, setHostZoom, setWindowDelegate, showItem, type FileDialogRequest, type HostMessage } from '../src/server/window.ts';
 
 delete process.env.RURU_ELECTRON;
 
@@ -25,6 +25,8 @@ describe('μέσω delegate (χωρίς HTTP)', () => {
   it('χωρίς host: null / false (ο διάλογος του λειτουργικού)', () => {
     expect(askHost(REQ)).toBeNull();
     expect(showItem('/home/u/a.pgn')).toBe(false);
+    expect(setHostZoom(1.25)).toBe(false);
+    expect(hasHostCap('set-zoom')).toBe(false);
   });
 
   it('host χωρίς δηλωμένες δυνατότητες (παλιό Electron): null / false, και δεν του στέλνεται τίποτα', () => {
@@ -32,7 +34,24 @@ describe('μέσω delegate (χωρίς HTTP)', () => {
     detach = setWindowDelegate((m) => (got.push(m), true));
     expect(askHost(REQ)).toBeNull();
     expect(showItem('/home/u/a.pgn')).toBe(false);
+    expect(setHostZoom(1.25)).toBe(false);
     expect(got).toEqual([]);
+  });
+
+  it('setHostZoom & normalizeZoomFactor', () => {
+    expect(normalizeZoomFactor(undefined)).toBe(1);
+    expect(normalizeZoomFactor(125)).toBe(1.25);
+    expect(normalizeZoomFactor(50)).toBe(0.8);
+    expect(normalizeZoomFactor(250)).toBe(1.6);
+    const got: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (got.push(m), true), ['set-zoom']);
+    expect(hasHostCap('set-zoom')).toBe(true);
+    expect(setHostZoom(1.4)).toBe(true);
+    expect(setHostZoom(2.5)).toBe(true);
+    expect(got).toEqual([
+      { type: 'set-zoom', factor: 1.4 },
+      { type: 'set-zoom', factor: 1.6 },
+    ]);
   });
 
   it('host με δυνατότητες: ο διάλογος πάει σε αυτόν και η απάντηση λύνει το αίτημα (μία φορά)', async () => {
@@ -84,7 +103,7 @@ describe('μέσω IPC (το Electron ξεκίνησε τον server)', () => {
   beforeAll(() => {
     process.env.RURU_ELECTRON = '1';
     // μόνο τα δικά μας μηνύματα κρατιούνται· ό,τι άλλο (το κανάλι του ίδιου του vitest) περνά κανονικά
-    const ours = (m: unknown) => ['file-dialog', 'show-item'].includes((m as { type?: string } | null)?.type ?? '');
+    const ours = (m: unknown) => ['file-dialog', 'show-item', 'set-zoom'].includes((m as { type?: string } | null)?.type ?? '');
     process.send = vi.fn((m: unknown, ...rest: unknown[]) => (ours(m) ? (sent.push(m), true) : (saved.send as (...a: unknown[]) => boolean).call(process, m, ...rest))) as unknown as typeof process.send;
     Object.defineProperty(process, 'connected', { value: true, configurable: true, writable: true });
   });
@@ -124,9 +143,12 @@ describe('μέσω IPC (το Electron ξεκίνησε τον server)', () => {
     expect(process.listeners('disconnect')).toEqual(discBefore);
   });
 
-  it('«Εμφάνιση στον φάκελο» με IPC', () => {
+  it('«Εμφάνιση στον φάκελο» και zoom με IPC', () => {
     expect(showItem('/home/u/a.pgn')).toBe(true);
     expect(sent.at(-1)).toEqual({ type: 'show-item', path: '/home/u/a.pgn' });
+    expect(hasHostCap('set-zoom')).toBe(true);
+    expect(setHostZoom(1.25)).toBe(true);
+    expect(sent.at(-1)).toEqual({ type: 'set-zoom', factor: 1.25 });
   });
 });
 

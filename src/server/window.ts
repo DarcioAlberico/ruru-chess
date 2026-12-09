@@ -37,15 +37,16 @@ export type HostMessage =
   | { type: 'run-update'; url: string; args: string[] }
   | { type: 'print-pdf'; id: string; htmlPath: string; pdfPath: string }
   | FileDialogRequest
-  | { type: 'show-item'; path: string };
+  | { type: 'show-item'; path: string }
+  | { type: 'set-zoom'; factor: number };
 
 /**
  * Ό,τι κάνει ο host πέρα από παράθυρα και συνδέσμους, όπως το δηλώνει στο /api/window/host (`X-Ruru-Host-Caps`). Ένα
  * παλιότερο Electron (π.χ. της εγκατεστημένης 3.3.0) συνδεδεμένο σε νεότερο server δεν δηλώνει τίποτα: αγνοεί τα άγνωστα
  * μηνύματα, άρα ένας διάλογος μέσω αυτού θα περίμενε για πάντα. Τότε ανοίγει ο διάλογος του λειτουργικού.
  */
-export type HostCap = 'file-dialog' | 'show-item';
-export const HOST_CAPS: readonly HostCap[] = ['file-dialog', 'show-item'];
+export type HostCap = 'file-dialog' | 'show-item' | 'set-zoom';
+export const HOST_CAPS: readonly HostCap[] = ['file-dialog', 'show-item', 'set-zoom'];
 
 type WindowDelegate = (msg: HostMessage) => boolean;
 let windowDelegate: WindowDelegate | null = null;
@@ -132,6 +133,29 @@ export function showItem(p: string): boolean {
     return true;
   }
   return delegateCaps.has('show-item') && Boolean(windowDelegate?.(msg));
+}
+
+/** Συντελεστής zoom από το ποσοστό των ρυθμίσεων (`ui.uiZoom`: 80..160 -> 0.8..1.6). */
+export function normalizeZoomFactor(percent: unknown): number {
+  const n = Number(percent);
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.round(Math.min(160, Math.max(80, n))) / 100;
+}
+
+/** Ενημερώνει το zoom όλων των παραθύρων στον Electron host· false αν δεν υποστηρίζεται. */
+export function setHostZoom(factor: number): boolean {
+  const clamped = Number.isFinite(factor) ? Math.round(Math.min(1.6, Math.max(0.8, factor)) * 100) / 100 : 1;
+  const msg: HostMessage = { type: 'set-zoom', factor: clamped };
+  if (electronIpc()) {
+    process.send!(msg);
+    return true;
+  }
+  return delegateCaps.has('set-zoom') && Boolean(windowDelegate?.(msg));
+}
+
+/** Ελέγχει αν ο συνδεδεμένος Electron host υποστηρίζει τη δυνατότητα `cap`. */
+export function hasHostCap(cap: HostCap): boolean {
+  return electronIpc() || (windowDelegate !== null && delegateCaps.has(cap));
 }
 
 /** Ανοίγει το `url` σε δικό του παράθυρο (χωρίς γραμμή διεύθυνσης), προαιρετικά σε θέση `pos` ή μεγιστοποιημένο. */

@@ -7,6 +7,7 @@
  */
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
@@ -16,8 +17,8 @@ const ROOT = path.resolve(__dirname, '..');
 const ICON_PATH = process.platform === 'win32' ? path.join(ROOT, 'Ruru.ico') : path.join(ROOT, 'public', 'icon.png');
 const LAUNCHER_EXE = path.join(ROOT, 'Ruru.exe');
 const BUNDLED_NODE = process.platform === 'win32' ? path.join(ROOT, 'node', 'node.exe') : path.join(ROOT, 'node', 'bin', 'node');
-/** Δηλώνεται στο /api/window/host: ο server στέλνει διαλόγους / «Εμφάνιση στον φάκελο» μόνο σε host που τα υποστηρίζει. */
-const HOST_CAPS = 'file-dialog,show-item';
+/** Δηλώνεται στο /api/window/host: ο server στέλνει διαλόγους / «Εμφάνιση στον φάκελο» / zoom μόνο σε host που τα υποστηρίζει. */
+const HOST_CAPS = 'file-dialog,show-item,set-zoom';
 const SERVER_ENTRY = path.join(ROOT, 'src', 'server', 'main.ts');
 const DEFAULT_PORT = Number(process.env.KNIGHTBASE_PORT || 4747);
 const APP_TITLE = 'Ruru Chess';
@@ -51,6 +52,159 @@ if (process.platform === 'win32') {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
+}
+
+/** Ίδια λογική με src/server/rename.ts & paths.ts ώστε το Electron να διαβάζει settings.json / errors.log πριν το whenReady(). */
+function resolveAppDir() {
+  const home = os.homedir();
+  let docs = home;
+  if (process.platform === 'win32') {
+    const cands = [path.join(home, 'Documents'), path.join(home, 'OneDrive', 'Documents'), path.join(home, 'OneDrive', 'Έγγραφα')];
+    docs = cands.find((p) => fs.existsSync(p)) || home;
+  } else if (process.platform === 'darwin') {
+    const p = path.join(home, 'Documents');
+    docs = fs.existsSync(p) ? p : home;
+  } else {
+    let xdgDocs;
+    try {
+      const cfg = process.env.XDG_CONFIG_HOME && path.isAbsolute(process.env.XDG_CONFIG_HOME) ? process.env.XDG_CONFIG_HOME : path.join(home, '.config');
+      const txt = fs.readFileSync(path.join(cfg, 'user-dirs.dirs'), 'utf8');
+      for (const line of txt.split(/\r?\n/)) {
+        const m = /^\s*XDG_DOCUMENTS_DIR\s*=\s*"((?:[^"\\]|\\.)*)"\s*$/.exec(line);
+        if (m) {
+          const val = m[1].replace(/\\(.)/g, '$1');
+          const d = val === '$HOME' || val.startsWith('$HOME/') ? path.join(home, val.slice('$HOME'.length)) : path.isAbsolute(val) ? val : undefined;
+          if (d && path.resolve(d) !== path.resolve(home)) xdgDocs = d;
+        }
+      }
+    } catch {
+      // ignore missing xdg file
+    }
+    docs = [xdgDocs, path.join(home, 'Documents')].find((p) => p && fs.existsSync(p)) || home;
+  }
+  const prev = path.join(docs, 'KnightBase');
+  const cur = fs.existsSync(prev) ? prev : path.join(docs, 'Ruru');
+  const old = path.join(docs, 'SkakiBase');
+  const dataDir = !fs.existsSync(cur) && fs.existsSync(old) ? old : cur;
+  const sub = !fs.existsSync(path.join(dataDir, '.knightbase')) && fs.existsSync(path.join(dataDir, '.skakibase')) ? '.skakibase' : '.knightbase';
+  return path.join(dataDir, sub);
+}
+
+const APP_DATA_DIR = resolveAppDir();
+const ERROR_LOG = path.join(APP_DATA_DIR, 'errors.log');
+
+function logElectronError(where, detail) {
+  console.error(`[Ruru Electron] ${where}:`, detail);
+  try {
+    fs.mkdirSync(APP_DATA_DIR, { recursive: true });
+    if (fs.existsSync(ERROR_LOG) && fs.statSync(ERROR_LOG).size > 1_000_000) fs.renameSync(ERROR_LOG, `${ERROR_LOG}.old`);
+    fs.appendFileSync(ERROR_LOG, `${new Date().toISOString()} ${where} ${detail}\n`);
+  } catch {
+    // χωρίς δικαίωμα εγγραφής: μόνο στην κονσόλα
+  }
+}
+
+function readSavedUiSettings() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(APP_DATA_DIR, 'settings.json'), 'utf8'));
+    return raw && typeof raw.ui === 'object' && raw.ui ? raw.ui : {};
+  } catch {
+    return {};
+  }
+}
+
+const ZOOM_STEPS = [0.8, 0.9, 1.0, 1.1, 1.25, 1.4, 1.5, 1.6];
+function clampZoomFactor(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.round(Math.min(1.6, Math.max(0.8, n)) * 100) / 100;
+}
+
+const initialUi = readSavedUiSettings();
+if (initialUi.disableGpu === true) {
+  app.disableHardwareAcceleration();
+}
+let currentZoomFactor = clampZoomFactor((Number(initialUi.uiZoom) || 100) / 100);
+
+process.on('uncaughtException', (err) => {
+  logElectronError('electron:uncaughtException', err && err.stack ? err.stack : String(err));
+});
+process.on('unhandledRejection', (err) => {
+  logElectronError('electron:unhandledRejection', err instanceof Error ? err.stack || err.message : String(err));
+});
+app.on('child-process-gone', (_event, details) => {
+  logElectronError('electron:child-process-gone', JSON.stringify(details));
+});
+
+function applyZoomToWindow(win) {
+  if (!win || win.isDestroyed() || win.__ruruOverlay) return;
+  try {
+    win.webContents.setZoomFactor(currentZoomFactor);
+  } catch {
+    // παράθυρο που κλείνει
+  }
+}
+
+function applyZoomToAll(factor) {
+  currentZoomFactor = clampZoomFactor(factor);
+  for (const w of BrowserWindow.getAllWindows()) applyZoomToWindow(w);
+}
+
+function persistZoomPercent(percent) {
+  if (!serverUrl) return;
+  void fetch(`${serverUrl}/api/settings/ui`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uiZoom: percent }),
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => {
+    // αν ο server κλείνει, αγνοούμε
+  });
+}
+
+function stepZoom(dir) {
+  let next = 1.0;
+  if (dir > 0) {
+    next = ZOOM_STEPS.find((s) => s > currentZoomFactor + 0.005) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  } else if (dir < 0) {
+    for (let i = ZOOM_STEPS.length - 1; i >= 0; i--) {
+      if (ZOOM_STEPS[i] < currentZoomFactor - 0.005) {
+        next = ZOOM_STEPS[i];
+        break;
+      }
+      if (i === 0) next = ZOOM_STEPS[0];
+    }
+  }
+  applyZoomToAll(next);
+  persistZoomPercent(Math.round(next * 100));
+}
+
+function attachZoomAndCrashHooks(wc) {
+  wc.on('did-finish-load', () => {
+    try {
+      wc.setZoomFactor(currentZoomFactor);
+    } catch {
+      // ignore
+    }
+  });
+  wc.on('render-process-gone', (_event, details) => {
+    logElectronError('electron:render-process-gone', JSON.stringify(details));
+  });
+  wc.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const mod = process.platform === 'darwin' ? input.meta && !input.control && !input.alt : input.control && !input.meta && !input.alt;
+    if (!mod) return;
+    if (input.key === '+' || input.key === '=' || input.code === 'Equal' || input.code === 'NumpadAdd') {
+      event.preventDefault();
+      stepZoom(1);
+    } else if (input.key === '-' || input.key === '_' || input.code === 'Minus' || input.code === 'NumpadSubtract') {
+      event.preventDefault();
+      stepZoom(-1);
+    } else if (input.key === '0' || input.code === 'Digit0' || input.code === 'Numpad0') {
+      event.preventDefault();
+      stepZoom(0);
+    }
+  });
 }
 
 let serverUrl = '';
@@ -134,6 +288,10 @@ function handleServerMessage(msg, reply) {
   }
   if (msg.type === 'show-item') {
     showItem(msg.path);
+    return;
+  }
+  if (msg.type === 'set-zoom') {
+    applyZoomToAll(msg.factor);
     return;
   }
   if (typeof msg.url !== 'string') return;
@@ -525,6 +683,8 @@ function attachNavigationGuards(wc) {
   wc.on('did-create-window', (childWin) => {
     applyTaskbarDetails(childWin);
     attachNavigationGuards(childWin.webContents);
+    attachZoomAndCrashHooks(childWin.webContents);
+    applyZoomToWindow(childWin);
   });
 
   wc.on('will-navigate', (event, url) => {
@@ -562,6 +722,7 @@ function createWindow(targetUrl, opts = {}) {
   const wcId = wc.id;
 
   attachNavigationGuards(wc);
+  attachZoomAndCrashHooks(wc);
 
   // Ασφαλές κλείσιμο με μη αποθηκευμένες αλλαγές:
   // Το Electron κρατά αυτόματα το παράθυρο ανοιχτό χωρίς μήνυμα browser όταν η σελίδα ακυρώσει το beforeunload,
@@ -576,6 +737,7 @@ function createWindow(targetUrl, opts = {}) {
   });
 
   win.once('ready-to-show', () => {
+    applyZoomToWindow(win);
     if (opts.maximized) win.maximize();
     win.show();
   });

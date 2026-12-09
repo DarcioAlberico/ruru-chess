@@ -19,6 +19,19 @@ import { MyGamesSetting } from '../components/MyGamesSetting.tsx';
 import { previewSound, soundThemeName, soundThemeNote } from '../components/SoundControl.tsx';
 import { CUSTOM_SLOTS, SOUND_THEMES, playSound, soundConfig, type CustomSlot, type SoundConfig } from '../sounds.ts';
 import { boardFrameOf, snowOf, themeOf } from '../themes.ts';
+import { HIDEABLE_TABS, UI_ZOOM_OPTIONS, hiddenTabsOf, notationPrefsOf, uiZoomOf, type HideableTabId } from '../uiPrefs.ts';
+
+const HIDEABLE_TAB_LABELS: Record<HideableTabId, [string, string]> = {
+  tactics: ['Βελτίωση', 'Improve'],
+  bots: ['Παίξε με bots', 'Play bots'],
+  books: ['Βιβλία', 'Books'],
+  friend: ['Παίξε με φίλο', 'Play a friend'],
+  share: ['Κοινή ανάλυση', 'Shared analysis'],
+  watch: ['Ζωντανά', 'Watch Live'],
+  prep: ['Προετοιμασία', 'Prepare for opponent'],
+  otb: ['Τουρνουά OTB', 'OTB Tournaments'],
+  notes: ['Εκδόσεις', 'Patch Notes'],
+};
 
 const BOARD_THEME_LABELS: Record<string, [string, string]> = {
   'wood-grain': ['Ξύλο (υφή)', 'Wood (textured)'],
@@ -108,6 +121,17 @@ export function SettingsWindow() {
   if (!live || !draft || !saved) return null;
   const ui = (draft.ui ?? {}) as Record<string, unknown>;
   const snd = soundConfig(ui);
+  const notationPrefs = notationPrefsOf(ui);
+  const curZoom = uiZoomOf(ui);
+  const zoomChoices = UI_ZOOM_OPTIONS.includes(curZoom as (typeof UI_ZOOM_OPTIONS)[number]) ? [...UI_ZOOM_OPTIONS] : [...UI_ZOOM_OPTIONS, curZoom].sort((a, b) => a - b);
+  const hiddenTabs = hiddenTabsOf(ui);
+  const toggleTopTab = (id: HideableTabId, visible: boolean) => {
+    const next = new Set(hiddenTabs);
+    if (visible) next.delete(id);
+    else next.add(id);
+    const list = HIDEABLE_TABS.filter((t) => next.has(t));
+    setUi('hiddenTabs', list.length ? list : undefined);
+  };
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
   const setUi = (k: string, v: unknown) => setDraft((d) => d && { ...d, ui: { ...((d.ui ?? {}) as Record<string, unknown>), [k]: v } });
   const changed = diff(draft, saved);
@@ -198,6 +222,40 @@ export function SettingsWindow() {
               <option value="greek">{L('Ελληνικά γράμματα (Ιf3)', 'Greek letters (Ιf3)')}</option>
             </select>
           </Field>
+          <Field label={L('Μέγεθος περιβάλλοντος (Zoom · Ctrl+/Ctrl-/Ctrl+0)', 'Interface zoom (Ctrl+/Ctrl-/Ctrl+0)')}>
+            <select value={curZoom} onChange={(e) => setUi('uiZoom', Number(e.target.value))}>
+              {zoomChoices.map((z) => (
+                <option key={z} value={z}>
+                  {z}%{z === 100 ? ` (${L('προεπιλογή', 'default')})` : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={L('Γραμματοσειρά παρτιτούρας & σχολίων', 'Notation & comment font')}>
+            <select value={notationPrefs.font} onChange={(e) => setUi('notationFont', e.target.value)}>
+              <option value="default">{L('Προεπιλογή', 'Default')}</option>
+              <option value="serif">{L('Serif (Georgia)', 'Serif (Georgia)')}</option>
+              <option value="mono">{L('Σταθερού πλάτους (Monospace)', 'Monospace')}</option>
+            </select>
+          </Field>
+          <Field label={L('Μέγεθος κειμένου παρτιτούρας', 'Notation text size')}>
+            <select value={notationPrefs.size} onChange={(e) => setUi('notationSize', Number(e.target.value))}>
+              <option value={13}>{L('Μικρό (13 px)', 'Small (13 px)')}</option>
+              <option value={14.5}>{L('Κανονικό (14.5 px)', 'Normal (14.5 px)')}</option>
+              <option value={16}>{L('Μεγάλο (16 px)', 'Large (16 px)')}</option>
+              <option value={18}>{L('Πολύ μεγάλο (18 px)', 'Extra large (18 px)')}</option>
+            </select>
+          </Field>
+          <Field label={L('Χρώμα σχολίων', 'Comment color')}>
+            <select value={notationPrefs.commentColor} onChange={(e) => setUi('commentColor', e.target.value)}>
+              <option value="default">{L('Προεπιλογή θέματος', 'Theme default')}</option>
+              <option value="contrast">{L('Υψηλή αντίθεση (κείμενο)', 'High contrast (body text)')}</option>
+              <option value="blue">{L('Μπλε', 'Blue')}</option>
+              <option value="green">{L('Πράσινο', 'Green')}</option>
+              <option value="amber">{L('Κεχριμπαρί / Πορτοκαλί', 'Amber')}</option>
+              <option value="purple">{L('Μωβ', 'Purple')}</option>
+            </select>
+          </Field>
           <label className="check">
             <input type="checkbox" checked={ui.showClocks !== false} onChange={(e) => setUi('showClocks', e.target.checked)} />{' '}
             {L('Χρόνοι ([%clk]) μέσα στην παρτιτούρα', 'Clock times ([%clk]) inside the notation')}
@@ -270,9 +328,27 @@ export function SettingsWindow() {
               {L('Η νέα έκδοση κατεβαίνει μόνη της (~130 MB)· την εγκαθιστάς με ένα κλικ όποτε θέλεις', 'New versions download by themselves (~130 MB); install with one click whenever you like')}
             </label>
           )}
-          <label className="check">
+          <label className="check wide">
             <input type="checkbox" checked={ui.windows !== 'tabs'} onChange={(e) => setUi('windows', e.target.checked ? 'separate' : 'tabs')} />
             {L('Κάθε βάση και παρτίδα σε δικό της παράθυρο', 'Each database and game in its own window')}
+          </label>
+          <div className="field wide">
+            <span>{L('Ορατές καρτέλες στην πάνω γραμμή (οι «Βάσεις» μένουν πάντα ορατές)', 'Visible top bar tabs (Databases always stay visible)')}</span>
+            <div className="settings-tabs-grid">
+              {HIDEABLE_TABS.map((id) => {
+                const [el, en] = HIDEABLE_TAB_LABELS[id];
+                return (
+                  <label key={id} className="check">
+                    <input type="checkbox" checked={!hiddenTabs.has(id)} onChange={(e) => toggleTopTab(id, e.target.checked)} />
+                    {L(el, en)}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+          <label className="check wide">
+            <input type="checkbox" checked={ui.disableGpu === true} onChange={(e) => setUi('disableGpu', e.target.checked)} />
+            {L('Απενεργοποίηση επιτάχυνσης γραφικών (GPU) για σταθερότητα (απαιτεί επανεκκίνηση)', 'Disable GPU hardware acceleration for stability (requires restart)')}
           </label>
         </div>
       </section>

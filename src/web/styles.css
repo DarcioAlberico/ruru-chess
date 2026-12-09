@@ -2062,7 +2062,8 @@ button:focus-visible,
 }
 
 .notation {
-  font-size: 14.5px;
+  font-size: var(--notation-size, 14.5px);
+  font-family: var(--notation-font, inherit);
   line-height: 1.75;
 }
 
@@ -2188,7 +2189,7 @@ button:focus-visible,
 }
 
 .notation .comment {
-  color: var(--comment);
+  color: var(--comment-custom, var(--comment));
   margin: 0 3px;
   font-style: normal;
 }
@@ -2201,13 +2202,13 @@ button:focus-visible,
 }
 
 .notation .eval-tag {
-  font-size: 12px;
+  font-size: 0.83em;
   color: var(--muted);
   margin-right: 4px;
 }
 
 .notation .clock-tag {
-  font-size: 12px;
+  font-size: 0.83em;
   color: var(--muted);
   margin-right: 4px;
 }
@@ -3200,6 +3201,18 @@ h3.sub {
 .settings-preview {
   width: 240px;
   margin-top: 10px;
+}
+
+.settings-tabs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 @media (max-width: 900px) {

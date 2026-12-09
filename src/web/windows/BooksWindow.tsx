@@ -766,7 +766,7 @@ function Shelf({ fresh }: { fresh: Set<string> }) {
                 </span>
                 <span className="books-bt">
                   <b title={d.name}>{d.name}</b>
-                  <span>{L(`${fmtNum(d.games)} παρτίδες`, `${fmtNum(d.games)} games`)}</span>
+                  <span>{d.games === 1 ? L(`${fmtNum(d.games)} παρτίδα`, `${fmtNum(d.games)} game`) : L(`${fmtNum(d.games)} παρτίδες`, `${fmtNum(d.games)} games`)}</span>
                 </span>
                 {fresh.has(d.id) ? <span className="kb-pill ok">{L('Νέο', 'New')}</span> : <ChevronRight className="books-chev" aria-hidden />}
               </button>

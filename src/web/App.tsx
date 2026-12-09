@@ -9,6 +9,7 @@ import { L, language } from './i18n.ts';
 import { FIXED_TABS, NOTES_TAB, OPEN_KEY, newTabId, reportError, useApp, type Tab } from './store.ts';
 import { api, onServerEvent } from './api.ts';
 import { isDarkUiTheme, isPatternTheme, snowOf, themeOf } from './themes.ts';
+import { applyNotationVars, hiddenTabsOf, notationPrefsOf } from './uiPrefs.ts';
 import { SnowOverlay } from './components/SnowOverlay.tsx';
 import { dropController } from './gameModel.ts';
 import { Toasts } from './components/ui.tsx';
@@ -158,6 +159,8 @@ export function App() {
   const appLang = useApp((s) => s.settings?.language);
   const theme = useApp((s) => themeOf(s.settings?.ui as Record<string, unknown> | undefined));
   const showSnow = useApp((s) => snowOf(s.settings?.ui as Record<string, unknown> | undefined));
+  const hiddenTabsKey = useApp((s) => JSON.stringify([...hiddenTabsOf(s.settings?.ui as Record<string, unknown> | undefined)]));
+  const notationKey = useApp((s) => JSON.stringify(notationPrefsOf(s.settings?.ui as Record<string, unknown> | undefined)));
   const soundKey = useApp((s) => JSON.stringify(soundConfig(s.settings?.ui as Record<string, unknown> | undefined)));
   const socialKey = useApp((s) => {
     if (!s.settings || OPEN_KEY) return '';
@@ -223,16 +226,26 @@ export function App() {
     connectSocial(!OPEN_KEY ? accountOf(ui) : null);
   }, [hasSettings, socialKey]);
 
-  // θέμα εμφάνισης (φωτεινό, σκοτεινό & pattern themes) + απαλό χιόνι
+  // θέμα εμφάνισης (φωτεινό, σκοτεινό & pattern themes) + απαλό χιόνι + προτιμήσεις παρτιτούρας
   const hasPatternBg = isPatternTheme(theme);
   const toggleSnow = () => void useApp.getState().saveUi({ snow: !showSnow }).catch(reportError);
   useEffect(() => {
     const root = document.documentElement;
+    const dark = isDarkUiTheme(theme);
     root.setAttribute('data-theme', theme);
-    root.setAttribute('data-scheme', isDarkUiTheme(theme) ? 'dark' : 'light');
+    root.setAttribute('data-scheme', dark ? 'dark' : 'light');
     if (hasPatternBg) root.setAttribute('data-patterned', '1');
     else root.removeAttribute('data-patterned');
-  }, [theme, hasPatternBg]);
+    applyNotationVars(root, useApp.getState().settings?.ui as Record<string, unknown> | undefined, dark);
+  }, [theme, hasPatternBg, notationKey]);
+
+  // απόκρυψη καρτελών: αν η τρέχουσα καρτέλα μόλις κρύφτηκε, επιστροφή στις Βάσεις
+  const hiddenTabs = new Set<string>(JSON.parse(hiddenTabsKey) as string[]);
+  useEffect(() => {
+    if (OPEN_KEY) return;
+    const hidden = new Set<string>(JSON.parse(hiddenTabsKey) as string[]);
+    if (hidden.has(useApp.getState().active)) activate('library');
+  }, [hiddenTabsKey, activate]);
 
   const close = (id: string) => {
     const tab = useApp.getState().tabs.find((t) => t.id === id);
@@ -321,7 +334,7 @@ export function App() {
           <img src="/icon.png?v=3.0.0" alt="" />
         </div>
         <div className="tabs">
-          {tabs.map((t) => (
+          {(OPEN_KEY ? tabs : tabs.filter((t) => t.id === 'library' || !hiddenTabs.has(t.id) || t.id === active)).map((t) => (
             <div
               key={t.id}
               className={`tab${t.id === active ? ' active' : ''}`}

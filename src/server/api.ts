@@ -28,7 +28,7 @@ import { parseMaterial } from '../core/material.ts';
 import { parsePawns, type PawnMode } from '../core/pawns.ts';
 import { tiebreakOrder, tiebreaks } from '../core/tiebreak.ts';
 import { computeFills, planRenames, type Fills, type ImproveOptions, type RenamePlan } from './improve.ts';
-import { HOST_CAPS, openAppWindow, resolveHostReply, setWindowDelegate, showItem } from './window.ts';
+import { HOST_CAPS, normalizeZoomFactor, openAppWindow, resolveHostReply, setHostZoom, setWindowDelegate, showItem, type HostCap } from './window.ts';
 import { fileDialog, listFolder, revealCommand } from './fileDialog.ts';
 import { spawnDetached } from './desktop.ts';
 import { VERSION } from './about.ts';
@@ -169,7 +169,7 @@ export function mergeStored(gdb: GameDatabase, ids: unknown, event?: unknown): G
  * διάλογος αρχείων, «Εμφάνιση στον φάκελο») από τη ροή /api/window/host και απαντά στους διαλόγους στο
  * /api/window/host/reply. Ό,τι άλλο υποστηρίζει το δηλώνει στο `X-Ruru-Host-Caps` (ένα παλιό Electron δεν δηλώνει τίποτα).
  */
-export function registerWindowHost(r: Router): void {
+export function registerWindowHost(r: Router, onConnect?: (caps: HostCap[]) => void): void {
   r.get('/api/window/host', (req) => {
     if (req.raw.headers['x-knightbase'] !== 'electron') throw new HttpError(403, 'Μη αποδεκτό αίτημα');
     const declared = String(req.raw.headers['x-ruru-host-caps'] ?? '').split(',').map((s) => s.trim());
@@ -182,6 +182,7 @@ export function registerWindowHost(r: Router): void {
       res.write(JSON.stringify(w) + '\n');
       return true;
     }, caps);
+    onConnect?.(caps);
     res.on('close', detach);
     return HANDLED;
   });
@@ -1153,7 +1154,8 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     }
     return { ok: true, key };
   });
-  registerWindowHost(r);
+  let onHostConnect: (() => void) | null = null;
+  registerWindowHost(r, () => onHostConnect?.());
   r.get('/api/window/:key', (req) => {
     const pending = closing.get(req.params.key);
     if (pending) {
@@ -1449,8 +1451,16 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     const { ui, ...rest } = preview.patch as { ui?: Record<string, unknown> };
     return { ...lib.settings, ...rest, ui: { ...((lib.settings.ui as Record<string, unknown>) ?? {}), ...(ui ?? {}) }, preview: true };
   };
+  const syncHostZoom = () => {
+    const ui = shown().ui as Record<string, unknown> | undefined;
+    setHostZoom(normalizeZoomFactor(ui?.uiZoom));
+  };
+  onHostConnect = syncHostZoom;
   // κάθε αποθήκευση φτάνει σε όλα τα παράθυρα (SSE «settings»), μαζί με την «Εφαρμογή» αν υπάρχει
-  lib.onSettingsChange = () => r.broadcast('settings', shown());
+  lib.onSettingsChange = () => {
+    r.broadcast('settings', shown());
+    syncHostZoom();
+  };
   r.onClientClose = (win) => {
     if (!preview || preview.owner !== win) return;
     if (revertTimer) clearTimeout(revertTimer);
@@ -1460,6 +1470,7 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
       if (preview?.owner !== win) return;
       preview = null;
       r.broadcast('settings', lib.settings);
+      syncHostZoom();
     }, 1500);
   };
   r.onClientOpen = (win) => {
@@ -1477,8 +1488,10 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
   r.post('/api/settings/preview', (req) => {
     preview = req.body?.settings ? { owner: String(req.body?.win ?? ''), patch: settingsPatch(req.body.settings as Record<string, unknown>) } : null;
     r.broadcast('settings', shown());
+    syncHostZoom();
     return { ok: true };
   });
+  syncHostZoom();
 
   // Βιβλίο ανοιγμάτων Polyglot
   r.get('/api/book', (req) => {

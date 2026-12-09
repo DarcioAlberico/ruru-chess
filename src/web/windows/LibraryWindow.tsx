@@ -117,7 +117,7 @@ function JobLine({ job }: { job: JobInfo }) {
       ? p.message ?? L('Ευρετήριο…', 'Indexing…')
       : p.existing
       ? L(`Οι παρτίδες της βάσης στο ευρετήριο: ${fmtNum(p.existing.done)} / ${fmtNum(p.existing.total)}`, `Database games into the index: ${fmtNum(p.existing.done)} / ${fmtNum(p.existing.total)}`)
-      : `${fmtNum(p.games)} ${L('παρτίδες', 'games')}${p.totalBytes > 1000 ? ` · ${Math.round(frac * 100)}%` : ''}`;
+      : `${fmtNum(p.games)} ${p.games === 1 ? L('παρτίδα', 'game') : L('παρτίδες', 'games')}${p.totalBytes > 1000 ? ` · ${Math.round(frac * 100)}%` : ''}`;
   return (
     <div className="job-line">
       <Progress value={p.phase === 'indexing' ? 1 : frac} label={label} />
@@ -215,7 +215,12 @@ export function LibraryWindow() {
       if (j.kind === 'import' && j.status === 'done') {
         const db = library.find((d) => d.id === j.dbId);
         if (!db) continue; // ξανά όταν ανανεωθεί η λίστα
-        toast(L(`Έτοιμο: ${db.name} (${fmtNum(j.progress.games)} παρτίδες)`, `Done: ${db.name} (${fmtNum(j.progress.games)} games)`), 'ok');
+        toast(
+          j.progress.games === 1
+            ? L(`Έτοιμο: ${db.name} (${fmtNum(j.progress.games)} παρτίδα)`, `Done: ${db.name} (${fmtNum(j.progress.games)} game)`)
+            : L(`Έτοιμο: ${db.name} (${fmtNum(j.progress.games)} παρτίδες)`, `Done: ${db.name} (${fmtNum(j.progress.games)} games)`),
+          'ok',
+        );
         if (mine) openDb(db);
       } else if (j.kind === 'convert' && j.status === 'done') {
         toast(L(`Η βάση μετατράπηκε στη νέα μορφή: ${j.progress.message ?? ''}`, `Database converted to the new format: ${j.progress.message ?? ''}`), 'ok');
@@ -463,7 +468,7 @@ export function LibraryWindow() {
                     </div>
                   )}
                   <div className="db-meta">
-                    {job && job.kind === 'import' ? L('εισαγωγή…', 'importing…') : job && job.kind === 'convert' ? L('μετατροπή…', 'converting…') : `${fmtNum(db.games)} ${L('παρτίδες', 'games')}`} · {fmtBytes(db.size)}
+                    {job && job.kind === 'import' ? L('εισαγωγή…', 'importing…') : job && job.kind === 'convert' ? L('μετατροπή…', 'converting…') : `${fmtNum(db.games)} ${db.games === 1 ? L('παρτίδα', 'game') : L('παρτίδες', 'games')}`} · {fmtBytes(db.size)}
                     {db.indexStale && !job ? ` · ${L('ευρετήριο σε αναμονή', 'index pending')}` : ''}
                   </div>
                   {db.source && (
