@@ -313,6 +313,44 @@ describe('figurines: κείμενο και λέξεις', () => {
     expect(lineText(l, new Map([[2, N]]))).toBe(`7.${N}f3 d5`);
   });
 
+  it('γράμμα που ο αναγνώστης έχασε μαζί με το κενό πριν από αυτό («♘db6 Now, le» → «♘db6ow, le»): το κενό μένει', () => {
+    // 0 ίππος, 1 'd', 2 'b', 3 '6', 4 'N' χωρίς χαρακτήρα, 5 'o', 6 'w', και μετά από κενό λέξης 7 'l', 8 'e'
+    const spec: Array<[string, number]> = [['d', 1], ['b', 2], ['6', 3], ['o', 5], ['w', 6], [' ', -1], ['l', 7], ['e', 8]];
+    const line = (gap: number, lost: Kind = 'tall') => {
+      const { c, mid } = drawLine([['knight', 4], ['tall', 3], ['tall', 3], ['tall', 3], [lost, gap], ['low', 3], ['wide', 3], ['tall', 16], ['low', 3]]);
+      return (sp: Array<[string, number]>) => analyseLine(c, chars(c, mid, sp), BOX, 44, 1, 0).l;
+    };
+    const fig = new Map([[0, N]]);
+    const wide = line(16);
+    expect(lineText(wide(spec), fig)).toBe(`${N}db6 ow le`);
+    // ο αναγνώστης κράτησε το κενό: ένα μόνο
+    expect(lineText(wide([...spec.slice(0, 3), [' ', -1], ...spec.slice(3)]), fig)).toBe(`${N}db6 ow le`);
+    // απόσταση γραμμάτων της ίδιας λέξης: χωρίς κενό
+    expect(lineText(line(3)(spec), fig)).toBe(`${N}db6ow le`);
+    // διάκενο κάτω από τα 3/4 του κενού λέξης της γραμμής («16.♘», «10...O-O»· εδώ 10 px έναντι 17): χωρίς κενό
+    expect(lineText(line(9)(spec), fig)).toBe(`${N}db6ow le`);
+    // γραμμή χωρίς κενό του αναγνώστη: κανένα μέτρο για το κενό λέξης, χωρίς κενό
+    expect(lineText(wide(spec.slice(0, 5)), fig)).toBe(`${N}db6ow`);
+    // κενό του αναγνώστη ανάμεσα σε γράμματα που απέχουν λίγο: το μέτρο της γραμμής βγαίνει μικρό, και το διάκενο (εδώ 5 px,
+    // 0,13 em) θέλει και 0,2 em
+    expect(lineText(line(4)([['d', 1], [' ', -1], ['b', 2], ['6', 3], ['o', 5], ['w', 6], ['l', 7], ['e', 8]]), fig)).toBe(`${N}d b6owle`);
+    // κουκκίδα μετά από κενό λέξης: δεν είναι γράμμα
+    expect(lineText(line(16, 'dot')(spec), fig)).toBe(`${N}db6ow le`);
+    // ο γλύφος του χαρακτήρα αρχίζει πριν από τον γλύφο χωρίς χαρακτήρα («Chapter Guide»: το «p» κολλημένο στην
+    // υπογράμμιση πιάνει όλο το πλάτος της γραμμής): χωρίς κενό
+    const under = wide(spec);
+    under.glyphs[5].x0 = 0;
+    expect(lineText(under, fig)).toBe(`${N}db6ow le`);
+    // κενό του αναγνώστη χωρίς διάκενο στο μελάνι (γλύφοι που επικαλύπτονται, σε μια γραμμή από θόρυβο): δεν είναι μέτρο
+    const noise = wide(spec);
+    noise.glyphs[7].x0 = noise.glyphs[6].x1 - 2;
+    expect(lineText(noise, fig)).toBe(`${N}db6ow le`);
+    // και χωρίς σύμβολο πριν: «e4 Now is» → «e4 ow is»
+    const { c, mid } = drawLine([['low', 4], ['tall', 3], ['tall', 16], ['low', 3], ['wide', 3], ['tall', 16], ['low', 3]]);
+    const e4 = analyseLine(c, chars(c, mid, [['e', 0], ['4', 1], ['o', 3], ['w', 4], [' ', -1], ['i', 5], ['s', 6]]), BOX, 44, 1, 0).l;
+    expect(lineText(e4)).toBe('e4 ow is');
+  });
+
   it('λέξεις με τη θέση τους στη σελίδα και το πάχος των γραμμάτων', () => {
     const { l, x0, x1 } = moveLine('knight', null);
     const words = lineWords(l, new Map([[2, N]]));
