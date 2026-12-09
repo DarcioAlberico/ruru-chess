@@ -445,8 +445,20 @@ export interface PpHeld {
   ems: number[];
   /** ανά γραμμή: το μέγεθος χωρίς τους γλύφους που κατεβαίνουν κάτω από τη γραμμή βάσης (παρενθέσεις, αγκύλες, g, p, y) */
   baseEms?: number[];
+  /** ανά γραμμή: η γραμμή βάσης της (pixel), από τους γλύφους της (`lineBase`) */
+  bases?: number[];
   /** γραμμές με υποψήφια σύμβολα κομματιών */
   pending: Array<{ li: number; l: PLine }>;
+}
+
+/**
+ * Η γραμμή βάσης μιας γραμμής του αναγνώστη εικόνας (pixel της εικόνας): η διάμεσος του κάτω άκρου των γλύφων της.
+ * Το κάτω άκρο των λέξεων δεν κάνει γι' αυτό: λέξη με παρένθεση ή με g, p, y τελειώνει πιο κάτω, και σε γραμμή
+ * κινήσεων τέτοιες είναι συχνά οι μισές («2.b5 g4+ 3.♔e2 (3.♔e3 ♔g5 4.f3 g3»).
+ */
+export function lineBase(l: PLine): number {
+  const bottoms = l.glyphs.map((g) => g.y1).sort((p, q) => p - q);
+  return bottoms.length ? l.box.y0 + bottoms[bottoms.length >> 1] + 1 : NaN;
 }
 
 /** ελάχιστες γραμμές κειμένου (έξω από σκακιέρες) ώστε η διάμεσος της σελίδας να είναι αξιόπιστη */
@@ -648,8 +660,12 @@ export function ppItems(h: PpHeld, weight: number, bodyPt = 0, boldThr = 1.22): 
   const items: Item[] = [];
   h.words.forEach((line, li) => {
     if (!line.length) return;
+    // (το ύψος της γραμμής είναι η γραμμή βάσης της. Η διάμεσος του κάτω άκρου των λέξεων, που έμενε μόνο χωρίς αυτήν,
+    // κατέβαινε σε γραμμές με πολλές παρενθέσεις και g, p, y: το κενό από την προηγούμενη γραμμή μεγάλωνε πάνω από το
+    // όριο της παραγράφου, και το «2.b5 g4+ 3.♔e2 …» χωριζόταν από το «He would also have lost after 1...g5?»)
+    const lb = h.bases?.[li];
     const bottoms = line.map((w) => w.y1).sort((p, q) => p - q);
-    const base = bottoms[bottoms.length >> 1];
+    const base = lb !== undefined && Number.isFinite(lb) ? lb : bottoms[bottoms.length >> 1];
     // σε βιβλία όπου η κύρια γραμμή τυπώνεται σε μικρότερη έντονη γραμματοσειρά, το `ppSizes` κάνει snap σύντομες
     // γραμμές (≤ 12 χαρ.) στο `body`· για το `rho` μόνο (χωρίς αλλαγή σε `size`/`scale`), κρατάμε το ωμό `h.ems[li]`
     // όταν υπάρχουν ≥ 3 ψηλοί χαρακτήρες, το ύψος είναι ≤ 0,785·body και όλες οι λέξεις είναι ήδη παχύτερες από
@@ -1143,11 +1159,12 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
               } else {
                 boards = imageBoards(frame, job.ph, cells, job.pw, 1400, true, crops);
               }
-              const h: PpHeld = { job, fr: { x0: frame.x0, y0: frame.y0, w: frame.w, h: frame.h }, iw: frame.img.w, ih: frame.img.h, boards, words: [], ems: [], baseEms: [], pending: [] };
+              const h: PpHeld = { job, fr: { x0: frame.x0, y0: frame.y0, w: frame.w, h: frame.h }, iw: frame.img.w, ih: frame.img.h, boards, words: [], ems: [], baseEms: [], bases: [], pending: [] };
               const withCand = new Set(res.cands.map((c) => c.line));
               res.lines.forEach((l, li) => {
                 h.ems.push(l.em);
                 h.baseEms!.push(l.baseEm ?? l.em);
+                h.bases!.push(lineBase(l));
                 // οι γραμμές χωρίς υποψήφια σύμβολα γίνονται αμέσως λέξεις· οι άλλες περιμένουν την απόφαση
                 if (withCand.has(li)) {
                   h.words.push([]);
