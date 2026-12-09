@@ -210,7 +210,7 @@ describe('κείμενο από τον αναγνώστη εικόνας: κολ
 
   it('«0» κολλημένο μετά την κίνηση αντί για το σύμβολο του τσούγκτσβανγκ («9.♔h4ʘ 9...e4» → «9.♔h40 9...e4»)', () => {
     const g = parse(paraOf(run(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 4.${B}a40 4...${N}f6 5.0-0 ${B}e70 6.d4 exd4`, true)));
-    expect(mainLine(g)).toMatch(/3\. Bb5 a6 4\. Ba4 Nf6 5\. O-O Be7 6\. d4 exd4/);
+    expect(mainLine(g)).toMatch(/3\. Bb5 a6 4\. Ba4 \$23 Nf6 5\. O-O Be7 \$22 6\. d4 exd4/);
     // (το ροκέ κολλημένο στο τετράγωνο μένει ροκέ)
     const castle = parse(paraOf(run(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 ${N}f6 4.d3 ${B}c5 5.${B}xc60-0 6.0-0 d6`, true)));
     expect(mainLine(castle)).toMatch(/5\. Bxc6 O-O 6\. O-O d6/);
