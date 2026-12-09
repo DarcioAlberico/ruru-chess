@@ -1313,6 +1313,17 @@ code {
   color: var(--ink-2);
 }
 
+.smartscreen code,
+.dl-modal-steps code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--ink);
+}
+
 /* ---------- FAQ ---------- */
 
 .faq-list {
@@ -1571,6 +1582,62 @@ code {
   font-size: 15px;
   line-height: 1.55;
   color: var(--ink);
+}
+
+#dl-modal-mac {
+  width: min(560px, calc(100vw - 28px));
+}
+
+.dl-modal-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+
+.dl-modal-cmd code {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.dl-modal-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dl-modal-copy:hover {
+  border-color: var(--cobalt);
+  color: var(--cobalt);
+}
+
+.dl-modal-copy.is-copied {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.dl-modal-copy svg {
+  width: 14px;
+  height: 14px;
 }
 
 .dl-modal-note {

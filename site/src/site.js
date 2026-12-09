@@ -103,18 +103,54 @@
     }
   }
 
-  // Οδηγός εγκατάστασης / SmartScreen αμέσως μόλις πατηθεί το Download
-  const dlModal = document.getElementById('dl-modal');
-  if (dlModal?.showModal) {
-    for (const a of document.querySelectorAll('[data-dl-guide]')) {
+  // Οδηγός εγκατάστασης (Windows SmartScreen / macOS Gatekeeper) αμέσως μόλις πατηθεί το Download
+  const wireDlModal = (modalId, triggerSel) => {
+    const modal = document.getElementById(modalId);
+    if (!modal?.showModal) return;
+    for (const a of document.querySelectorAll(triggerSel)) {
       a.addEventListener('click', () => {
         setTimeout(() => {
-          if (!dlModal.open) dlModal.showModal();
+          if (!modal.open) modal.showModal();
         }, 120);
       });
     }
-    dlModal.addEventListener('click', (e) => {
-      if (e.target === dlModal || e.target.closest('[data-dl-close]')) dlModal.close();
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('[data-dl-close]')) modal.close();
+    });
+  };
+  wireDlModal('dl-modal', '[data-dl-guide]');
+  wireDlModal('dl-modal-mac', '[data-dl-mac]');
+
+  // Αντιγραφή εντολής Terminal στο macOS modal
+  for (const btn of document.querySelectorAll('[data-copy-cmd]')) {
+    btn.addEventListener('click', async () => {
+      const cmd = btn.dataset.copyCmd || '';
+      const label = btn.querySelector('span');
+      const prev = label?.textContent || '';
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        ok = true;
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = cmd;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          ok = document.execCommand('copy');
+        } catch {}
+        ta.remove();
+      }
+      if (ok && label) {
+        label.textContent = btn.dataset.copied || 'Copied';
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+          label.textContent = prev;
+          btn.classList.remove('is-copied');
+        }, 2000);
+      }
     });
   }
 

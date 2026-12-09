@@ -610,6 +610,27 @@ ${c.preview ? `<div class="preview-bar">${t.preview}</div>` : ''}
   </div>
 </dialog>
 
+<dialog class="dl-modal" id="dl-modal-mac" aria-labelledby="dl-modal-mac-title">
+  <div class="dl-modal-in">
+    <div class="dl-modal-head">
+      <span class="dl-modal-ic">${icon('download')}</span>
+      <h3 id="dl-modal-mac-title">${d.macModalTitle}</h3>
+      <button type="button" class="dl-modal-x" aria-label="${escAttr(d.modalClose)}" data-dl-close>${icon('x')}</button>
+    </div>
+    <p class="dl-modal-sub">${d.macModalSub}</p>
+    <ol class="dl-modal-steps">${d.macModalSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
+    <div class="dl-modal-cmd">
+      <code class="mono">${escAttr(d.macModalCmd)}</code>
+      <button type="button" class="dl-modal-copy" data-copy-cmd="${escAttr(d.macModalCmd)}" data-copied="${escAttr(d.macModalCopied)}">${icon('copy')}<span>${d.macModalCopy}</span></button>
+    </div>
+    <p class="dl-modal-note">${icon('shield-check')}<span>${fill(d.macModalNote)}</span></p>
+    <div class="dl-modal-foot">
+      <a class="small" href="#download" data-dl-close>${d.modalCheck}</a>
+      <button type="button" class="btn btn-ink btn-sm" data-dl-close>${d.modalClose}</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="lightbox" id="lightbox" aria-label="${escAttr(t.hero.zoom)}">
   <button type="button" class="lightbox-close" aria-label="Close">${icon('x')}</button>
   <img alt="">
@@ -1076,6 +1097,27 @@ ${THEME_INIT}
     <p class="dl-modal-sub">${d.modalSub}</p>
     <ol class="dl-modal-steps">${d.modalSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
     <p class="dl-modal-note">${icon('shield-check')}<span>${fillVars(d.modalNote, t, c)}</span></p>
+    <div class="dl-modal-foot">
+      <a class="small" href="${homeHref}#download" data-dl-close>${d.modalCheck}</a>
+      <button type="button" class="btn btn-ink btn-sm" data-dl-close>${d.modalClose}</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dl-modal" id="dl-modal-mac" aria-labelledby="dl-modal-mac-title">
+  <div class="dl-modal-in">
+    <div class="dl-modal-head">
+      <span class="dl-modal-ic">${icon('download')}</span>
+      <h3 id="dl-modal-mac-title">${d.macModalTitle}</h3>
+      <button type="button" class="dl-modal-x" aria-label="${escAttr(d.modalClose)}" data-dl-close>${icon('x')}</button>
+    </div>
+    <p class="dl-modal-sub">${d.macModalSub}</p>
+    <ol class="dl-modal-steps">${d.macModalSteps.map((x) => `<li>${x}</li>`).join('')}</ol>
+    <div class="dl-modal-cmd">
+      <code class="mono">${escAttr(d.macModalCmd)}</code>
+      <button type="button" class="dl-modal-copy" data-copy-cmd="${escAttr(d.macModalCmd)}" data-copied="${escAttr(d.macModalCopied)}">${icon('copy')}<span>${d.macModalCopy}</span></button>
+    </div>
+    <p class="dl-modal-note">${icon('shield-check')}<span>${fillVars(d.macModalNote, t, c)}</span></p>
     <div class="dl-modal-foot">
       <a class="small" href="${homeHref}#download" data-dl-close>${d.modalCheck}</a>
       <button type="button" class="btn btn-ink btn-sm" data-dl-close>${d.modalClose}</button>
