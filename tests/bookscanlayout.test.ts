@@ -292,6 +292,28 @@ describe('ppBodyPt / ppSizes: σταθερό μέγεθος σε αραιές σ
     expect(sz.em[9]).toBeCloseTo(25, 5);
   });
 
+  it('η εφεδρεία των αραιών σελίδων είναι το σώμα των γεμάτων σελίδων: λίγες γραμμές σκουπίδια δεν τη μετακινούν', () => {
+    // πέντε γεμάτες σελίδες (sy = 0,4) με 5 γραμμές των 50px (20pt) και 4 των 40px (16pt) η καθεμία: σώμα 50px = 20pt.
+    // Η διάμεσος όλων των γραμμών (25 των 20pt, 20 των 16pt) είναι κι αυτή 20pt, αλλά κοντά στο όριο: επτά γραμμές
+    // σκουπίδια των 30px σε μία σελίδα (τα κομμάτια μιας σκακιέρας που δεν βρέθηκε) την κατέβαζαν στα 16pt
+    const full = (p: number, junk = 0) =>
+      heldPage(p, 2000, [
+        ...Array.from({ length: 5 }, (_, i) => ({ em: 50, text: `Main line ${i}` })),
+        ...Array.from({ length: 4 }, (_, i) => ({ em: 40, text: `Note line ${i}` })),
+        ...Array.from({ length: junk }, () => ({ em: 30, text: '皇' })),
+      ]);
+    const clean = [1, 2, 3, 4, 5].map((p) => full(p));
+    const lost = [1, 2, 3, 4].map((p) => full(p)).concat(full(5, 7));
+    expect(ppBodyPt(clean)).toBeCloseTo(20, 5);
+    expect(ppBodyPt(lost)).toBeCloseTo(20, 5);
+    // αραιή σελίδα: παίρνει το σώμα των γεμάτων (20pt / 0,4 = 50px)
+    const sparse = heldPage(6, 2000, [
+      { em: 47, text: 'White to play' },
+      { em: 41, text: '1.e4 e5' },
+    ]);
+    expect(ppSizes(sparse, ppBodyPt([...lost, sparse])).body).toBeCloseTo(50, 5);
+  });
+
   it('πυκνή σελίδα κρατά τη δική της διάμεσο ακόμη και αν διαφέρει από την εφεδρεία του βιβλίου', () => {
     const denseOther = heldPage(
       1,
