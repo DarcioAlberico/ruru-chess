@@ -2278,6 +2278,15 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       !/[.:!?\]]\s*$/.test(cur.runs.map((r) => r.text).join('')) &&
       (cur.runs[cur.runs.length - 1]?.main ?? false) === (runsHere.find((r) => r.text.trim())?.main ?? false) &&
       !/^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)/.test(t);
+    // κίνηση κομμένη στην αλλαγή γραμμής σε στήλη με αραιωμένες γραμμές (στοιχειοθεσία που απλώνει τη στήλη ως κάτω: βήμα
+    // 20,5 αντί για 16,2, πάνω από το όριο της παραγράφου, «20.hxg» / «6 Qxa2»): η παράγραφος δεν τελειώνει μέσα σε κίνηση
+    const lastRun = cur && cur.runs.length ? cur.runs[cur.runs.length - 1] : undefined;
+    const cutAcross =
+      prev !== null &&
+      prev.page === l.page &&
+      lastRun !== undefined &&
+      gap < 3 * Math.max(base, prev.size) &&
+      brokenMove(lastRun.text.trimEnd(), runsHere.find((r) => r.text.trim())?.text.trimStart() ?? '') >= 0;
     const newPara =
       !symbolsOnly &&
       (!cur ||
@@ -2297,7 +2306,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       caption ||
       cur.heading ||
       cur.caption ||
-      (gap > 1.55 * Math.max(base, prev?.size ?? base) && !carry) ||
+      (gap > 1.55 * Math.max(base, prev?.size ?? base) && !carry && !cutAcross) ||
       (prev !== null && prev.page !== l.page && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)\s/.test(t)) ||
       (Math.abs(indent - cur.indent) > 4 && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)/.test(t)));
     const runs = runsHere;
