@@ -80,6 +80,8 @@ export interface PLine {
   box: Box;
   /** μέγεθος γραμμάτων σε pixel (χονδρικά) */
   em: number;
+  /** το ίδιο χωρίς τους γλύφους που κατεβαίνουν κάτω από τη γραμμή βάσης (παρενθέσεις, αγκύλες, g, p, y), όταν είναι μικρότερο */
+  baseEm?: number;
   chars: RecChar[];
   /** θέση x κάθε χαρακτήρα στο απόκομμα (pixel) */
   cx: Float32Array;
@@ -229,26 +231,36 @@ function strokeOf(c: Gray, g: Glyph, thr: number): number {
 /**
  * Οι γλύφοι μιας γραμμής: τα κομμάτια μελανιού, με τα μικρά ενωμένα σε ό,τι βρίσκεται πάνω ή κάτω τους (τελεία του i,
  * σταυρός του βασιλιά, «:», «=»). Επιστρέφει και το μέγεθος των γραμμάτων: το ύψος του αποκόμματος το υπερεκτιμά
- * (ως ×1,4), ενώ ο ψηλότερος γλύφος είναι το πολύ ~0,9 em.
+ * (ως ×1,4), ενώ ο ψηλότερος γλύφος είναι το πολύ ~0,9 em. `baseEm`: το ίδιο μόνο από τους γλύφους που πατούν στη
+ * γραμμή βάσης, χωρίς ό,τι κατεβαίνει κάτω από αυτήν: παρενθέσεις, αγκύλες, g, p, y (≤ `em`).
  */
-export function glyphsOf(c: Gray, em0: number): { glyphs: Glyph[]; em: number } {
+export function glyphsOf(c: Gray, em0: number): { glyphs: Glyph[]; em: number; baseEm: number } {
   const thr = inkThreshold(c);
-  if (thr < 0) return { glyphs: [], em: em0 };
+  if (thr < 0) return { glyphs: [], em: em0, baseEm: em0 };
   // κομμάτια γειτονικών γραμμών στην άκρη του αποκόμματος: έξω
   const comps = components(c, thr).filter((cm) => !((cm.y0 === 0 || cm.y1 === c.h - 1) && cm.y1 - cm.y0 + 1 < 0.3 * em0));
   // ο ψηλότερος γλύφος που δεν είναι μοναδικός στο ύψος του (δύο γραμμές που κόλλησαν, μια αγκύλη, ένας λεκές θα έδιναν
   // ψεύτικα μεγάλα γράμματα): χρειάζεται άλλους δύο τουλάχιστον στο 80% του
-  const hs = comps.map((g) => g.y1 - g.y0 + 1).sort((a, b) => b - a);
-  let top = hs[0] ?? 0;
-  // (όχι κάτω από το μισό του ψηλότερου: στο «1...e5» οι τρεις τελείες είναι οι μόνες με ίδιο ύψος, και η γραμμή έβγαινε
-  // με μέγεθος γραμμάτων όσο μια τελεία)
-  for (let i = 0; i + 2 < hs.length && hs[i] >= 0.5 * hs[0]; i++) {
-    if (hs[i + 2] >= 0.8 * hs[i]) {
-      top = hs[i];
-      break;
+  const tallest = (list: Glyph[]): number => {
+    const hs = list.map((g) => g.y1 - g.y0 + 1).sort((a, b) => b - a);
+    let top = hs[0] ?? 0;
+    // (όχι κάτω από το μισό του ψηλότερου: στο «1...e5» οι τρεις τελείες είναι οι μόνες με ίδιο ύψος, και η γραμμή έβγαινε
+    // με μέγεθος γραμμάτων όσο μια τελεία)
+    for (let i = 0; i + 2 < hs.length && hs[i] >= 0.5 * hs[0]; i++) {
+      if (hs[i + 2] >= 0.8 * hs[i]) {
+        top = hs[i];
+        break;
+      }
     }
-  }
-  const em = Math.min(em0, 1.25 * top);
+    return top;
+  };
+  const em = Math.min(em0, 1.25 * tallest(comps));
+  // (ό,τι κατεβαίνει κάτω από τη γραμμή βάσης είναι συχνά ψηλότερο από τα κεφαλαία· δύο παρενθέσεις και τρία σύμβολα
+  // βασιλιά, «1.♔f2?? h4! 2.♔f3 (2.♔g2 g4) 2...h3», έδιναν 1,3 φορές το μέγεθος της σελίδας)
+  const bottoms = comps.map((g) => g.y1).sort((a, b) => a - b);
+  const base = bottoms[bottoms.length >> 1] ?? 0;
+  const baseTop = tallest(comps.filter((g) => g.y1 - base <= 0.1 * em0));
+  const baseEm = baseTop > 0 ? Math.min(em, 1.25 * baseTop) : em;
   comps.sort((a, b) => a.x0 - b.x0);
   const join = (g: Glyph, s: Glyph) => {
     g.x0 = Math.min(g.x0, s.x0);
@@ -269,7 +281,7 @@ export function glyphsOf(c: Gray, em0: number): { glyphs: Glyph[]; em: number } 
   }
   const out = [...glyphs, ...smalls].sort((a, b) => a.x0 + a.x1 - (b.x0 + b.x1));
   for (const g of out) g.sw = strokeOf(c, g, thr);
-  return { glyphs: out, em };
+  return { glyphs: out, em, baseEm };
 }
 
 /**
@@ -415,13 +427,13 @@ function around(l: PLine, k0: number, k1: number): { after: string; before: stri
  * γραμμάτων (ύψος αποκόμματος).
  */
 export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, page: number, line: number): { l: PLine; cands: Cand[] } {
-  const { glyphs, em } = glyphsOf(c, em0);
+  const { glyphs, em, baseEm } = glyphsOf(c, em0);
   // το μοντέλο δίνει κάθε χαρακτήρα ~0,35 βήμα (βήμα = 8 pixel στο ύψος 48) δεξιότερα από το κέντρο του γράμματος
   // (μετρημένο σε 25.000 χαρακτήρες τεσσάρων βιβλίων, ίδιο σε όλο το μήκος της γραμμής)
   const lag = (0.35 * 8 * c.h) / 48;
   const cx = Float32Array.from(chars, (ch) => ch.x * c.w - lag);
   const assign = assignChars(chars, cx, glyphs, em);
-  const l: PLine = { box, em, chars, cx, glyphs, assign };
+  const l: PLine = { box, em, chars, cx, glyphs, assign, ...(baseEm < em ? { baseEm } : {}) };
   const cands: Cand[] = [];
   const tryCand = (k0: number, k1: number) => {
     const g = { x0: glyphs[k0].x0, y0: glyphs[k0].y0, x1: glyphs[k0].x1, y1: glyphs[k0].y1 };

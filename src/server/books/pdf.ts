@@ -434,6 +434,8 @@ export interface PpHeld {
   /** ανά γραμμή: οι λέξεις της και το μέγεθος των γραμμάτων της (pixel) */
   words: PWord[][];
   ems: number[];
+  /** ανά γραμμή: το μέγεθος χωρίς τους γλύφους που κατεβαίνουν κάτω από τη γραμμή βάσης (παρενθέσεις, αγκύλες, g, p, y) */
+  baseEms?: number[];
   /** γραμμές με υποψήφια σύμβολα κομματιών */
   pending: Array<{ li: number; l: PLine }>;
 }
@@ -511,6 +513,9 @@ export function ppSizes(h: PpHeld, fallbackPt = 0): { em: number[]; body: number
   const few = (i: number) => h.words[i].reduce((n, w) => n + w.text.length, 0) <= 12;
   const soleNum = (i: number) => h.words[i].length === 1 && /^\d{1,3}$/.test(h.words[i][0].text.trim());
   const near = (e: number, i: number, b: number) => e >= (few(i) ? 0.55 : 0.78) * b && e <= (soleNum(i) ? 1.14 : 1.28) * b;
+  // (και γραμμή που βγαίνει μεγαλύτερη μόνο από γλύφους που κατεβαίνουν κάτω από τη γραμμή βάσης, παρενθέσεις, αγκύλες,
+  // g, p, y: χωρίς αυτούς είναι στο μέγεθος της σελίδας. «1.♔f2?? h4! 2.♔f3 (2.♔g2 g4) 2...h3» έβγαινε 1,3 φορές και
+  // γινόταν επικεφαλίδα)
   // (σε γεμάτη σελίδα με διάγραμμα, οι «γραμμές» που διαβάστηκαν μέσα στη σκακιέρα — συντεταγμένες, κομμάτια — είναι συχνά
   // περισσότερες από τις γραμμές κειμένου, και η διάμεσος πέφτει στο μέγεθός τους, πάνω από το κείμενο. Μια γραμμή κειμένου
   // με λιγότερα ψηλά γράμματα έμενε τότε κάτω από το εύρος, μικρότερη, και τα γράμματά της έβγαιναν παχιά για το μέγεθός
@@ -518,7 +523,10 @@ export function ppSizes(h: PpHeld, fallbackPt = 0): { em: number[]; body: number
   // κειμένου)
   const text = real.length >= MIN_BODY_LINES ? [...real].sort((p, q) => p - q)[real.length >> 1] : body;
   return {
-    em: h.ems.map((e, i) => (near(e, i, body) || (text < body && e < body && near(e, i, text)) ? body : e)),
+    em: h.ems.map((e, i) => {
+      const b = h.baseEms?.[i] ?? e;
+      return near(e, i, body) || (b < e && near(b, i, body)) || (text < body && e < body && near(e, i, text)) ? body : e;
+    }),
     body,
   };
 }
@@ -1126,10 +1134,11 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
               } else {
                 boards = imageBoards(frame, job.ph, cells, job.pw, 1400, true, crops);
               }
-              const h: PpHeld = { job, fr: { x0: frame.x0, y0: frame.y0, w: frame.w, h: frame.h }, iw: frame.img.w, ih: frame.img.h, boards, words: [], ems: [], pending: [] };
+              const h: PpHeld = { job, fr: { x0: frame.x0, y0: frame.y0, w: frame.w, h: frame.h }, iw: frame.img.w, ih: frame.img.h, boards, words: [], ems: [], baseEms: [], pending: [] };
               const withCand = new Set(res.cands.map((c) => c.line));
               res.lines.forEach((l, li) => {
                 h.ems.push(l.em);
+                h.baseEms!.push(l.baseEm ?? l.em);
                 // οι γραμμές χωρίς υποψήφια σύμβολα γίνονται αμέσως λέξεις· οι άλλες περιμένουν την απόφαση
                 if (withCand.has(li)) {
                   h.words.push([]);
