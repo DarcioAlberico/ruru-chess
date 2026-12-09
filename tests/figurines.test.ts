@@ -244,6 +244,16 @@ describe('figurines: κείμενο και λέξεις', () => {
     expect(lineText(moveLine('knight', ['e', 0.6]).l, new Map([[2, N]]))).toBe(`1.${N}f3 d5`);
   });
 
+  it('το γράμμα πάνω στο σύμβολο φεύγει όταν μετά το ψηφίο έρχεται τετράγωνο («31.♘1d2», «♘1xd2»: σειρά αφετηρίας)', () => {
+    // το μοντέλο διάβασε το σύμβολο ως «g»: κρατημένο, η κίνηση γινόταν «♘g1d2» και η γραμμή κοβόταν εκεί
+    const { c, mid } = drawLine([['tall', 4], ['dot', 3], ['knight', 5], ['tall', 4], ['tall', 4], ['tall', 3]]);
+    const { l } = analyseLine(c, chars(c, mid, [['1', 0], ['.', 1], ['g', 2], ['1', 3], ['d', 4], ['2', 5]]), BOX, 44, 1, 0);
+    expect(lineText(l, new Map([[2, N]]))).toBe(`1.${N}1d2`);
+    const x = drawLine([['tall', 4], ['dot', 3], ['knight', 5], ['tall', 4], ['low', 4], ['tall', 4], ['tall', 3]]);
+    const lx = analyseLine(x.c, chars(x.c, x.mid, [['1', 0], ['.', 1], ['g', 2], ['1', 3], ['x', 4], ['d', 5], ['2', 6]]), BOX, 44, 1, 0).l;
+    expect(lineText(lx, new Map([[2, N]]))).toBe(`1.${N}1xd2`);
+  });
+
   it('το κενό που το μοντέλο έγραψε πριν από το σύμβολο της προαγωγής πάει μετά από αυτό («h1= 6.f7» → «h1=♕ 6.f7»)', () => {
     const Q = figChar(1);
     const R = figChar(2);

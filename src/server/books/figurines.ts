@@ -800,9 +800,12 @@ function lineCells(l: PLine, figs: Map<number, string>, spans: Map<number, numbe
       flush(g + 1);
       // «21.♗f3» με το «f» κολλημένο στο «3» (ένας γλύφος): το μοντέλο διαβάζει «f3» και η στοίχιση δίνει το «f» στο
       // σύμβολο. Γράμμα στήλης πάνω στο σύμβολο με ψηφίο σειράς αμέσως μετά, σε άλλον γλύφο: είναι η στήλη της κίνησης
+      // (όχι όταν μετά το ψηφίο έρχεται τετράγωνο: στο «31.♖6h2» ή «♘1xd2» το ψηφίο είναι η σειρά αφετηρίας, και το γράμμα
+      // είναι το ίδιο το σύμβολο διαβασμένο ως γράμμα· κρατημένο, έκανε την κίνηση «♖g6h2» και έκοβε τη γραμμή)
       const after = l.chars[i + 1];
       const ga = after ? (host.get(l.assign[i + 1]) ?? l.assign[i + 1]) : -1;
-      if (/^[a-h]$/.test(ch.ch) && after && /^[1-8]$/.test(after.ch) && ga >= 0 && ga !== g && !figs.has(ga)) cells.push({ s: ch.ch, g: -1 });
+      const square = /^x?[a-h][1-8]/.test(l.chars.slice(i + 2, i + 5).map((c) => c.ch).join(''));
+      if (/^[a-h]$/.test(ch.ch) && after && /^[1-8]$/.test(after.ch) && !square && ga >= 0 && ga !== g && !figs.has(ga)) cells.push({ s: ch.ch, g: -1 });
       return;
     }
     flush(g);
