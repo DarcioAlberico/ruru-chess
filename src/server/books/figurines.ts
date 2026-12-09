@@ -400,9 +400,16 @@ export function glyphVec(c: Gray, g: Box): Uint8Array {
 const MOVE_AFTER = /^(?:[a-h]?[1-8]?x?[a-h][1-8]|x[a-h][1-8])/;
 /** χαλαρά (για τους υποψήφιους): και με το «1» διαβασμένο «l» ή «I» («Kcl») */
 const MOVE_LOOSE = /^(?:[a-h]?[1-8]?x?[a-h][1-8lI](?![a-z])|x[a-h][1-8lI](?![a-z]))/;
+/**
+ * ό,τι μένει στη γραμμή από κίνηση που κόβεται στο τέλος της («», «g», «x», «xh»): η υπόλοιπη στην επόμενη γραμμή (ποτέ
+ * ψηφίο: γλύφος και «3» στο τέλος είναι η στήλη ολόκληρου τετραγώνου, «20.♗f3»)
+ */
+const LINE_END_MOVE = /^[a-h]?[x×]?[a-h]?\s*$/;
+/** πριν από το σύμβολο: αριθμός κίνησης («28.», «24…», «28» όταν η τελεία πήγε στο σύμβολο, όχι «h4.») ή κίνηση («h4», «xd7+») */
+const MOVE_BEFORE = /(?:(?:^|[^a-h\d])\d{1,3}[.…]?|\.\.\.|[a-h][1-8][+#†‡!?]{0,2})$/;
 
-/** το κείμενο του μοντέλου μετά τον γλύφο `k1` (χωρίς τα κενά της αρχής) και πριν από τον `k0` */
-function around(l: PLine, k0: number, k1: number): { after: string; before: string } {
+/** το κείμενο του μοντέλου μετά τον γλύφο `k1` (χωρίς τα κενά της αρχής) και πριν από τον `k0`· `end`: το `after` φτάνει ως το τέλος της γραμμής */
+function around(l: PLine, k0: number, k1: number): { after: string; before: string; end: boolean } {
   let i0 = l.chars.length;
   for (let i = 0; i < l.chars.length; i++) {
     if (l.assign[i] > k1) {
@@ -416,7 +423,7 @@ function around(l: PLine, k0: number, k1: number): { after: string; before: stri
   for (let i = Math.max(0, j - 2); i <= j; i++) before += l.chars[i].ch;
   let after = '';
   for (let i = i0; i < Math.min(l.chars.length, i0 + 8); i++) after += l.chars[i].ch;
-  return { after, before };
+  return { after, before, end: i0 + 8 >= l.chars.length };
 }
 
 /**
@@ -451,7 +458,7 @@ export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, pa
     // όχι στενά και ψηλά («†», «!», «?», παρενθέσεις), ούτε στο ύψος των πεζών «a», «c», «e»: τα σύμβολα είναι από 0,69 em
     // και πάνω, και το em εδώ είναι ως ×1,25 το πραγματικό
     if (bw < 0.36 * em || bh < 0.52 * em || bw > (k1 > k0 ? 1.2 : 1.5) * em || bw < 0.58 * bh) return;
-    const { after, before } = around(l, k0, k1);
+    const { after, before, end } = around(l, k0, k1);
     // σύμβολο κομματιού δεν προηγείται ποτέ τελείας ή αποσιωπητικών (αποτρέπει ψηφίο αριθμού κίνησης όπως «14.Rc1» -> «1 <fig>.Rc1»)
     if (/^[.\u2026]/.test(after.trimStart())) return;
     // χαρακτήρας άλλης γραφής πάνω στον γλύφο («皇» για αξιωματικό, «主», «出»): το μοντέλο δεν ξέρει το σύμβολο και
@@ -463,7 +470,11 @@ export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, pa
     const starts = !prev || g.x0 - prev.x1 >= 0.16 * em || (prev.y1 - prev.y0 + 1 < 0.25 * em && prev.x1 - prev.x0 + 1 < 0.25 * em) || /[(\[=…/]$/.test(before);
     const strict = starts && (MOVE_AFTER.test(after) || (/=$/.test(before) && p < SURE));
     // (χαλαρά: και με έναν ψεύτικο χαρακτήρα ανάμεσα, που η στοίχιση έδωσε στον επόμενο γλύφο)
-    if (!strict && !(starts && (MOVE_LOOSE.test(after) || MOVE_LOOSE.test(after.slice(1).trimStart())))) return;
+    const loose = starts && (MOVE_LOOSE.test(after) || MOVE_LOOSE.test(after.slice(1).trimStart()));
+    // κίνηση που κόβεται στο τέλος της γραμμής («28.♖» και «e4» στην επόμενη, «12.♔g» και «2»), μετά από αριθμό κίνησης ή
+    // κίνηση: υποψήφιος (ένας γλύφος) χωρίς κίνηση μετά, δηλαδή σύμβολο μόνο αν μοιάζει με ομάδα συμβόλων του βιβλίου
+    const broken = k1 === k0 && starts && end && LINE_END_MOVE.test(after) && MOVE_BEFORE.test(before);
+    if (!strict && !loose && !broken) return;
     const raw = glyphRaw(c, g);
     cands.push({ page, line, glyph: k0, span: k1 - k0 + 1, vec: blurVec(raw), raw, ch: own.map((o) => o.ch).join(''), p, move: strict });
   };

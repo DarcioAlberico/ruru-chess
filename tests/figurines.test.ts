@@ -145,6 +145,31 @@ describe('figurines: γλύφοι και στοίχιση', () => {
   it('γλύφος που δεν ακολουθείται από κίνηση δεν είναι υποψήφιος', () => {
     expect(moveLine('knight', null, 1, 0, 'or').cands).toHaveLength(0);
   });
+
+  it('κίνηση κομμένη στο τέλος της γραμμής («28.♘» / «e4», «2.♘f» / «3»): υποψήφιος χωρίς κίνηση, σύμβολο αν μοιάζει με ομάδα', () => {
+    // «28.♘»: 0 '2', 1 '8', 2 '.', 3 ίππος που το μοντέλο διάβασε «2»
+    const a = drawLine([['tall', 4], ['tall', 3], ['dot', 3], ['knight', 5]]);
+    const end = analyseLine(a.c, chars(a.c, a.mid, [['2', 0], ['8', 1], ['.', 2], ['2', 3]]), BOX, 44, 1, 5).cands;
+    expect(end).toHaveLength(1);
+    expect(end[0]).toMatchObject({ glyph: 3, ch: '2', move: false });
+    // «2.♘f»: η στήλη στη γραμμή, ο αριθμός της στην επόμενη
+    const b = drawLine([['tall', 4], ['dot', 3], ['knight', 5], ['tall', 4]]);
+    const file = analyseLine(b.c, chars(b.c, b.mid, [['2', 0], ['.', 1], ['f', 3]]), BOX, 44, 1, 6).cands;
+    expect(file).toHaveLength(1);
+    expect(file[0]).toMatchObject({ glyph: 2, move: false });
+    // σύμβολο μόνο μαζί με ομάδα από σπόρους (αδιάβαστα σύμβολα πριν από κίνηση)
+    const { cluster } = decideFigurines([...moveLine('knight', null, 1, 0).cands, ...moveLine('knight', ['2', 0.4], 1, 1).cands, ...end, ...file]);
+    expect(cluster[0]).toBeGreaterThanOrEqual(0);
+    expect([cluster[2], cluster[3]]).toEqual([cluster[0], cluster[0]]);
+    expect(Array.from(decideFigurines([...end, ...file]).cluster)).toEqual([-1, -1]);
+    // λέξη στο τέλος γραμμής πρόζας («and He»): όχι
+    const c = drawLine([['tall', 4], ['tall', 3], ['tall', 3], ['wide', 16], ['tall', 3]]);
+    expect(analyseLine(c.c, chars(c.c, c.mid, [['a', 0], ['n', 1], ['d', 2], [' ', -1], ['H', 3], ['e', 4]]), BOX, 44, 1, 7).cands).toHaveLength(0);
+    // ολόκληρη κίνηση στο τέλος («2.♘d7», φαρδύ «d»): το «d» πριν από το «7» δεν είναι υποψήφιος, μόνο το σύμβολο
+    const d = drawLine([['tall', 4], ['dot', 3], ['knight', 5], ['wide', 10], ['tall', 3]]);
+    const whole = analyseLine(d.c, chars(d.c, d.mid, [['2', 0], ['.', 1], ['d', 3], ['7', 4]]), BOX, 44, 1, 8).cands;
+    expect(whole.map((k) => [k.glyph, k.move])).toEqual([[2, true]]);
+  });
 });
 
 describe('figurines: απόφαση σε όλο το βιβλίο', () => {

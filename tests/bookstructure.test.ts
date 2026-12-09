@@ -29,6 +29,38 @@ describe('γραμμές και παράγραφοι', () => {
     expect(text('the f1-', 'bishop')).toBe('the f1-bishop');
   });
 
+  it('κίνηση κομμένη στην αλλαγή γραμμής: χωρίς κενό, μόνο όταν είναι κίνηση', () => {
+    const text = (a: string, b: string) => toParagraphs([line(600, a), line(588, b)] as never, {})[0].text;
+    expect(text('27.g4 Rd3 28.R', 'e4 Rd5 29.a4')).toBe('27.g4 Rd3 28.Re4 Rd5 29.a4');
+    expect(text('11.Kh3 Rh8 12.Kg', '2 Rh7')).toBe('11.Kh3 Rh8 12.Kg2 Rh7');
+    expect(text('18.Kb1 dxe3 19.Rxd7 B', 'e4+ 20.Ka1')).toBe('18.Kb1 dxe3 19.Rxd7 Be4+ 20.Ka1');
+    expect(text('23.Ne4 Qxc6 24.Qx', 'c6 bxc6')).toBe('23.Ne4 Qxc6 24.Qxc6 bxc6');
+    expect(text('23.Rxf4 Qxf4 24.gxf', '4 Nf5-+')).toBe('23.Rxf4 Qxf4 24.gxf4 Nf5-+');
+    expect(text('27.g4 Bd3+ 28.Kc1 a', '6-+ White is')).toBe('27.g4 Bd3+ 28.Kc1 a6-+ White is');
+    expect(text('27...Rxc4+ 28.Kd1 f', 'xg6 29.Rxg5')).toBe('27...Rxc4+ 28.Kd1 fxg6 29.Rxg5');
+    // σύμβολα κομματιών από εικόνα: και χωρίς αριθμό ή κίνηση πριν
+    expect(text('27.g4 \uE0C1d3 28.\uE0C1', 'e4 \uE0C1d5')).toBe('27.g4 \uE0C1d3 28.\uE0C1e4 \uE0C1d5');
+    expect(text('the knight goes \uE0A0', 'f3 and wins')).toBe('the knight goes \uE0A0f3 and wins');
+    // πρόζα και ολόκληρες κινήσεις: κενό
+    expect(text('this is plan B', 'e4 is the move')).toBe('this is plan B e4 is the move');
+    expect(text('a b c d e f g h', '1-37 White to move')).toBe('a b c d e f g h 1-37 White to move');
+    expect(text('the only way to draw a', '1.Kg5 Kg7')).toBe('the only way to draw a 1.Kg5 Kg7');
+    expect(text('11.Kh3 Rh8 12.Kg2', 'Rh7 13.Ng6')).toBe('11.Kh3 Rh8 12.Kg2 Rh7 13.Ng6');
+    expect(text('and then 12.', 'Kg2 Rh7')).toBe('and then 12. Kg2 Rh7');
+  });
+
+  it('κίνηση κομμένη στην αλλαγή γραμμής εκεί όπου αλλάζει το πάχος: όλη με τη συνέχειά της', () => {
+    const fontLine = (y: number, text: string, font: string) => ({ page: 1, x: 50, y, size: 10, segs: [{ text, font, x: 50, end: 50 + text.length * 5 }] });
+    const [p] = toParagraphs([fontLine(600, '14.Bf1 Bxf1 15.R', 'f1'), fontLine(588, 'xf1 c4 and wins', 'f2')] as never, { f1: 'prose', f2: 'main' });
+    expect(p.text).toBe('14.Bf1 Bxf1 15.Rxf1 c4 and wins');
+    expect(p.runs.map((r) => [r.text, r.main])).toEqual([
+      ['14.Bf1 Bxf1 ', false],
+      ['15.Rxf1 c4 and wins', true],
+    ]);
+    const moves = tokenize(p.runs).flatMap((t) => (t.k === 'move' ? [`${t.num ?? ''}${t.san}`] : []));
+    expect(moves).toEqual(['14Bf1', 'Bxf1', '15Rxf1', 'c4']);
+  });
+
   it('συνέχεια παραγράφου στην επόμενη σελίδα: με την εσοχή της τελευταίας γραμμής', () => {
     const lines = [line(600, 'B) 11.cxd4 with an', 64), line(588, 'edge for White in the game', 50), { ...line(700, 'Zelcic-Krnic and more', 50), page: 2 }];
     const paras = toParagraphs(lines as never, {});

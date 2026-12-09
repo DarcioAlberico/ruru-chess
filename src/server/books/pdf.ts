@@ -1730,6 +1730,28 @@ const FIGURINE_FONT_RE = /figurine/i;
 const AFTER_FIG_SQ_RE = /^[a-h]?[1-8]?[x×]?[a-h][1-8](?![a-z\d])/;
 /** κίνηση στο τέλος του προηγούμενου κομματιού (ώστε «12.e4² d5» να μένει αξιολόγηση και όχι κομμάτι) */
 const PREV_MOVE_END_RE = /(?:[a-h][1-8]|O-O(?:-O)?|0-0(?:-0)?)[+#†‡!?]*$/;
+/** σύμβολο κομματιού: Unicode, από εικόνα (U+E000–U+E0FF), από γραμματοσειρά figurine (U+F100–U+F1FF) */
+const BREAK_FIG = String.raw`[\u2654-\u265F\uE000-\uE0FF\uF100-\uF1FF]`;
+/** η τελευταία λέξη της γραμμής: αριθμός κίνησης (αν υπάρχει) και η αρχή μιας κίνησης («R», «Kg», «Qx», «gxf», «a») */
+const BREAK_WORD_RE = new RegExp(String.raw`^(\d{1,3}(?:\.{1,3}|…))?((${BREAK_FIG}|[KQRBN])?[a-h1-8]?[x×]?[a-h]?)$`);
+const BREAK_PIECE_RE = new RegExp(String.raw`^(?:${BREAK_FIG}|[KQRBN])[a-h]?[1-8]?[x×]?[a-h][1-8](?![a-z\d])`);
+const BREAK_PAWN_RE = /^[a-h](?:[x×][a-h])?[1-8](?![\d./a-z]|-\d)/;
+
+/**
+ * Κίνηση που κόπηκε στην αλλαγή γραμμής (στοιχειοθεσία που σπάει τις κινήσεις όπου τύχει: «28.R» / «e4», «12.Kg» / «2»,
+ * «24.Qx» / «c6», «24.gxf» / «4», «28.Kc1 a» / «6-+»): οι δύο γραμμές ενώνονται χωρίς κενό. `a`: το κείμενο ως εδώ,
+ * `b`: η επόμενη γραμμή. Με γράμμα κομματιού ή πιόνι (λέξεις και της πρόζας: «plan B», «a») μόνο με αριθμό κίνησης ή
+ * μετά από κίνηση· με σύμβολο κομματιού πάντα. Δίνει πού αρχίζει στο `a` η κομμένη κίνηση (με τον αριθμό της), ή -1.
+ */
+export function brokenMove(a: string, b: string): number {
+  const words = a.slice(-48).split(/[\s([]+/);
+  const w = words[words.length - 1];
+  const m = BREAK_WORD_RE.exec(w);
+  if (!m?.[2]) return -1;
+  const [, num, body, piece] = m;
+  if (!num && !(piece && !/[KQRBN]/.test(piece)) && !PREV_MOVE_END_RE.test(words[words.length - 2] ?? '')) return -1;
+  return (piece ? BREAK_PIECE_RE : BREAK_PAWN_RE).test(body + b) ? a.length - w.length : -1;
+}
 
 function isMappableFig(ch: string): boolean {
   const code = ch.charCodeAt(0);
@@ -2279,6 +2301,8 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       (prev !== null && prev.page !== l.page && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)\s/.test(t)) ||
       (Math.abs(indent - cur.indent) > 4 && /^[A-Za-z]{1,2}\d{0,2}(?:\.\d{1,2}){0,3}\)/.test(t)));
     const runs = runsHere;
+    // (κίνηση κομμένη στην αλλαγή γραμμής: πού αρχίζει στο τελευταίο κομμάτι της παραγράφου, αλλιώς -1)
+    let glue = -1;
     if (newPara) {
       cur = { page: l.page, indent, heading, caption, runs: [], text: '', ...(centered(l) ? { centered: true } : {}) };
       out.push(cur);
@@ -2286,15 +2310,31 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       // συνέχεια της παραγράφου στην επόμενη γραμμή: κενό, ή ένωση λέξης που κόπηκε με παύλα
       const last = cur.runs[cur.runs.length - 1];
       const next = runs.find((r) => r.text.trim())?.text.trimStart() ?? '';
+      const cut = brokenMove(last.text.trimEnd(), next);
       if (/\S-$/.test(last.text) && (/(?:^|[^\p{L}])\p{L}-$|\d-$/u.test(last.text) || /^\p{Lu}/u.test(next) || (/(?:^|[\s.…])[0O]-(?:[0O]-)?$/.test(last.text) && /^[0O]/.test(next)))) {
         // η παύλα μένει, χωρίς κενό: «d-» «pawn», «f1-» «bishop», «e7-» «e5», «Vasiukov-» «Gheorghiu», το ροκέ «10.0-» «0»
       } else if (/[a-zα-ω]-$/i.test(last.text) && /^[a-zα-ω]/.test(next)) last.text = last.text.slice(0, -1);
       else if (/[\uF100-\uF1FF]$/.test(last.text) && AFTER_FIG_SQ_RE.test(next)) {
         // σύμβολο κομματιού στο τέλος γραμμής πριν από τετράγωνο στην επόμενη: χωρίς κενό
+      } else if (cut >= 0) {
+        // κίνηση κομμένη στην αλλαγή γραμμής: χωρίς κενό
+        last.text = last.text.trimEnd();
+        glue = cut;
       } else if (!/\s$/.test(last.text)) last.text += ' ';
       (cur.lineStarts ??= []).push(cur.runs.reduce((n, r) => n + r.text.length, 0));
     }
-    for (const r of runs) {
+    for (const run of runs) {
+      // κίνηση κομμένη στην αλλαγή γραμμής: χωρίς τα κενά της αρχής της γραμμής, και όλη σε ένα κομμάτι· αν το πάχος
+      // αλλάζει εκεί («15.♖» άλλο, «xf1 c4» έντονο), η αρχή της πάει με τη συνέχεια, όπως ο αριθμός κίνησης στο `tokenize`
+      const r = glue >= 0 ? { ...run, text: run.text.trimStart() } : run;
+      if (glue >= 0 && !r.text) continue;
+      const prevRun = cur!.runs[cur!.runs.length - 1];
+      if (glue >= 0 && prevRun && (prevRun.main !== r.main || Boolean(prevRun.top) !== Boolean(r.top))) {
+        r.text = prevRun.text.slice(glue) + r.text;
+        prevRun.text = prevRun.text.slice(0, glue);
+        if (!prevRun.text) cur!.runs.pop();
+      }
+      glue = -1;
       const last = cur!.runs[cur!.runs.length - 1];
       if (last && last.main === r.main && Boolean(last.top) === Boolean(r.top)) last.text += r.text;
       else cur!.runs.push({ ...r });
