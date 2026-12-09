@@ -1460,14 +1460,23 @@ class Builder {
    */
   runsAfter(ps: BookParagraph[], placement: string, turn: 'w' | 'b' | null): { tip: number; diagram: number } {
     const toks: Array<Extract<Token, { k: 'move' }>> = [];
+    // η λεζάντα κάτω από το διάγραμμα («Position after: 19...h5!?») λέει την κίνηση που οδηγεί στη θέση του, όχι κίνηση
+    // που ακολουθεί: οι δύο σειρές μετρούν από το κείμενο μετά από αυτήν. Αλλιώς καμία δεν έπαιζε (η κίνηση της λεζάντας
+    // δεν παίζεται ούτε στη θέση του διαγράμματος ούτε μετά από τον εαυτό της), και ένα διάγραμμα με ένα τετράγωνο
+    // διαβασμένο λάθος ξεκινούσε απόσπασμα από τη λάθος θέση του, με όλη τη βαριάντα που ακολουθεί.
+    let cap: Extract<Token, { k: 'move' }> | null = null;
     for (const p of ps) {
       if (p.heading || p.diagram || toks.length >= 12) break;
+      if (p.caption || CAPTION_RE.test(p.text)) {
+        if (!toks.length) cap ??= upcomingTokens(p, this.bare).find((t): t is Extract<Token, { k: 'move' }> => t.k === 'move' && t.num !== null) ?? null;
+        continue;
+      }
       for (const t of upcomingTokens(p, this.bare)) if (t.k === 'move' && toks.length < 12) toks.push(t);
     }
     // (όχι σκέτα τετράγωνα χωρίς αριθμό στην αρχή: «a weakness on d5 and pressure on f7» μοιάζουν με κινήσεις πιονιού)
     while (toks.length && toks[0].num === null && /^[a-h][1-8]$/.test(toks[0].san)) toks.shift();
     const abs = (t: Extract<Token, { k: 'move' }>) => (t.num === null ? null : (t.num - 1) * 2 + (t.black ? 2 : 1));
-    const run = (fen: string, ply: number | null): number => {
+    const run = (fen: string, ply: number | null, lead: Extract<Token, { k: 'move' }> | null = null): number => {
       let pos: Position;
       try {
         pos = Position.fromFen(fen);
@@ -1475,7 +1484,7 @@ class Builder {
         return 0;
       }
       let n = 0;
-      for (const t of toks) {
+      for (const t of lead ? [lead, ...toks] : toks) {
         const at = abs(t);
         if (at !== null && ply !== null && at !== ply + 1) break;
         const m = sanIn(pos, t.san);
@@ -1486,7 +1495,17 @@ class Builder {
       }
       return n;
     };
-    const tip = Math.max(run(this.mainTip.fen, this.mainTip.ply + this.base), run(this.cursor.fen, this.cursor.ply + this.base));
+    // (από την κύρια γραμμή και από τον δρομέα: από τον κόμβο της λεζάντας όταν είναι στον δρόμο τους, όπως στο
+    // `caption`· αλλιώς με την κίνηση της λεζάντας πρώτη, για κείμενο που έγραψε την κίνηση του διαγράμματος μόνο εκεί)
+    const from = (start: GameNode): number => {
+      if (!cap) return run(start.fen, start.ply + this.base);
+      const ply = abs(cap)! - this.base;
+      let n: GameNode | null = start;
+      while (n && n.ply > ply) n = n.parent;
+      if (n && n.ply === ply && sanKey(n.san) === sanKey(cap.san)) return run(n.fen, n.ply + this.base);
+      return run(start.fen, start.ply + this.base, cap);
+    };
+    const tip = Math.max(from(this.mainTip), from(this.cursor));
     const side = turn ?? (toks.find((t) => t.num !== null)?.black ? 'b' : 'w');
     return { tip, diagram: run(diagramFen(placement, side), null) };
   }
