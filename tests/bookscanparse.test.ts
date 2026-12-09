@@ -326,6 +326,16 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(all).toMatch(/4\. d3 Bc5 5\. c3/);
   });
 
+  it('κίνηση που χάθηκε πριν από διάγραμμα με λεζάντα: συμπληρώνεται από τη θέση του, με την επόμενη κίνηση μετά τη λεζάντα', () => {
+    // «4...Nf6» διαβάστηκε «4...6»· το διάγραμμα δείχνει τη θέση μετά το 4...Nf6 και η λεζάντα το λέει
+    const afterNf6: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R', turn: null } };
+    const paras2 = [heading('Chapter 1'), para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4', true), para('4...6'), afterNf6, para('Position after: 4...Nf6'), para('5.O-O Be7 6.Re1', true)];
+    const res = parseBook(paras2, { title: 'T', author: '', trusted: () => true, fixed: () => true });
+    expect(res.pgn).not.toMatch(/\[FEN /);
+    expect(res.pgn).not.toMatch(/--/);
+    expect(moves(res.pgn)).toMatch(/4\. Ba4 (?:4\.\.\. )?Nf6 5\. O-O Be7 6\. Re1/);
+  });
+
   it('η θέση ορίζεται από την πρώτη κίνηση με αριθμό, όχι από κίνηση της πρόζας πριν από αυτήν («Black threatens ...Kc5»)', () => {
     const study: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '8/8/8/1N1k4/1p6/8/7K/8', turn: null } };
     const text: BookParagraph = { ...para(''), runs: [{ text: 'Black threatens ...Kc5, so the first move is forced: ', main: false }, { text: '1.Nc7+! Kc4 2.Ne8', main: true }] };
