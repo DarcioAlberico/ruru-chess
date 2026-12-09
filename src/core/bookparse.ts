@@ -4968,7 +4968,8 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
             for (let j = pi + 1; j < paragraphs.length && j < pi + 6 && !next; j++) {
               const q = paragraphs[j];
               if (q.heading) break;
-              if (q.diagram || ex.consumed.has(j)) continue;
+              // (όχι η λεζάντα του διαγράμματος, «Position after: 8...♕d7»: η κίνησή της οδηγεί στη θέση του, δεν ακολουθεί)
+              if (q.diagram || ex.consumed.has(j) || q.caption || CAPTION_RE.test(q.text)) continue;
               const mv = tokenize(q.runs, bare).find((x): x is Extract<Token, { k: 'move' }> => x.k === 'move' && x.num !== null);
               if (mv?.num != null) next = { num: mv.num, black: mv.black };
             }
