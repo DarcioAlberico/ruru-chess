@@ -464,27 +464,37 @@ function wordInBoard(h: PpHeld, w: PWord, coord = false): boolean {
   });
 }
 
-/** Το συνηθισμένο μέγεθος γραμμάτων όλου του βιβλίου σε PDF points (`em * sy`), από γραμμές έξω από σκακιέρες. */
+/** τα μεγέθη (pixel) των γραμμών μιας σελίδας που έχουν κείμενο έξω από σκακιέρες */
+const textLines = (h: PpHeld) => h.ems.filter((e, i) => e > 0 && h.words[i].some((w) => !wordInBoard(h, w, isCoordLine(h.words[i]))));
+
+/**
+ * Το συνηθισμένο μέγεθος γραμμάτων του βιβλίου σε PDF points, η εφεδρεία των αραιών σελίδων στο `ppSizes`: η διάμεσος
+ * του μεγέθους που παίρνουν οι γεμάτες σελίδες (≥ MIN_BODY_LINES γραμμές κειμένου), ώστε μια αραιή σελίδα να μετρά το
+ * πάχος των λέξεών της στην ίδια κλίμακα με τις άλλες. Η διάμεσος όλων των γραμμών (εδώ μόνο χωρίς γεμάτες σελίδες)
+ * μπορεί να πέσει ανάμεσα σε δύο συχνά μεγέθη κειμένου: λίγες γραμμές σκουπίδια, π.χ. τα κομμάτια μιας σκακιέρας που
+ * δεν βρέθηκε, τη μετακινούσαν, και άλλαζαν τα έντονα των αραιών σελίδων.
+ */
 export function ppBodyPt(pages: PpHeld[]): number {
+  const full: number[] = [];
   const pts: number[] = [];
   for (const h of pages) {
     const sy = h.ih > 0 ? h.fr.h / h.ih : 0;
     if (sy <= 0) continue;
-    h.ems.forEach((e, i) => {
-      const coord = isCoordLine(h.words[i]);
-      if (e > 0 && h.words[i].some((w) => !wordInBoard(h, w, coord))) pts.push(e * sy);
-    });
+    const real = textLines(h);
+    for (const e of real) pts.push(e * sy);
+    if (real.length >= MIN_BODY_LINES) full.push(ppSizes(h).body * sy);
   }
-  pts.sort((p, q) => p - q);
-  return pts.length ? pts[pts.length >> 1] : 0;
+  const mid = (v: number[]) => v.sort((p, q) => p - q)[v.length >> 1];
+  return full.length ? mid(full) : pts.length ? mid(pts) : 0;
 }
 
 /** Το μέγεθος των γραμμάτων κάθε γραμμής μιας σελίδας του αναγνώστη εικόνας (pixel) και το συνηθισμένο της σελίδας. */
 export function ppSizes(h: PpHeld, fallbackPt = 0): { em: number[]; body: number } {
   // το μέγεθος κάθε γραμμής βγαίνει χονδρικά (από το ύψος των γλύφων της): οι γραμμές κοντά στο συνηθισμένο μέγεθος της
-  // σελίδας παίρνουν όλες το ίδιο· σε αραιή σελίδα (< 8 γραμμές έξω από σκακιέρες), εφεδρεία η διάμεσος του βιβλίου σε pt
+  // σελίδας παίρνουν όλες το ίδιο· σε αραιή σελίδα (< 8 γραμμές έξω από σκακιέρες), εφεδρεία το μέγεθος του βιβλίου σε
+  // pt (`ppBodyPt`)
   const sizes = h.ems.filter((_, i) => h.words[i].length).sort((p, q) => p - q);
-  const real = h.ems.filter((e, i) => e > 0 && h.words[i].some((w) => !wordInBoard(h, w, isCoordLine(h.words[i]))));
+  const real = textLines(h);
   const sy = h.ih > 0 ? h.fr.h / h.ih : 0;
   const body =
     real.length >= MIN_BODY_LINES
