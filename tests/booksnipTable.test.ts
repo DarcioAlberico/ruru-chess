@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import type { BookParagraph } from '../src/core/bookparse.ts';
+import { writeGame } from '../src/core/pgn.ts';
+import { normalizeMoveTable, resolveStartParse } from '../src/server/books/snip.ts';
+
+const para = (text: string): BookParagraph => ({
+  page: 1,
+  indent: 0,
+  heading: false,
+  caption: false,
+  text,
+  runs: [{ text, main: true }],
+});
+
+describe('normalizeMoveTable & Lichess/Chess.com screen snip fallback', () => {
+  it('parses a 2-column Lichess move list with figurines and missing move numbers', () => {
+    const lines = [
+      'e4 e6',
+      '\uE001f3 a6',
+      '3 d3 b5',
+      '4 \uE000e2 \uE000b7',
+      '0-0 \uE001f6',
+      '6 a3 d5',
+      '7 \uE001bd2 c5',
+      '8 exd5 exd5',
+      '9 b3 \uE000e7',
+      '10 \uE000b2 \uE001bd7',
+      'c4 d4',
+      'cxb5 axb5',
+      '13 a4 b4',
+      '14 \uE001c4',
+      '1-0',
+      'Black left the game',
+    ];
+    const parsed = resolveStartParse(lines.map(para), null, { title: 'Lichess', author: '' });
+    expect(parsed.score.plies).toBe(27);
+    expect(parsed.res.games).toHaveLength(1);
+    const pgn = writeGame(parsed.res.games[0]);
+    expect(pgn).toContain('1. e4 e6 2. Nf3 a6 3. d3 b5 4. Be2 Bb7 5. O-O Nf6');
+    expect(pgn).toContain('14. Nc4 1-0');
+  });
+
+  it('strips clock times and eval numbers from move-table rows', () => {
+    const lines = ['1 e4 0:59 +0.3 e5 0:58', '2 Nf3 0:57 Nc6 0:55', '3 Bb5 0:54 a6 0:52'];
+    const parsed = resolveStartParse(lines.map(para), null, { title: 'Clock', author: '' });
+    expect(parsed.score.plies).toBe(6);
+    expect(writeGame(parsed.res.games[0])).toContain('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6');
+  });
+
+  it('parses mid-game move-table rows from the current board position', () => {
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+    const lines = ['3 Bb5 a6', '4 Ba4 Nf6'];
+    const parsed = resolveStartParse(lines.map(para), null, {
+      title: 'Midgame',
+      author: '',
+      startFen: fen,
+      startMode: 'auto',
+    });
+    expect(parsed.usedBoard).toBe(true);
+    expect(parsed.score.plies).toBe(4);
+    expect(writeGame(parsed.res.games[0])).toContain('3. Bb5 a6 4. Ba4 Nf6');
+  });
+
+  it('returns null for ordinary prose', () => {
+    expect(normalizeMoveTable([para('White stands slightly better here.'), para('Black should castle soon.')])).toBeNull();
+  });
+});

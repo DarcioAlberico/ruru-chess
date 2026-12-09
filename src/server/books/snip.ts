@@ -106,8 +106,90 @@ export const stoppedEarly = (s: { plies: number; stray: number }): boolean => s.
 
 export type StartMode = 'auto' | 'board' | 'start';
 
-const MOVE_TEXT_RE = /(?:^|[\s(.…])(?:[KQRBNΡΒΠΑΙ♔-♟\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
-const FIRST_NUM_MOVE_RE = /(?:^|[\s(])(\d+)(\.{1,3})\s*(?:[KQRBNΡΒΠΑΙ♔-♟\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
+const MOVE_TEXT_RE = /(?:^|[\s(.…])(?:[KQRBNΡΒΠΑΙ♔-♟\uE000-\uE0FF\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
+const FIRST_NUM_MOVE_RE = /(?:^|[\s(])(\d+)(\.{1,3})\s*(?:[KQRBNΡΒΠΑΙ♔-♟\uE000-\uE0FF\uF100-\uF1FF]?[a-h]?[1-8]?x?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
+
+const TABLE_MOVE_RE = /^(?:[\uE000-\uE0FF\uF100-\uF1FFKQRBNΡΒΠΑΙ♔-♟]?[a-h]?[1-8]?x?[a-h][1-8](?:=?[QRBNΒΠΑΙ\uE000-\uE0FF\uF100-\uF1FF])?|O-O(?:-O)?|0-0(?:-0)?)[+#!?]*$/;
+const TABLE_RESULT_RE = /^(?:1-0|0-1|1\/2-1\/2|½-½|\*)$/;
+const TABLE_NOISE_RE = /^(?:\d{1,2}:\d{2}(?:\.\d+)?|[+-]\d+(?:\.\d+)?)$/;
+
+/**
+ * Μετατρέπει πίνακα κινήσεων 2 στηλών χωρίς τελείες (π.χ. Lichess / Chess.com / live broadcast:
+ * `1 e4 e6`, `Nf3 a6`, `3 d3 b5`) σε αριθμημένη ροή (`1. e4 e6 2. Nf3 a6 3. d3 b5 ...`) ώστε να
+ * την αναλύσει κανονικά το `parseBook`. Χρησιμοποιείται μόνο ως fallback στο Snip όταν το κανονικό
+ * parse δεν βρει καμία κίνηση, άρα δεν επηρεάζει καθόλου βιβλία PDF/EPUB.
+ */
+export function normalizeMoveTable(paragraphs: BookParagraph[]): BookParagraph[] | null {
+  const leadingDiagrams: BookParagraph[] = [];
+  const parts: string[] = [];
+  let result = '';
+  let nextNum = 1;
+  let matchedRows = 0;
+  let totalMoves = 0;
+  let firstPage = 1;
+
+  for (const p of paragraphs) {
+    if (p.diagram) {
+      if (!matchedRows) leadingDiagrams.push(p);
+      continue;
+    }
+    const raw = p.text.trim();
+    if (!raw) continue;
+    const toks = raw
+      .split(/\s+/)
+      .filter((t) => t && !TABLE_NOISE_RE.test(t));
+    if (!toks.length) continue;
+    if (toks.length === 1 && TABLE_RESULT_RE.test(toks[0])) {
+      result = toks[0].replace('½-½', '1/2-1/2');
+      continue;
+    }
+
+    let i = 0;
+    let blackOnly = false;
+    const mNum = /^(\d{1,3})(\.{1,3}|…)?$/.exec(toks[0]);
+    if (mNum) {
+      const n = parseInt(mNum[1], 10);
+      if (n >= 1 && n <= 300) {
+        nextNum = n;
+        blackOnly = Boolean(mNum[2] && (mNum[2].length >= 2 || mNum[2] === '…'));
+        i = 1;
+        if (toks[i] === '...' || toks[i] === '…') {
+          blackOnly = true;
+          i++;
+        }
+      }
+    } else if (toks[0] === '...' || toks[0] === '…') {
+      blackOnly = true;
+      i = 1;
+    }
+
+    const moves = toks.slice(i);
+    if (moves.length >= 1 && moves.length <= 2 && moves.every((t) => TABLE_MOVE_RE.test(t))) {
+      if (!matchedRows) firstPage = p.page || 1;
+      if (blackOnly && moves.length === 1) {
+        parts.push(`${nextNum}... ${moves[0]}`);
+      } else {
+        parts.push(`${nextNum}. ${moves.join(' ')}`);
+      }
+      nextNum++;
+      matchedRows++;
+      totalMoves += moves.length;
+    }
+  }
+
+  if (matchedRows < 2 && totalMoves < 2) return null;
+  if (result) parts.push(result);
+  const combined = parts.join(' ');
+  const row: BookParagraph = {
+    page: firstPage,
+    indent: 0,
+    heading: false,
+    caption: false,
+    text: combined,
+    runs: [{ text: combined, main: true }],
+  };
+  return [...leadingDiagrams, row];
+}
 
 /** Το `fen` είναι η αρχική θέση (ίδια τοποθέτηση κομματιών και παίκτης που παίζει). */
 export function isStartFen(fen: string): boolean {
@@ -156,17 +238,28 @@ export function resolveStartParse(
 ): StartParseResult {
   const { startFen: rawFen, startMode = 'auto', ...bookOpts } = opts;
   const fen = rawFen?.trim() ?? '';
+  const parseWithFallback = (ps: BookParagraph[], b: BookBoards | null) => {
+    const res = parseWithBoards(ps, b, bookOpts);
+    const sc = snipScore(res.games);
+    if (sc.plies > 0 && sc.stray === 0) return { res, score: sc };
+    const tbl = normalizeMoveTable(ps);
+    if (!tbl) return { res, score: sc };
+    const tblRes = parseWithBoards(tbl, cloneBoards(b), bookOpts);
+    const tblScore = snipScore(tblRes.games);
+    return tblScore.plies > sc.plies ? { res: tblRes, score: tblScore } : { res, score: sc };
+  };
   if (startMode === 'start' || !fen || isStartFen(fen)) {
-    const res = parseWithBoards(paragraphs, boards, bookOpts);
-    return { res, score: snipScore(res.games), usedBoard: false };
+    const out = parseWithFallback(paragraphs, boards);
+    return { ...out, usedBoard: false };
   }
   if (startMode === 'board') {
-    const res = parseWithBoards(fromPosition(paragraphs, fen), boards, bookOpts);
-    return { res, score: snipScore(res.games), usedBoard: true };
+    const out = parseWithFallback(fromPosition(paragraphs, fen), boards);
+    return { ...out, usedBoard: true };
   }
   const baseP = cloneParagraphs(paragraphs);
-  const base = parseWithBoards(baseP, cloneBoards(boards), bookOpts);
-  const baseScore = snipScore(base.games);
+  const baseOut = parseWithFallback(baseP, cloneBoards(boards));
+  const base = baseOut.res;
+  const baseScore = baseOut.score;
   const sync = (src: BookParagraph[]) => {
     for (let i = 0; i < paragraphs.length; i++) {
       if (paragraphs[i].diagram && src[i]?.diagram) paragraphs[i].diagram!.placement = src[i].diagram!.placement;
@@ -177,8 +270,9 @@ export function resolveStartParse(
     return { res: base, score: baseScore, usedBoard: false };
   }
   const boardP = cloneParagraphs(paragraphs);
-  const fromBoard = parseWithBoards(fromPosition(boardP, fen), cloneBoards(boards), bookOpts);
-  const boardScore = snipScore(fromBoard.games);
+  const boardOut = parseWithFallback(fromPosition(boardP, fen), cloneBoards(boards));
+  const fromBoard = boardOut.res;
+  const boardScore = boardOut.score;
   if (boardScore.plies > 0 && (baseScore.plies === 0 || boardScore.plies > baseScore.plies)) {
     sync(boardP);
     return { res: fromBoard, score: boardScore, usedBoard: true };
