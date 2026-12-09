@@ -674,10 +674,17 @@ export function ppItems(h: PpHeld, weight: number, bodyPt = 0, boldThr = 1.22): 
     }
     const coord = isCoordLine(line);
     const scale = body > 0 && em[li] < 0.7 * body ? '-s' : body > 0 && em[li] > 1.4 * body ? '-l' : '';
+    // γραμμή κινήσεων σε βάρος επικεφαλίδας, μετρημένη ≥ 1,15·body (μέσα στο εύρος του snap, ως 1,28): ο τίτλος μιας
+    // ενότητας με τις κινήσεις της («a) 9...♗e7 – Early Deviations», «c) 6.e5 ♘d5 7.♘xb5 ♘b6 8.a4»), τυπωμένος μεγαλύτερος
+    // από το κείμενο. Με το μέγεθος του σώματος δεν γινόταν επικεφαλίδα και η ενότητα έμενε μέσα στην προηγούμενη
+    // παρτίδα· κρατά το δικό της (μόνο το `size`: το πάχος μετρήθηκε ήδη με το σώμα). Όχι γραμμή χωρίς κίνηση (ονόματα
+    // παικτών, «Example 8»), ούτε κανονικού ή απλώς έντονου πάχους
+    const titled = body > 0 && rawEm > em[li] && rawEm >= 1.15 * body && cls.every((c) => c === 2) && line.some((w) => /^\d/.test(w.text.trim()) && isOcrMove(w.text));
+    const size = (titled ? rawEm : em[li]) * sy;
     line.forEach((w, i) => {
       if (wordInBoard(h, w, coord)) return;
       const x = h.fr.x0 + w.x0 * sx;
-      items.push({ str: w.text, x, y: h.job.ph - (h.fr.y0 + base * sy), w: (w.x1 - w.x0) * sx, size: em[li] * sy, font: `ocr${['', '-b', '-h'][cls[i]]}${scale}` });
+      items.push({ str: w.text, x, y: h.job.ph - (h.fr.y0 + base * sy), w: (w.x1 - w.x0) * sx, size, font: `ocr${['', '-b', '-h'][cls[i]]}${scale}` });
     });
   });
   return items;

@@ -631,6 +631,27 @@ describe('ppItems & joinSegs: σταθερότητα έντονων σε μικ�
     expect(isHead('15...Bc5!!')).toBe(false);
   });
 
+  it('γραμμή κινήσεων σε βάρος επικεφαλίδας στο ≥ 1,15·body κρατά το μέγεθός της (τίτλος ενότητας)· όχι χωρίς κίνηση, σε κανονικό πάχος ή κάτω από 1,15', () => {
+    // weight = 0,088, body = 50 -> βάρος επικεφαλίδας (ρ ≥ 1,8) από sw ≈ 7,9· sy = 0,5
+    const heavy = (texts: string[]) => texts.map((text) => ({ text, sw: 8.6 }));
+    const h = mkHeld([
+      ...bodyLines(10, 50, 4.4),
+      { em: 60, words: heavy(['a)', '9...Be7', '–', 'Early', 'Deviations']) }, // 1,20·body: τίτλος ενότητας -> 60
+      { em: 60, words: heavy(['P.Keres', '–', 'R.Fischer']) }, // ίδιο ύψος και πάχος, χωρίς κίνηση -> σώμα
+      { em: 60, words: [{ text: '12.Nc3', sw: 4.4 }, { text: 'Bb7', sw: 4.4 }] }, // κανονικό πάχος -> σώμα
+      { em: 56, words: heavy(['9.Be3']) }, // 1,12·body -> σώμα
+    ]);
+    const items = ppItems(h, 0.088);
+    const byStr = (s: string) => items.find((it) => it.str === s)!;
+    expect(byStr('Deviations').font).toBe('ocr-h');
+    expect(byStr('a)').size).toBeCloseTo(30, 5);
+    expect(byStr('Deviations').size).toBeCloseTo(30, 5);
+    expect(byStr('R.Fischer').font).toBe('ocr-h');
+    expect(byStr('R.Fischer').size).toBeCloseTo(25, 5);
+    expect(byStr('12.Nc3').size).toBeCloseTo(25, 5);
+    expect(byStr('9.Be3').size).toBeCloseTo(25, 5);
+  });
+
   it('ppBoldThreshold (δικορυφικό κατώφλι) και 3ο πέρασμα prose smoothing εξαλείφουν ψεύτικα bold σε πρόζα χωρίς να πειράζουν κινήσεις', () => {
     // 1) ppBoldThreshold: δικορυφική κατανομή με καθαρή κοιλάδα -> ανεβάζει το κατώφλι (1,25)
     const bimodalWords = [
