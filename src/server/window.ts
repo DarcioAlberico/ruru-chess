@@ -27,9 +27,25 @@ export interface FileDialogRequest {
   defaultPath: string;
 }
 
+/** Αίτημα παγκόσμιου αποκόμματος οθόνης προς το Electron. */
+export interface ScreenSnipRequest {
+  type: 'screen-snip';
+  id: string;
+  lang: 'el' | 'en';
+}
+
+export interface ScreenSnipResult {
+  cancelled?: boolean;
+  error?: string;
+  png?: string;
+  width?: number;
+  height?: number;
+  dpi?: number;
+}
+
 /**
  * Ό,τι στέλνεται στο Electron: νέο παράθυρο, εξωτερικός σύνδεσμος, ενημέρωση, εκτύπωση HTML σε PDF, διάλογος αρχείων,
- * ή «Εμφάνιση στον φάκελο».
+ * «Εμφάνιση στον φάκελο», zoom ή απόκομμα οθόνης.
  */
 export type HostMessage =
   | AppWindowRequest
@@ -38,15 +54,16 @@ export type HostMessage =
   | { type: 'print-pdf'; id: string; htmlPath: string; pdfPath: string }
   | FileDialogRequest
   | { type: 'show-item'; path: string }
-  | { type: 'set-zoom'; factor: number };
+  | { type: 'set-zoom'; factor: number }
+  | ScreenSnipRequest;
 
 /**
  * Ό,τι κάνει ο host πέρα από παράθυρα και συνδέσμους, όπως το δηλώνει στο /api/window/host (`X-Ruru-Host-Caps`). Ένα
  * παλιότερο Electron (π.χ. της εγκατεστημένης 3.3.0) συνδεδεμένο σε νεότερο server δεν δηλώνει τίποτα: αγνοεί τα άγνωστα
  * μηνύματα, άρα ένας διάλογος μέσω αυτού θα περίμενε για πάντα. Τότε ανοίγει ο διάλογος του λειτουργικού.
  */
-export type HostCap = 'file-dialog' | 'show-item' | 'set-zoom';
-export const HOST_CAPS: readonly HostCap[] = ['file-dialog', 'show-item', 'set-zoom'];
+export type HostCap = 'file-dialog' | 'show-item' | 'set-zoom' | 'screen-snip';
+export const HOST_CAPS: readonly HostCap[] = ['file-dialog', 'show-item', 'set-zoom', 'screen-snip'];
 
 type WindowDelegate = (msg: HostMessage) => boolean;
 let windowDelegate: WindowDelegate | null = null;
@@ -54,10 +71,11 @@ let delegateCaps = new Set<HostCap>();
 
 /** Αιτήματα προς τον host που περιμένουν απάντηση στο POST /api/window/host/reply (ανά id), και από ποιον host. */
 const pendingHost = new Map<string, { via: WindowDelegate; resolve: (paths: string[]) => void }>();
+const pendingSnips = new Map<string, { via: WindowDelegate; resolve: (res: ScreenSnipResult) => void }>();
 
 /**
  * Ορίζει εξωτερικό διαχειριστή παραθύρων (π.χ. Electron host) και τι άλλο υποστηρίζει· επιστρέφει συνάρτηση αποσύνδεσης,
- * που λύνει σε [] ό,τι περίμενε ακόμη απάντηση από αυτόν (ποτέ κρέμασμα όταν κλείσει το κανάλι).
+ * που λύνει σε [] / cancelled ό,τι περίμενε ακόμη απάντηση από αυτόν (ποτέ κρέμασμα όταν κλείσει το κανάλι).
  */
 export function setWindowDelegate(fn: WindowDelegate | null, caps: Iterable<HostCap> = []): () => void {
   windowDelegate = fn;
@@ -71,6 +89,11 @@ export function setWindowDelegate(fn: WindowDelegate | null, caps: Iterable<Host
       if (p.via !== fn) continue;
       pendingHost.delete(id);
       p.resolve([]);
+    }
+    for (const [id, p] of pendingSnips) {
+      if (p.via !== fn) continue;
+      pendingSnips.delete(id);
+      p.resolve({ cancelled: true });
     }
   };
 }
@@ -122,6 +145,62 @@ export function resolveHostReply(id: unknown, paths: unknown): boolean {
   if (!p || !isPaths(paths)) return false;
   pendingHost.delete(id as string);
   p.resolve(paths);
+  return true;
+}
+
+function parseSnipResult(v: unknown): ScreenSnipResult | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  if (r.cancelled === true) return { cancelled: true };
+  if (typeof r.error === 'string' && r.error) return { error: r.error };
+  if (typeof r.png === 'string' && r.png.length > 0 && Number.isFinite(Number(r.width)) && Number.isFinite(Number(r.height))) {
+    const width = Math.round(Number(r.width));
+    const height = Math.round(Number(r.height));
+    const dpi = Number.isFinite(Number(r.dpi)) ? Math.round(Number(r.dpi)) : 180;
+    if (width > 0 && height > 0) return { png: r.png, width, height, dpi };
+  }
+  return null;
+}
+
+/**
+ * Παγκόσμιο απόκομμα οθόνης μέσω του Electron: null αν ο host δεν το υποστηρίζει (π.χ. απλός browser ή παλιό Electron).
+ */
+export function askHostScreenSnip(lang: 'el' | 'en' = 'en'): Promise<ScreenSnipResult> | null {
+  const req: ScreenSnipRequest = { type: 'screen-snip', id: crypto.randomUUID(), lang };
+  if (electronIpc()) {
+    return new Promise((resolve) => {
+      const done = (res: ScreenSnipResult) => {
+        process.off('message', onMsg);
+        process.off('disconnect', onGone);
+        resolve(res);
+      };
+      const onMsg = (m: unknown) => {
+        const r = m as { type?: string; id?: string; snip?: unknown } | null;
+        if (r?.type === 'host-reply' && r.id === req.id) done(parseSnipResult(r.snip) ?? { cancelled: true });
+      };
+      const onGone = () => done({ cancelled: true });
+      process.on('message', onMsg);
+      process.on('disconnect', onGone);
+      process.send!(req);
+    });
+  }
+  const via = windowDelegate;
+  if (!via || !delegateCaps.has('screen-snip')) return null;
+  let resolve!: (res: ScreenSnipResult) => void;
+  const answer = new Promise<ScreenSnipResult>((r) => (resolve = r));
+  pendingSnips.set(req.id, { via, resolve });
+  if (via(req)) return answer;
+  pendingSnips.delete(req.id);
+  return null;
+}
+
+/** Απάντηση του host για απόκομμα οθόνης (POST /api/window/host/reply με `snip`). */
+export function resolveHostSnipReply(id: unknown, snip: unknown): boolean {
+  const p = typeof id === 'string' ? pendingSnips.get(id) : undefined;
+  const parsed = parseSnipResult(snip);
+  if (!p || !parsed) return false;
+  pendingSnips.delete(id as string);
+  p.resolve(parsed);
   return true;
 }
 

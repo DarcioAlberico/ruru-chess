@@ -17,6 +17,7 @@ import { Guide, restartGuide } from './components/Guide.tsx';
 import { FeedbackButton } from './components/FeedbackButton.tsx';
 import { HelpButton } from './components/HelpMenu.tsx';
 import { ReleaseNotesWindow, useReleaseNotesAutoOpen, useUnseenReleaseNotes } from './components/ReleaseNotes.tsx';
+import { ScreenSnipHost, ScreenSnipTopButton } from './components/ScreenSnip.tsx';
 import { SoundButton } from './components/SoundControl.tsx';
 import { setSoundConfig, soundConfig } from './sounds.ts';
 import { LibraryWindow } from './windows/LibraryWindow.tsx';
@@ -381,6 +382,7 @@ export function App() {
           <button className="icon-btn" title={L('Νέα παρτίδα (Ctrl+N)', 'New game (Ctrl+N)')} onClick={() => openTab({ id: newTabId('game'), kind: 'game', title: L('Νέα παρτίδα', 'New game'), fen: START_FEN })}>
             <FilePlus2 size={17} />
           </button>
+          <ScreenSnipTopButton />
           <SoundButton />
           <FeedbackButton />
           <HelpButton
@@ -419,6 +421,7 @@ export function App() {
       {SOCIAL && !OPEN_KEY && <TeamDialogs />}
       {SOCIAL && <SendFileDialog />}
       {SOCIAL && !OPEN_KEY && <SafetyDialogs />}
+      <ScreenSnipHost />
       <Toasts />
       <Guide />
     </div>

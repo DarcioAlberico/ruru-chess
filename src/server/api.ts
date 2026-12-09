@@ -28,7 +28,7 @@ import { parseMaterial } from '../core/material.ts';
 import { parsePawns, type PawnMode } from '../core/pawns.ts';
 import { tiebreakOrder, tiebreaks } from '../core/tiebreak.ts';
 import { computeFills, planRenames, type Fills, type ImproveOptions, type RenamePlan } from './improve.ts';
-import { HOST_CAPS, normalizeZoomFactor, openAppWindow, resolveHostReply, setHostZoom, setWindowDelegate, showItem, type HostCap } from './window.ts';
+import { HOST_CAPS, askHostScreenSnip, hasHostCap, normalizeZoomFactor, openAppWindow, resolveHostReply, resolveHostSnipReply, setHostZoom, setWindowDelegate, showItem, type HostCap } from './window.ts';
 import { fileDialog, listFolder, revealCommand } from './fileDialog.ts';
 import { spawnDetached } from './desktop.ts';
 import { VERSION } from './about.ts';
@@ -188,8 +188,16 @@ export function registerWindowHost(r: Router, onConnect?: (caps: HostCap[]) => v
   });
   r.post('/api/window/host/reply', (req) => {
     if (req.raw.headers['x-knightbase'] !== 'electron') throw new HttpError(403, 'Μη αποδεκτό αίτημα');
-    if (!resolveHostReply(req.body?.id, req.body?.paths)) throw new HttpError(400, 'Άγνωστο ή άκυρο αίτημα');
+    const ok = req.body && 'snip' in req.body ? resolveHostSnipReply(req.body.id, req.body.snip) : resolveHostReply(req.body?.id, req.body?.paths);
+    if (!ok) throw new HttpError(400, 'Άγνωστο ή άκυρο αίτημα');
     return { ok: true };
+  });
+  r.get('/api/window/caps', () => ({ caps: HOST_CAPS.filter((c) => hasHostCap(c)) }));
+  r.post('/api/window/screen-snip', async (req) => {
+    const lang = req.body?.lang === 'el' ? 'el' : 'en';
+    const pending = askHostScreenSnip(lang);
+    if (!pending) throw new HttpError(501, 'Το απόκομμα οθόνης είναι διαθέσιμο μόνο στην εφαρμογή υπολογιστή.');
+    return await pending;
   });
 }
 

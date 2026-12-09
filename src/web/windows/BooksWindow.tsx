@@ -7,7 +7,7 @@
  *   server. Σχέδιο: mockups/book-screen.html (η πρώτη οθόνη με τα .kb-* του styles.css).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { BookOpen, Check, ChevronRight, Database, FileInput, FileText, FolderOpen, GitBranch, Info, Lock, ScanLine, ScanSearch, Upload, X } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Crop, Database, FileInput, FileText, FolderOpen, GitBranch, Info, Lock, ScanLine, ScanSearch, Upload, X } from 'lucide-react';
 import { ApiError, api, onServerEvent } from '../api.ts';
 import { L, fmtBytes, fmtNum } from '../i18n.ts';
 import { newTabId, reportError, useApp } from '../store.ts';
@@ -15,6 +15,7 @@ import { START_FEN } from '../../core/chess.ts';
 import { setUiLater } from '../tactics/store.ts';
 import type { BookIssue, BookLevel, BookVerdict } from '../../core/bookquality.ts';
 import { ScanPack } from '../books/ScanPack.tsx';
+import { triggerScreenSnip, useCanScreenSnip } from '../components/ScreenSnip.tsx';
 import '../tactics/tactics.css';
 import '../books/books.css';
 
@@ -126,6 +127,7 @@ type BooksView = 'study' | 'db';
 
 export function BooksWindow({ active }: { active: boolean }) {
   const openTab = useApp((st) => st.openTab);
+  const canScreenSnip = useCanScreenSnip();
   const savedView = useApp((s) => (s.settings?.ui as Record<string, unknown> | undefined)?.booksView);
   const view: BooksView = savedView === 'db' ? 'db' : 'study';
   const dropOn = active && view === 'db';
@@ -285,7 +287,7 @@ export function BooksWindow({ active }: { active: boolean }) {
               </li>
             ))}
           </ol>
-          <div>
+          <div className="row gap wrap">
             <button
               type="button"
               className="kb-btn primary lg"
@@ -294,6 +296,12 @@ export function BooksWindow({ active }: { active: boolean }) {
               <BookOpen aria-hidden />
               {L('Άνοιγμα σκακιέρας με βιβλίο', 'Open the board with a book')}
             </button>
+            {canScreenSnip && (
+              <button type="button" className="kb-btn lg" onClick={triggerScreenSnip}>
+                <Crop aria-hidden />
+                {L('Απόκομμα από όλη την οθόνη', 'Snip from anywhere on screen')}
+              </button>
+            )}
           </div>
           <ScanPack variant="hint" />
           <p className="books-priv">

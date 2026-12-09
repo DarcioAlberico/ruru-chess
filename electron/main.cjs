@@ -10,15 +10,15 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, desktopCapturer, dialog, screen, session, shell, systemPreferences } = require('electron');
 
 const ROOT = path.resolve(__dirname, '..');
 // το Electron διαβάζει .ico μόνο στα Windows· αλλού PNG (στο macOS το εικονίδιο του παραθύρου δεν χρησιμοποιείται)
 const ICON_PATH = process.platform === 'win32' ? path.join(ROOT, 'Ruru.ico') : path.join(ROOT, 'public', 'icon.png');
 const LAUNCHER_EXE = path.join(ROOT, 'Ruru.exe');
 const BUNDLED_NODE = process.platform === 'win32' ? path.join(ROOT, 'node', 'node.exe') : path.join(ROOT, 'node', 'bin', 'node');
-/** Δηλώνεται στο /api/window/host: ο server στέλνει διαλόγους / «Εμφάνιση στον φάκελο» / zoom μόνο σε host που τα υποστηρίζει. */
-const HOST_CAPS = 'file-dialog,show-item,set-zoom';
+/** Δηλώνεται στο /api/window/host: ο server στέλνει διαλόγους / «Εμφάνιση στον φάκελο» / zoom / απόκομμα οθόνης μόνο σε host που τα υποστηρίζει. */
+const HOST_CAPS = 'file-dialog,show-item,set-zoom,screen-snip';
 const SERVER_ENTRY = path.join(ROOT, 'src', 'server', 'main.ts');
 const DEFAULT_PORT = Number(process.env.KNIGHTBASE_PORT || 4747);
 const APP_TITLE = 'Ruru Chess';
@@ -294,6 +294,10 @@ function handleServerMessage(msg, reply) {
     applyZoomToAll(msg.factor);
     return;
   }
+  if (msg.type === 'screen-snip') {
+    void captureScreenSnip(msg, reply);
+    return;
+  }
   if (typeof msg.url !== 'string') return;
   if (msg.type === 'open-link') {
     if (isExternalSafe(msg.url)) void shell.openExternal(msg.url);
@@ -359,10 +363,303 @@ function postHostReply(baseUrl, body) {
     method: 'POST',
     headers: { 'X-KnightBase': 'electron', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(15000),
   }).catch(() => {
     // ο server έκλεισε: δεν περιμένει πια απάντηση
   });
+}
+
+let snipSessionReady = false;
+let snipInProgress = false;
+
+function buildSnipOverlayHtml(imgFile, lang) {
+  const hint =
+    lang === 'el'
+      ? 'Σύρε για να κόψεις διάγραμμα ή κινήσεις από την οθόνη · Esc ή δεξί κλικ για ακύρωση'
+      : 'Drag to snip a diagram or moves from the screen · Esc or right-click to cancel';
+  return `<!DOCTYPE html>
+<html lang="${lang === 'el' ? 'el' : 'en'}">
+<head>
+<meta charset="utf-8" />
+<title>Ruru Snip</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; cursor: crosshair; background: #000; font-family: system-ui, -apple-system, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: fill; pointer-events: none; display: block; }
+  #veil { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.38); pointer-events: none; }
+  #sel { position: fixed; display: none; border: 2px solid #38bdf8; box-shadow: 0 0 0 99999px rgba(0, 0, 0, 0.45); pointer-events: none; }
+  #dim { position: fixed; display: none; padding: 3px 8px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-size: 12px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+  #hint { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-size: 13px; font-weight: 500; box-shadow: 0 6px 24px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.16); pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<img id="bg" src="${imgFile}" alt="" draggable="false" />
+<div id="veil"></div>
+<div id="sel"></div>
+<div id="dim"></div>
+<div id="hint">${hint}</div>
+<script>
+(() => {
+  const veil = document.getElementById('veil');
+  const sel = document.getElementById('sel');
+  const dim = document.getElementById('dim');
+  let drag = null;
+  let finished = false;
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    document.title = 'ruru-snip:cancel';
+  };
+  const update = (x1, y1, x2, y2) => {
+    const l = Math.max(0, Math.min(x1, x2));
+    const t = Math.max(0, Math.min(y1, y2));
+    const r = Math.min(window.innerWidth, Math.max(x1, x2));
+    const b = Math.min(window.innerHeight, Math.max(y1, y2));
+    const w = r - l;
+    const h = b - t;
+    veil.style.display = 'none';
+    sel.style.display = 'block';
+    sel.style.left = l + 'px';
+    sel.style.top = t + 'px';
+    sel.style.width = w + 'px';
+    sel.style.height = h + 'px';
+    dim.style.display = 'block';
+    dim.textContent = Math.round(w) + ' × ' + Math.round(h);
+    dim.style.left = Math.min(window.innerWidth - 95, l + 6) + 'px';
+    dim.style.top = (t > 32 ? t - 28 : b + 6) + 'px';
+    return { l, t, w, h };
+  };
+  window.addEventListener('pointerdown', (e) => {
+    if (finished) return;
+    if (e.button === 2) { cancel(); return; }
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY };
+    update(drag.x, drag.y, drag.x, drag.y);
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || finished) return;
+    update(drag.x, drag.y, e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!drag || finished) return;
+    const box = update(drag.x, drag.y, e.clientX, e.clientY);
+    drag = null;
+    if (box.w < 16 || box.h < 16) {
+      cancel();
+      return;
+    }
+    finished = true;
+    const fx = box.l / Math.max(1, window.innerWidth);
+    const fy = box.t / Math.max(1, window.innerHeight);
+    const fw = box.w / Math.max(1, window.innerWidth);
+    const fh = box.h / Math.max(1, window.innerHeight);
+    document.title = 'ruru-snip:done:' + [fx, fy, fw, fh].map((n) => n.toFixed(6)).join(',');
+  });
+  window.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+})();
+</script>
+</body>
+</html>`;
+}
+
+/**
+ * Παγκόσμιο απόκομμα οθόνης: κρύβει προσωρινά τα παράθυρα του Ruru, φωτογραφίζει όλες τις οθόνες,
+ * ανοίγει fullscreen overlay επιλογής σε κάθε οθόνη, κόβει με ακρίβεια DPI και επιστρέφει PNG base64.
+ */
+async function captureScreenSnip(msg, reply) {
+  const id = msg && msg.id;
+  if (typeof id !== 'string' || typeof reply !== 'function') return;
+  if (snipInProgress) {
+    reply({ type: 'host-reply', id, snip: { error: 'busy' } });
+    return;
+  }
+  if (process.platform === 'darwin' && typeof systemPreferences.getMediaAccessStatus === 'function') {
+    const st = systemPreferences.getMediaAccessStatus('screen');
+    if (st === 'denied' || st === 'restricted') {
+      reply({ type: 'host-reply', id, snip: { error: 'screen-permission' } });
+      return;
+    }
+  }
+
+  snipInProgress = true;
+  const lang = msg.lang === 'el' ? 'el' : 'en';
+  const focusedBefore = BrowserWindow.getFocusedWindow();
+  const hiddenWins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && !w.__ruruOverlay && w.isVisible());
+  const overlays = [];
+  let tmpDir = '';
+
+  try {
+    for (const w of hiddenWins) w.hide();
+    await new Promise((r) => setTimeout(r, 220));
+
+    const displays = screen.getAllDisplays();
+    const maxW = Math.min(4096, Math.max(1920, ...displays.map((d) => Math.round(d.size.width * (d.scaleFactor || 1)))));
+    const maxH = Math.min(4096, Math.max(1080, ...displays.map((d) => Math.round(d.size.height * (d.scaleFactor || 1)))));
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: maxW, height: maxH },
+    });
+
+    const captures = [];
+    displays.forEach((d, idx) => {
+      const src = sources.find((s) => s.display_id && String(s.display_id) === String(d.id)) || sources[idx];
+      if (src && src.thumbnail && !src.thumbnail.isEmpty()) {
+        captures.push({ display: d, thumb: src.thumbnail });
+      }
+    });
+
+    if (!captures.length) {
+      reply({ type: 'host-reply', id, snip: { error: process.platform === 'darwin' ? 'screen-permission' : 'capture-failed' } });
+      return;
+    }
+
+    const partition = 'ruru-snip-overlay';
+    if (!snipSessionReady) {
+      snipSessionReady = true;
+      session.fromPartition(partition).webRequest.onBeforeRequest((details, callback) => {
+        callback({ cancel: !String(details.url || '').startsWith('file://') });
+      });
+    }
+
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruru-snip-'));
+    try {
+      fs.chmodSync(tmpDir, 0o700);
+    } catch {
+      // Windows αγνοεί chmod
+    }
+
+    const cursorDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+
+    const chosen = await new Promise((resolve) => {
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
+
+      captures.forEach((cap, idx) => {
+        const imgName = `screen-${idx}.png`;
+        const htmlPath = path.join(tmpDir, `overlay-${idx}.html`);
+        fs.writeFileSync(path.join(tmpDir, imgName), cap.thumb.toPNG());
+        fs.writeFileSync(htmlPath, buildSnipOverlayHtml(imgName, lang), 'utf8');
+
+        const { x, y, width, height } = cap.display.bounds;
+        const win = new BrowserWindow({
+          x,
+          y,
+          width,
+          height,
+          show: false,
+          frame: false,
+          resizable: false,
+          movable: false,
+          minimizable: false,
+          maximizable: false,
+          skipTaskbar: true,
+          alwaysOnTop: true,
+          enableLargerThanScreen: true,
+          hasShadow: false,
+          backgroundColor: '#000000',
+          webPreferences: {
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            partition,
+          },
+        });
+        win.__ruruOverlay = true;
+        overlays.push(win);
+
+        win.on('page-title-updated', (event, title) => {
+          event.preventDefault();
+          if (title === 'ruru-snip:cancel') {
+            finish({ cancelled: true });
+          } else if (title.startsWith('ruru-snip:done:')) {
+            const parts = title.slice('ruru-snip:done:'.length).split(',').map(Number);
+            if (parts.length === 4 && parts.every(Number.isFinite)) {
+              finish({ cap, rect: { fx: parts[0], fy: parts[1], fw: parts[2], fh: parts[3] } });
+            } else {
+              finish({ cancelled: true });
+            }
+          }
+        });
+        win.webContents.on('before-input-event', (event, input) => {
+          if (input.type === 'keyDown' && input.key === 'Escape') {
+            event.preventDefault();
+            finish({ cancelled: true });
+          }
+        });
+        win.on('closed', () => finish({ cancelled: true }));
+        win.once('ready-to-show', () => {
+          if (settled || win.isDestroyed()) return;
+          win.setBounds(cap.display.bounds);
+          try {
+            win.webContents.setZoomFactor(1);
+          } catch {
+            // ignore
+          }
+          win.setAlwaysOnTop(true, 'screen-saver');
+          win.show();
+          if (cap.display.id === cursorDisplay.id) win.focus();
+        });
+        void win.loadFile(htmlPath);
+      });
+    });
+
+    if (!chosen || chosen.cancelled || !chosen.cap || !chosen.rect) {
+      reply({ type: 'host-reply', id, snip: { cancelled: true } });
+      return;
+    }
+
+    const { cap, rect } = chosen;
+    const sz = cap.thumb.getSize();
+    const cx = Math.max(0, Math.min(sz.width - 1, Math.round(rect.fx * sz.width)));
+    const cy = Math.max(0, Math.min(sz.height - 1, Math.round(rect.fy * sz.height)));
+    const cw = Math.max(1, Math.min(sz.width - cx, Math.round(rect.fw * sz.width)));
+    const ch = Math.max(1, Math.min(sz.height - cy, Math.round(rect.fh * sz.height)));
+
+    let cropped = cap.thumb.crop({ x: cx, y: cy, width: cw, height: ch });
+    let pngBuf = cropped.toPNG();
+    // κρατάμε το PNG κάτω από το όριο των 8 MB του /api/book/snip-import ακόμη και σε 4K πλήρη οθόνη
+    if (pngBuf.length > 6 * 1024 * 1024) {
+      const csz = cropped.getSize();
+      if (csz.width > 2200) {
+        cropped = cropped.resize({ width: 2200 });
+        pngBuf = cropped.toPNG();
+      }
+    }
+    const finalSz = cropped.getSize();
+    const dpi = Math.round(Math.min(300, Math.max(140, 144 * (cap.display.scaleFactor || 1))));
+    reply({
+      type: 'host-reply',
+      id,
+      snip: { png: pngBuf.toString('base64'), width: finalSz.width, height: finalSz.height, dpi },
+    });
+  } catch (err) {
+    logElectronError('electron:screen-snip', err instanceof Error ? err.stack || err.message : String(err));
+    reply({ type: 'host-reply', id, snip: { error: 'capture-failed' } });
+  } finally {
+    for (const w of overlays) {
+      if (!w.isDestroyed()) w.destroy();
+    }
+    if (tmpDir) {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    for (const w of hiddenWins) {
+      if (!w.isDestroyed()) w.show();
+    }
+    if (focusedBefore && !focusedBefore.isDestroyed()) {
+      if (focusedBefore.isMinimized()) focusedBefore.restore();
+      focusedBefore.focus();
+    }
+    snipInProgress = false;
+  }
 }
 
 let pdfPrintSessionReady = false;
@@ -420,7 +717,7 @@ function runUpdate(file, args) {
   if (!/^Ruru-Chess-Setup-\d+\.\d+\.\d+\.exe$/.test(path.basename(file)) || !fs.existsSync(file)) return;
   const flags = (Array.isArray(args) ? args : []).filter((a) => a === '/SILENT' || a === '/CLOSEAPPLICATIONS');
   pendingUpdate = { file, flags };
-  const wins = BrowserWindow.getAllWindows();
+  const wins = BrowserWindow.getAllWindows().filter((w) => !w.__ruruOverlay);
   const main = wins.find((w) => !w.webContents.getURL().includes('#open=')) || wins[0];
   const others = wins.filter((w) => w !== main);
   const closeMain = () => {
@@ -753,7 +1050,7 @@ function createWindow(targetUrl, opts = {}) {
 
 /** Το κύριο παράθυρο (όχι παρτίδας) μπροστά· αν δεν υπάρχει κανένα, ένα καινούργιο (όταν ο server είναι έτοιμος). */
 function focusMainWindow() {
-  const wins = BrowserWindow.getAllWindows();
+  const wins = BrowserWindow.getAllWindows().filter((w) => !w.__ruruOverlay);
   const mainWin = wins.find((w) => !w.webContents.getURL().includes('#open=')) || wins[0];
   if (mainWin) {
     if (mainWin.isMinimized()) mainWin.restore();

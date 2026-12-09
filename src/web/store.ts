@@ -39,6 +39,8 @@ export type Tab =
       engine?: boolean;
       /** ανοίγει με το πάνελ «Βιβλίο PDF» έτοιμο (από τα «Βιβλία») */
       pdf?: boolean;
+      /** ανοίγει αμέσως το «Στήσε θέση» (π.χ. διόρθωση διαγράμματος από απόκομμα οθόνης) */
+      setup?: boolean;
       orientation?: 'white' | 'black';
       /** κοινή ανάλυση live: νέο δωμάτιο ή συνέχεια παλιού */
       share?: 'new' | { server: string; id: string; token: string; name?: string };
