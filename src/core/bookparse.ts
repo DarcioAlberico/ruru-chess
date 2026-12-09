@@ -1250,6 +1250,11 @@ class Builder {
   private tail = false;
   /** οι επόμενες παράγραφοι της ίδιας ενότητας (για τη `lineAhead`)· τις ορίζει η `parseBook` */
   upcoming: BookParagraph[] = [];
+  /**
+   * Στο ψηφιακό κείμενο, που δεν έχει `upcoming`: οι επόμενες παράγραφοι ως την επικεφαλίδα, το διάγραμμα ή την παρτίδα,
+   * ως 4, μόνο για την πρώτη κίνηση με αριθμό μετά από διάγραμμα (`settle`). Τις ορίζει η `parseBook`
+   */
+  nextParas: BookParagraph[] = [];
   /** οι θέσεις των διαγραμμάτων της σελίδας και της επόμενης (για χαμένη κίνηση με ίσες υποψήφιες) */
   pageBoards: string[] = [];
   /** αριθμοί κινήσεων χωρίς τελεία */
@@ -2569,7 +2574,7 @@ class Builder {
       let settled: boolean | 'text' = false;
       if (this.lazy) {
         const nextIdx = toks.findIndex((q, k) => k > i && numbered(q));
-        const nextNum = nextIdx >= 0 ? (toks[nextIdx] as Extract<Token, { k: 'move' }>) : this.upcoming.map((u) => upcomingTokens(u, this.bare).find(numbered)).find(Boolean);
+        const nextNum = nextIdx >= 0 ? (toks[nextIdx] as Extract<Token, { k: 'move' }>) : [...this.upcoming, ...this.nextParas].map((u) => upcomingTokens(u, this.bare).find(numbered)).find(Boolean);
         const adjacent = nextIdx >= 0 && toks.slice(i + 1, nextIdx).every((q) => q.k === 'text' && /^[\s!?….,–—-]*$/.test(q.raw));
         settled = this.settle(t, nextNum, adjacent);
       }
@@ -5539,6 +5544,17 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         if (q.text.trim()) up.push(q);
       }
       builder!.upcoming = up;
+    } else {
+      // ψηφιακό κείμενο: η πρώτη κίνηση με αριθμό στις επόμενες παραγράφους, όπως στο κείμενο από OCR, για την πρώτη
+      // κίνηση μετά από διάγραμμα («White to move», «Black's threat is e5.», «1.Bb5!»: η απειλή μένει κείμενο· αλλιώς
+      // γινόταν παρτίδα «1...e5» από τη θέση του διαγράμματος, και μια λύση που άρχιζε σε άλλη παράγραφο χανόταν)
+      const up: BookParagraph[] = [];
+      for (let k = pi + 1; k < paragraphs.length && up.length < 4; k++) {
+        const q = paragraphs[k];
+        if (q.heading || q.diagram || PLAYERS_RE.test(q.text.trim())) break;
+        if (q.text.trim()) up.push(q);
+      }
+      builder!.nextParas = up;
     }
     const lead = /^([A-Za-z]{1,2}\d{0,6})\)\s/.exec(text) ?? (imageText ? DOT_LABEL_RE.exec(text) : null);
     if (lead) builder!.labelNames.add(lead[1]);
@@ -5566,7 +5582,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         startPart(cur);
         const next = builder as Builder;
         next.startFrom(root[0], side);
-        Object.assign(next, { fromImage: cur.fromImage, upcoming: cur.upcoming });
+        Object.assign(next, { fromImage: cur.fromImage, upcoming: cur.upcoming, nextParas: cur.nextParas });
       }
     }
     if (indexLines.has(paragraphs[pi])) {
