@@ -237,7 +237,10 @@ function isNewer(a, b) {
 function isLocalOrigin(rawUrl) {
   if (!rawUrl || !serverOrigin) return false;
   try {
-    return new URL(rawUrl).origin === serverOrigin;
+    const u = new URL(rawUrl);
+    if (u.origin === serverOrigin) return true;
+    const s = new URL(serverOrigin);
+    return u.protocol === s.protocol && u.port === s.port && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
   } catch {
     return false;
   }
@@ -998,13 +1001,15 @@ function createWindow(targetUrl, opts = {}) {
   const height = Math.max(300, Number(opts.size && opts.size.h) || 920);
   const pos = opts.pos && Number.isFinite(opts.pos.x) && Number.isFinite(opts.pos.y) ? { x: Math.round(opts.pos.x), y: Math.round(opts.pos.y) } : {};
 
+  const isLinux = process.platform === 'linux';
   const win = new BrowserWindow({
     width,
     height,
     ...pos,
     title: APP_TITLE,
     icon: hasIcon() ? ICON_PATH : undefined,
-    show: false,
+    // Linux Wayland / COSMIC: ένα κρυφό παράθυρο (show: false) συχνά δεν παίρνει frame callback και δεν εκπέμπει ready-to-show
+    show: isLinux,
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -1033,13 +1038,28 @@ function createWindow(targetUrl, opts = {}) {
     if (stuck) event.preventDefault();
   });
 
-  win.once('ready-to-show', () => {
+  let revealed = false;
+  const reveal = () => {
+    if (revealed || win.isDestroyed()) return;
+    revealed = true;
+    clearTimeout(revealTimer);
     applyZoomToWindow(win);
-    if (opts.maximized) win.maximize();
-    win.show();
-  });
+    if (isLinux) {
+      // Linux/Wayland: πάντα show() πριν το maximize(), και focus() για να έρθει μπροστά
+      if (!win.isVisible()) win.show();
+      if (opts.maximized && !win.isMaximized()) win.maximize();
+      win.focus();
+    } else {
+      if (opts.maximized) win.maximize();
+      win.show();
+    }
+  };
+  const revealTimer = setTimeout(reveal, isLinux ? 400 : 1500);
+  win.once('ready-to-show', reveal);
+  wc.once('did-finish-load', reveal);
 
   win.on('closed', () => {
+    clearTimeout(revealTimer);
     lastPrevent.delete(wcId);
     askedAt.delete(wcId);
   });
