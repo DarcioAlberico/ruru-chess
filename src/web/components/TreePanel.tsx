@@ -5,7 +5,7 @@
  * καρτέλα «Βιβλίο»· όχι στις Ρυθμίσεις). Με λίγα κομμάτια και online tablebase.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ListTree, ListOrdered, BookOpen, FolderOpen, X } from 'lucide-react';
+import { ListTree, ListOrdered, BookOpen, FolderOpen, X, DatabaseZap } from 'lucide-react';
 import { Position } from '../../core/chess.ts';
 import { INDEX_MAX_PLY_WHOLE, nextIndexDepth } from '../../core/indexDepth.ts';
 import { api, pickFiles, type DbInfo, type TreeMoveInfo } from '../api.ts';
@@ -200,6 +200,20 @@ export function TreePanel({ fen, style, dbId, onDbChange, onPlay, onShowGames, o
                 </option>
               ))}
           </select>
+        )}
+        {source === 'db' && effectiveEntry && !effectiveEntry.busy && (
+          <button
+            className="link-btn"
+            onClick={() => setReindexTarget({ db: effectiveEntry })}
+            title={L('Αλλαγή βάθους / ανακατασκευή ευρετηρίου θέσεων…', 'Change position index depth / rebuild…')}
+          >
+            <DatabaseZap size={14} />{' '}
+            {tree?.indexed && tree.maxPly
+              ? tree.maxPly >= INDEX_MAX_PLY_WHOLE
+                ? L('Ευρετήριο: Όλη', 'Index: Full')
+                : L(`Ευρετήριο: ${Math.round(tree.maxPly / 2)} κιν.`, `Index: ${Math.round(tree.maxPly / 2)} mv`)
+              : L('Ευρετήριο…', 'Index…')}
+          </button>
         )}
         {source === 'db' && tree && effectiveDb && onShowGames && tree.total > 0 && (
           <button className="link-btn" onClick={() => onShowGames(effectiveDb, fen)} title={L('Όλες οι παρτίδες της θέσης στο παράθυρο της βάσης', 'All games of this position in the database window')}>

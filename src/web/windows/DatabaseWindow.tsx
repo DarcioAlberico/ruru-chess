@@ -357,7 +357,7 @@ export function DatabaseWindow({ tab }: { tab: DbTab }) {
                 onClick={() => setDialog('reindex')}
                 title={L('Ανακατασκευή ευρετηρίου θέσεων…', 'Rebuild position index…')}
               >
-                <DatabaseZap size={16} />
+                <DatabaseZap size={16} /> {L('Ευρετήριο', 'Index')}
               </button>
               <span className="spacer" />
               {loading && <span className="spinner" />}

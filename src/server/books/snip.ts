@@ -247,7 +247,8 @@ export function resolveStartParse(
   boards: BookBoards | null,
   opts: BookOptions & { startFen?: string; startMode?: StartMode },
 ): StartParseResult {
-  const { startFen: rawFen, startMode = 'auto', ...bookOpts } = opts;
+  const { startFen: rawFen, startMode = 'auto', ...rawOpts } = opts;
+  const bookOpts: BookOptions = { bareMin: 3, ...rawOpts };
   const fen = rawFen?.trim() ?? '';
   const parseWithFallback = (ps: BookParagraph[], b: BookBoards | null) => {
     const res = parseWithBoards(ps, b, bookOpts);

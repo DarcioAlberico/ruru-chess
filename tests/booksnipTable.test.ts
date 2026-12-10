@@ -76,4 +76,36 @@ describe('normalizeMoveTable & Lichess/Chess.com screen snip fallback', () => {
   it('returns null for ordinary prose', () => {
     expect(normalizeMoveTable([para('White stands slightly better here.'), para('Black should castle soon.')])).toBeNull();
   });
+
+  it('parses short dotless book snips with prose comments and Black ellipsis moves (Chernev layout)', () => {
+    const comment = (text: string): BookParagraph => ({
+      page: 1,
+      indent: 0,
+      heading: false,
+      caption: false,
+      text,
+      runs: [{ text, main: false }],
+    });
+    const paras: BookParagraph[] = [
+      para('1 d4 e6'),
+      para('2 Nf3 f5'),
+      para('3 c4 Nf6'),
+      para('4 Bg5 Be7'),
+      para('5 Nc3 0-0'),
+      para('6 e3 b6 7 Bd3 Bb7'),
+      para('8 0-0 Qe8'),
+      comment('Black evidently intends 9 ... Qh5 and 10 ... Ng4.'),
+      para('9 Qe2!'),
+      comment('This move prevents 9 ... Qh5 because of 10 e4.'),
+      para('9 … Ne4'),
+      para('10 Bxe7 Nxc3'),
+      para('11 bxc3 Qxe7'),
+    ];
+    const parsed = resolveStartParse(paras, null, { title: 'ChernevSnip', author: '' });
+    expect(parsed.res.games).toHaveLength(1);
+    const flat = writeGame(parsed.res.games[0]).replace(/\s+/g, ' ');
+    expect(flat).toContain('1. d4 e6 2. Nf3 f5 3. c4 Nf6 4. Bg5 Be7 5. Nc3 O-O 6. e3 b6 7. Bd3 Bb7 8. O-O Qe8');
+    expect(flat).toContain('9. Qe2 $1');
+    expect(flat).toContain('9... Ne4 10. Bxe7 Nxc3 11. bxc3 Qxe7');
+  });
 });

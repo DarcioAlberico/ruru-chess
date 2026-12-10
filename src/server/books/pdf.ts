@@ -457,7 +457,11 @@ export interface PpHeld {
  * κινήσεων τέτοιες είναι συχνά οι μισές («2.b5 g4+ 3.♔e2 (3.♔e3 ♔g5 4.f3 g3»).
  */
 export function lineBase(l: PLine): number {
-  const bottoms = l.glyphs.map((g) => g.y1).sort((p, q) => p - q);
+  const maxH = l.glyphs.reduce((m, g) => Math.max(m, g.y1 - g.y0), 0);
+  // αγνοούμε μικροσκοπικά ξεχωριστά στοιχεία (π.χ. οι κουκκίδες στο στέμμα των ♕/♘, τελείες, παύλες), που τραβούσαν τη
+  // διάμεσο προς τα πάνω σε σύντομες κινήσεις («♕e8», «♘f6», «♕e2!») και τις έσπαγαν σε ξεχωριστή γραμμή πριν τη λευκή
+  const main = maxH > 0 ? l.glyphs.filter((g) => g.y1 - g.y0 >= maxH * 0.4) : l.glyphs;
+  const bottoms = (main.length ? main : l.glyphs).map((g) => g.y1).sort((p, q) => p - q);
   return bottoms.length ? l.box.y0 + bottoms[bottoms.length >> 1] + 1 : NaN;
 }
 
@@ -1436,7 +1440,45 @@ function gutterOf(items: Item[]): { left: number; right: number; loose?: boolean
   // 10–32 μονάδες μέσα από το περιθώριο, με ≥80% των γραμμών κοντά στο κενό), το mode πέφτει στην εσοχή αντί στο right
   const ocr = text.every((it) => it.font.startsWith('ocr'));
   const indented = ocr && rowStart.size >= 10 && near * 5 >= rowStart.size * 4 && mode * 4 >= right - 10 && mode * 4 <= right + 32;
-  return (Math.abs(mode * 4 - right) <= 10 && near * 5 >= rowStart.size * 2) || indented ? { left, right, loose } : null;
+  if (!((Math.abs(mode * 4 - right) <= 10 && near * 5 >= rowStart.size * 2) || indented)) return null;
+  const grouped = new Map<number, Item[]>();
+  byY.forEach((it, i) => grouped.set(rowOf[i], [...(grouped.get(rowOf[i]) ?? []), it]));
+  if (isMoveTableGutter(grouped.values(), left, right)) return null;
+  return { left, right, loose };
+}
+
+/**
+ * Πίνακας κινήσεων 2 στηλών («1 d4   e6», «2 ♘f3   f5» σε κλασικά βιβλία όπως ο Chernev ή αποκόμματα Lichess/Chess.com):
+ * αριστερά του κενού υπάρχει αριθμός + κίνηση Λευκού (1-3 σύντομες λέξεις) και δεξιά μία μόνο κίνηση Μαύρου (1-2 σύντομες
+ * λέξεις χωρίς αριθμό). Δεν είναι δύο στήλες βιβλίου· αν κοπεί, όλες οι λευκές κινήσεις διαβάζονται πριν από τις μαύρες.
+ */
+function isMoveTableGutter(rows: Iterable<Item[]>, left: number, right: number): boolean {
+  let spanned = 0;
+  let tableRows = 0;
+  for (const row of rows) {
+    if (row.some((it) => it.x < left - 1 && it.x + it.w > right + 1)) continue;
+    const lItems = row.filter((it) => it.x + it.w <= right + 1).sort((a, b) => a.x - b.x);
+    const rItems = row.filter((it) => it.x >= left - 1).sort((a, b) => a.x - b.x);
+    if (!lItems.length || !rItems.length) continue;
+    spanned++;
+    const lText = lItems.map((it) => it.str.trim()).join(' ').trim();
+    const rText = rItems.map((it) => it.str.trim()).join(' ').trim();
+    const lToks = lText.split(/\s+/).filter(Boolean);
+    const rToks = rText.split(/\s+/).filter(Boolean);
+    if (
+      lToks.length >= 1 &&
+      lToks.length <= 3 &&
+      rToks.length >= 1 &&
+      rToks.length <= 2 &&
+      /^\d{1,3}\.?$/.test(lToks[0]) &&
+      !/^\d{1,3}\.?$/.test(rToks[0]) &&
+      lText.length <= 16 &&
+      rText.length <= 12
+    ) {
+      tableRows++;
+    }
+  }
+  return spanned >= 4 && tableRows * 2 >= spanned;
 }
 
 /**
@@ -1451,7 +1493,7 @@ function bandGutter(text: Item[], byY: Item[], rowOf: number[], minX: number, wi
   const size = [...text.map((it) => it.size)].sort((a, b) => a - b)[text.length >> 1];
   const rows = new Map<number, Item[]>();
   byY.forEach((it, i) => rows.set(rowOf[i], [...(rows.get(rowOf[i]) ?? []), it]));
-  const gaps: Array<[number, number]> = [];
+  const gaps: Array<{ a: number; b: number; row: Item[] }> = [];
   for (const row of rows.values()) {
     const r = [...row].sort((a, b) => a.x - b.x);
     let best: [number, number] | null = null;
@@ -1461,22 +1503,23 @@ function bandGutter(text: Item[], byY: Item[], rowOf: number[], minX: number, wi
       const c = (a + b) / 2 - minX;
       if (b - a >= 0.7 * size && c >= width * 0.3 && c <= width * 0.7 && (!best || b - a > best[1] - best[0])) best = [a, b];
     }
-    if (best) gaps.push(best);
+    if (best) gaps.push({ a: best[0], b: best[1], row });
   }
   if (gaps.length < 6) return null;
   // το σημείο που περιέχεται στα περισσότερα κενά, και το κοινό διάστημα αυτών
   let at = 0;
   let most = 0;
-  for (const [a, b] of gaps) {
+  for (const { a, b } of gaps) {
     const x = (a + b) / 2;
-    const n = gaps.filter(([p, q]) => p <= x && x <= q).length;
+    const n = gaps.filter((g) => g.a <= x && x <= g.b).length;
     if (n > most) [at, most] = [x, n];
   }
   if (most < 6 || most < rows.size * 0.2) return null;
-  const share = gaps.filter(([p, q]) => p <= at && at <= q);
-  const left = Math.max(...share.map(([p]) => p));
-  const right = Math.min(...share.map(([, q]) => q));
+  const share = gaps.filter((g) => g.a <= at && at <= g.b);
+  const left = Math.max(...share.map((g) => g.a));
+  const right = Math.min(...share.map((g) => g.b));
   if (right - left < 0.5 * size) return null;
+  if (isMoveTableGutter(share.map((g) => g.row), left, right)) return null;
   const l = text.filter((it) => it.x + it.w <= right).length;
   const r = text.filter((it) => it.x >= right - 1).length;
   return l >= text.length * 0.25 && r >= text.length * 0.25 ? { left, right, loose: true, band: true } : null;
@@ -1735,7 +1778,7 @@ const PP_MOVE_RE = new RegExp(`^${PP_MOVE}$`, 'u');
  * Γραμμή του αναγνώστη εικόνας «αριθμός, κάτι μικρό, κίνηση» («17 s ♔g7», «12 ●1 ♘xd7») ή «σημάδι, κίνηση»
  * («* exd5»): το μικρό είναι οι κουκκίδες της κίνησης του Μαύρου, που το μοντέλο διάβασε σκουπίδι.
  */
-function fixDotRow(segs: Seg[]): void {
+function fixDotRow(segs: Seg[], size = 0): void {
   if (segs.length < 2 || segs.length > 3 || !segs.every((s) => s.font.startsWith('ocr'))) return;
   const t = segs.map((s) => s.text.trim());
   const move = /^(?:\S{0,2}?[a-h]?[1-8]?x?[a-h][1-8]|[O0]-[O0])/;
@@ -1745,6 +1788,10 @@ function fixDotRow(segs: Seg[]): void {
   const junk = t[1].length <= 4 && (t[1].length === 1 || /[^\p{L}]/u.test(t[1])) && !/[a-h][1-8]|^\d+$|^…$|[-]|^[O0]-[O0]/.test(t[1]);
   if (segs.length === 3 && /^\d{1,3}$/.test(t[0]) && junk) segs[1].text = '…';
   else if (segs.length === 2 && /^[^\p{L}\p{N}-…]{1,2}…?$/u.test(t[0])) segs[0].text = '…';
+  // κίνηση του Μαύρου στη δεξιά στήλη πίνακα όταν το OCR έχασε τελείως τα «…» στη μέση («9          ♘e4»)
+  else if (segs.length === 2 && /^\d{1,3}\.?$/.test(t[0]) && size > 0 && segs[1].x - segs[0].end >= 10 * size) {
+    segs[0].text = `${t[0].replace(/\.$/, '')} …`;
+  }
 }
 
 /** σύμβολα γραμματοσειράς figurine (ίδια με `epub.ts`): ιδιωτικής χρήσης ή Latin-1 σύμβολα (όχι γράμματα, όχι «±») */
@@ -2272,7 +2319,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       continue;
     }
     if (ppBold) {
-      fixDotRow(l.segs);
+      fixDotRow(l.segs, l.size);
       // κίνηση του Μαύρου χωρίς τον αριθμό της, αμέσως μετά από γραμμή με κίνηση του Λευκού μόνο: παίρνει τον αριθμό
       // εκείνης. Μόνη της στη θέση των κινήσεων του Μαύρου («c5» → «1 … c5»), ή με τις κουκκίδες της («… exd5»).
       const before = lastNum && lastNum.page === l.page && lastNum.white ? lastNum : null;

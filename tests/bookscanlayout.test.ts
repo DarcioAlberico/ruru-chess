@@ -860,3 +860,75 @@ describe('σελίδες από εικόνα: το κενό της παραγρ�
     expect(texts(book(17.8, 0.3, 23.2, 15, 'f1'))).toHaveLength(3);
   });
 });
+
+describe('πίνακας κινήσεων 2 στηλών σε σκαναρισμένες σελίδες και αποκόμματα (Chernev κ.λπ.)', () => {
+  it('`lineBase`: αγνοεί τις μικροσκοπικές κουκκίδες του στέμματος (♕/♘) ώστε η μαύρη κίνηση να μένει στην ίδια γραμμή', () => {
+    const qe8 = {
+      box: { x0: 872, y0: 206, x1: 968, y1: 257 },
+      em: 34,
+      chars: [],
+      cx: {},
+      assign: {},
+      glyphs: [
+        { x0: 0, y0: 17, x1: 4, y1: 21, n: 10, sw: 2, chars: [] },
+        { x0: 5, y0: 24, x1: 6, y1: 25, n: 2, sw: 1, chars: [] },
+        { x0: 7, y0: 26, x1: 9, y1: 28, n: 4, sw: 1, chars: [] },
+        { x0: 10, y0: 12, x1: 30, y1: 39, n: 120, sw: 4, chars: [] },
+        { x0: 32, y0: 17, x1: 36, y1: 21, n: 10, sw: 2, chars: [] },
+        { x0: 38, y0: 21, x1: 55, y1: 39, n: 80, sw: 3, chars: [] },
+        { x0: 58, y0: 13, x1: 75, y1: 39, n: 90, sw: 3, chars: [] },
+      ],
+    };
+    // χωρίς φιλτράρισμα μικρών κουκκίδων έβγαινε 235 (11px ψηλά)· με φιλτράρισμα βγαίνει 246 (ίδιο με το «8» / «0-0»)
+    expect(lineBase(qe8 as never)).toBe(246);
+  });
+
+  it('`pageLines`: δεν κόβει σε δύο στήλες έναν πίνακα κινήσεων («1 d4   e6» … «6 e3   b6») κάτω από εισαγωγική πρόζα', () => {
+    const items: Array<{ str: string; x: number; y: number; w: number; size: number; font: string }> = [];
+    // πρόζα σε όλο το πλάτος (με τυχαία κενά λέξεων στη μέση)
+    const prose = [
+      'Capablanca plays a clearcut methodical plan in this instructive game.',
+      'Four of these pawns fall victims in half a dozen moves after which',
+      'resistance is of course hopeless and easy to understand for everyone.',
+    ];
+    prose.forEach((line, idx) => {
+      let x = 50;
+      const y = 500 - idx * 18;
+      for (const word of line.split(' ')) {
+        const w = word.length * 7;
+        items.push({ str: word, x, y, w, size: 14, font: 'ocr' });
+        x += w + 8;
+      }
+    });
+    // 6 γραμμές πίνακα κινήσεων με μεγάλο κενό ανάμεσα σε Λευκό και Μαύρο
+    const moves: Array<[string, string, string]> = [
+      ['1', 'd4', 'e6'],
+      ['2', 'Nf3', 'f5'],
+      ['3', 'c4', 'Nf6'],
+      ['4', 'Bg5', 'Be7'],
+      ['5', 'Nc3', '0-0'],
+      ['6', 'e3', 'b6'],
+    ];
+    moves.forEach(([num, wMove, bMove], idx) => {
+      const y = 380 - idx * 36;
+      items.push(
+        { str: num, x: 116, y, w: 10, size: 14, font: 'ocr-b' },
+        { str: wMove, x: 192, y, w: 28, size: 14, font: 'ocr-b' },
+        { str: bMove, x: 352, y, w: 28, size: 14, font: 'ocr-b' },
+      );
+    });
+    const out = pageLines(items, 1);
+    const moveRows = out.slice(-6).map((l) => l.segs.map((s) => s.text).join(' '));
+    expect(moveRows).toEqual(['1 d4 e6', '2 Nf3 f5', '3 c4 Nf6', '4 Bg5 Be7', '5 Nc3 0-0', '6 e3 b6']);
+  });
+
+  it('`toParagraphs`: κίνηση του Μαύρου στη δεξιά στήλη πίνακα χωρίς κουκκίδες («9          Ne4») παίρνει «…»', () => {
+    const ROLES = { ocr: 'prose', 'ocr-b': 'main' } as const;
+    const lines = [
+      { ...row(1, 300, [seg('9', 116, 'ocr-b'), seg('Qe2!', 194, 'ocr-b')]), size: 14 },
+      { ...row(1, 260, [seg('9', 116, 'ocr-b'), seg('Ne4', 353, 'ocr-b')]), size: 14 },
+    ];
+    const paras = toParagraphs(lines as never, ROLES as never);
+    expect(paras.map((p) => p.text)).toEqual(['9 Qe2!', '9 … Ne4']);
+  });
+});

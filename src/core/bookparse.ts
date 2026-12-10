@@ -75,6 +75,8 @@ export interface BookOptions {
   trusted?: (id: number) => boolean;
   /** διαγράμματα-εικόνες με θέση από το πακέτο διαγραμμάτων (`diagramnet.ts`): ξεκινούν απόσπασμα όπως τα ψηφιακά */
   fixed?: (id: number) => boolean;
+  /** ελάχιστος αριθμός κινήσεων χωρίς τελεία («1 d4») για ενεργοποίηση bareNumbering (προεπιλογή 20· σε αποκόμματα 3) */
+  bareMin?: number;
 }
 
 /** Κίνηση του κειμένου μετά από διάγραμμα (για τον έλεγχο της θέσης του). */
@@ -3437,7 +3439,7 @@ function titleGoesOn(prev: string, next: string): boolean {
   return /(?:[\p{L}\d]-|[:,]|\b(?:of|the|and|or|to|with|a|an|in|on|for|by|against|versus|vs\.?|at|from|into|after|before))$/iu.test(prev.trim());
 }
 
-function bareNumbering(paragraphs: BookParagraph[]): boolean {
+function bareNumbering(paragraphs: BookParagraph[], minBare = 20): boolean {
   const bare = new RegExp(String.raw`(?:^|\s)\d{1,3}\s${SAN_SRC}(?=[\s,;:!?+#)]|$)`, 'g');
   const dotted = new RegExp(String.raw`(?:^|[\s([])\d{1,3}\.\s?${SAN_SRC}(?=[\s,;:!?+#)\]]|$)`, 'g');
   let b = 0;
@@ -3447,7 +3449,7 @@ function bareNumbering(paragraphs: BookParagraph[]): boolean {
     b += t.match(bare)?.length ?? 0;
     d += t.match(dotted)?.length ?? 0;
   }
-  return b >= 20 && b > 3 * d;
+  return b >= minBare && b > 3 * d;
 }
 
 /** Αριθμοί χωρίς τελεία: «επικεφαλίδα» που είναι κίνηση της κύριας γραμμής σε μεγάλα γράμματα («11 Nxh4», «10.1 7 Nf3»). */
@@ -4611,7 +4613,7 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
       try {
         // (με τις έμπιστες θέσεις των διαγραμμάτων: σε βιβλία με παραδείγματα από διαγράμματα-εικόνες,
         // χωρίς αυτές καμία κίνηση δεν έμπαινε στο δέντρο σε αυτό το πέρασμα και τα σύμβολα έμεναν άγνωστα)
-        parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed });
+        parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed, bareMin: opts.bareMin });
         book.pieces = learnGlyphs(glyphVotes);
         // κείμενο από εικόνα: αν έμειναν άγνωστα ομαδοποιημένα σύμβολα (π.χ. σε μικρό απόσπασμα/Snip όπου πρώιμο λάθος
         // έκοψε τη συνέχεια), 2ο πέρασμα με όσα κομμάτια μάθαμε ήδη ώστε να ψηφίσουν και τα υπόλοιπα
@@ -4621,7 +4623,7 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
           if (missing.size) {
             glyphPieces = book.pieces;
             glyphVotes = new Map();
-            parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed });
+            parseBookOnce(paragraphs, { title: opts.title, author: opts.author, trusted: opts.trusted, fixed: opts.fixed, bareMin: opts.bareMin });
             for (const [g, ps] of learnGlyphs(glyphVotes)) book.pieces.set(g, ps);
           }
         }
@@ -4785,7 +4787,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   }
   const repeatedHeadKeys = new Set([...imgHeadPages].filter(([, s]) => s.size >= 3).map(([k]) => k));
   const date = opts.year ? `${opts.year}.??.??` : '????.??.??';
-  const bare = bareNumbering(paragraphs);
+  const bare = bareNumbering(paragraphs, opts.bareMin ?? 20);
   // αριθμοί χωρίς τελεία: ο τίτλος του κεφαλαίου μπορεί να συνεχίζει σε επόμενη επικεφαλίδα
   let titleOpen = false;
   // η τελευταία επικεφαλίδα που έγινε τίτλος (του κεφαλαίου ή μιας ενότητας): μια επικεφαλίδα αμέσως μετά μπορεί να
