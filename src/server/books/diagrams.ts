@@ -90,6 +90,19 @@ export function findDiagrams(items: Item[]): { diagrams: Item[]; rest: Item[] } 
  * Αριθμός, επικεφαλίδα και σημάδι σειράς γύρω από κάθε σκακιέρα (και των διαγραμμάτων-εικόνων): μένουν στο
  * διάγραμμα και φεύγουν από το κείμενο, που επιστρέφεται. `used`: κομμάτια που ήδη ανήκουν σε σκακιέρες.
  */
+const MOVE_LINE_RE = /(?:^|\s)\d{1,3}\s*(?:\.{1,3}|…)\s*(?:[KQRBN♔-♟\uE000-\uF1FF]?[a-h]?[1-8]?[x×]?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
+const MOVE_AFTER_NUM_RE = /^(?:\.{2,3}|…)?\s*(?:[KQRBN♔-♟\uE000-\uF1FF]?[a-h]?[1-8]?[x×]?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
+
+/** Είναι ο αριθμός `it` αριθμός κίνησης σε γραμμή κινήσεων («26. cxd5», «28. e5») και όχι ετικέτα διαγράμματος; */
+function isMoveNum(it: Item, near: Item[], cell: number): boolean {
+  const row = near.filter((o) => Math.abs(o.y - it.y) < cell * 0.4).sort((a, b) => a.x - b.x);
+  const text = row.map((o) => o.str).join(' ').replace(/\s+/g, ' ').trim();
+  if (MOVE_LINE_RE.test(text)) return true;
+  const idx = row.indexOf(it);
+  const next = idx >= 0 ? row[idx + 1] : undefined;
+  return Boolean(next && next.x - (it.x + it.w) < cell * 1.5 && MOVE_AFTER_NUM_RE.test(next.str.trim()));
+}
+
 export function annotateDiagrams(diagrams: Item[], items: Item[], used = new Set<Item>()): Item[] {
   // το συνηθισμένο μέγεθος γραμμάτων της σελίδας
   const sizes = items.map((it) => it.size).sort((a, b) => a - b);
@@ -140,7 +153,7 @@ export function annotateDiagrams(diagrams: Item[], items: Item[], used = new Set
     const beside = near.filter((it) => num(it) && it.x + it.w <= left + cell * 0.3 && it.x >= left - cell * 5 && it.y > bottom && it.y <= top);
     // (πάνω από διάγραμμα-εικόνα μόνο πολύ κοντά: πιο πάνω είναι συνήθως αριθμός κίνησης του κειμένου)
     const reach = d.diagram?.id !== undefined ? 1.2 : 3;
-    const above = near.filter((it) => num(it) && it.y > top - cell * 0.3 && it.y <= top + cell * reach && it.x >= left - cell * 3 && it.x <= right + cell);
+    const above = near.filter((it) => num(it) && it.y > top - cell * 0.3 && it.y <= top + cell * reach && it.x >= left - cell * 3 && it.x <= right + cell && !isMoveNum(it, near, cell));
     // (σελίδα από εικόνα: και σκέτος αριθμός, όταν είναι μεγάλος, ≥ 1,4 φορές τα γράμματα της σελίδας, δίπλα στην πάνω
     // άκρη, αριστερά ή δεξιά στο εξωτερικό περιθώριο. Χωρίς αυτόν οι λύσεις δεν έβρισκαν την άσκησή τους στα
     // σκαναρισμένα βιβλία ασκήσεων. Και βαριά γραφή σε κάθε μέγεθος, ή έντονη ≥ 1,15, καθώς το μέγεθος που μετρά ο
@@ -164,9 +177,12 @@ export function annotateDiagrams(diagrams: Item[], items: Item[], used = new Set
       for (const it of line) {
         text += (text && it.x - end > it.size * 0.18 && !/\s$/.test(text) && !/^\s/.test(it.str) ? ' ' : '') + it.str;
         end = it.x + it.w;
-        used.add(it);
       }
-      d.diagram!.caption = text.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/^\d{1,4}[.)]\s*/, '').trim();
+      // γραμμή κινήσεων ακριβώς πάνω από διάγραμμα («25...cxd5 26.cxd5 Bd7 27.f5 exf5 28.e5»): ανήκει στην παρτίδα, όχι λεζάντα
+      if (!MOVE_LINE_RE.test(text)) {
+        for (const it of line) used.add(it);
+        d.diagram!.caption = text.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/^\d{1,4}[.)]\s*/, '').trim();
+      }
     }
   }
   return items.filter((it) => !used.has(it));

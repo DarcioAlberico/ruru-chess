@@ -3563,7 +3563,7 @@ export function pgnName(name: string): string {
   // (βιβλίο από εικόνα: ονόματα κολλημένα, «ShakhriyarMamedyarov», «LeifErlandJohannessen»· όχι «McDonald», «MacKenzie»)
   const t = imageText ? name.trim().replace(/(\p{Lu}\p{Ll}{3,})(?=\p{Lu}\p{Ll}{2,})/gu, '$1 ') : name.trim();
   const w = t.split(/\s+/);
-  if (w.length < 2 || t.includes(',') || /^(?:jr|sr)\.?$/i.test(w[w.length - 1])) return t;
+  if (w.length < 2 || t.includes(',') || /^(?:jr|sr)\.?$/i.test(w[w.length - 1]) || /\d/.test(w[w.length - 1])) return t;
   let k = w.length - 1;
   while (k > 1 && NAME_PARTICLE_RE.test(w[k - 1])) k--;
   return `${w.slice(k).join(' ')}, ${w.slice(0, k).join(' ')}`;
@@ -3576,19 +3576,42 @@ export function exerciseHeaders(head: string): { white: string; black: string; s
   return { white: pgnName(m[1]), black: pgnName(m[2]), site: (m[3] ?? '').trim(), year: m[4] ?? '' };
 }
 
-const NAME_LINE_RE = /^(\p{Lu}[\p{L}'’.-]*(?:\s+(?:\p{Lu}[\p{L}'’.-]*|van|von|de|der|den|da|di|du|le|la|ter|ten|dos|del|della|zu)){0,3})(?:\s+(\d{4}))?$/u;
-const SITE_LINE_RE = /^(.*?),?\s*((?:1[5-9]|20)\d\d)(?:\/\d\d)?(?:\s*\([\d.]+\))?\.?$/;
+const NAME_LINE_RE = /^(\p{Lu}[\p{L}'’.-]*(?:\s+(?:\p{Lu}[\p{L}'’.-]*|van|von|de|der|den|da|di|du|le|la|ter|ten|dos|del|della|zu)){0,3}(?:\s+\d{1,2})?)(?:\s+(\d{4}))?$/u;
+const SITE_LINE_RE = /^(.*?),?\s*((?:1[5-9]|20)\d\d)(?:\/\d\d)?(?:\s*\(([\d.]+)\))?\.?$/;
+const NON_NAME_HEAD_RE = /^(?:game|section|chapter|part|diagram|example|exercise|variation|figure|table|historical|parallel|introduction|conclusion|summary|solution|note|notes|white|black|appendix|index|contents|preface|foreword)\b/i;
+const BAD_SITE_HEAD_RE = /^(?:in|on|at|from|since|by|after|before|during|around|circa|the|this|that|game|chapter|section|part|move|moves|diagram|example|exercise)\b/i;
+/** Τίτλος επώνυμης παρτίδας τύπου New In Chess («Game: ‘Wizard chess’», «HISTORICAL PARALLEL»). */
+const NAMED_GAME_RE = /^game:\s*[‘’'“”"]([^‘’'“”"]{2,100})[‘’'“”"]\.?$/i;
+const HIST_PARALLEL_RE = /^historical\s+parallel(?:\s*[:–—-]\s*(.{2,80}))?$/i;
+const VS_LINE_RE = /^(?:vs\.?|v\.|versus)$/i;
+
+function matchPlayerLine(line: string): RegExpExecArray | null {
+  const m = NAME_LINE_RE.exec(line);
+  if (!m) return null;
+  const first = m[1].split(/\s+/)[0] ?? '';
+  if (NON_NAME_HEAD_RE.test(m[1]) || NON_PLAYER_WORD_RE.test(first)) return null;
+  return m;
+}
+
+function matchSiteLine(line: string): RegExpExecArray | null {
+  if (!line || line.length > 70 || /\d\s?\.\s?[a-hKQRBNO]/.test(line)) return null;
+  const s = SITE_LINE_RE.exec(fixSplitYear(line));
+  if (!s) return null;
+  const site = s[1].trim();
+  if (!site || site.length < 2 || site.length > 60 || !/^\p{Lu}/u.test(site) || BAD_SITE_HEAD_RE.test(site)) return null;
+  return s;
+}
 
 /**
  * Κεφαλίδα παρτίδας σε χωριστές γραμμές («Game 4» / «White» / «Black» / «City Year» / «1.e4 e5 …», και με Elo): οι
  * παίκτες, ο τόπος, η χρονιά, και πού αρχίζουν οι κινήσεις.
  */
-export function gameHeadOf(p: BookParagraph): { white: string; black: string; whiteElo: string; blackElo: string; site: string; year: string; end: number } | null {
+export function gameHeadOf(p: BookParagraph): { white: string; black: string; whiteElo: string; blackElo: string; site: string; year: string; round?: string; end: number } | null {
   const starts = p.lineStarts;
   if (!starts || starts.length < 2) return null;
   const line = (i: number) => p.text.slice(i ? starts[i - 1] : 0, starts[i] ?? p.text.length).trim();
-  const w = NAME_LINE_RE.exec(line(0));
-  const b = NAME_LINE_RE.exec(line(1));
+  const w = matchPlayerLine(line(0));
+  const b = matchPlayerLine(line(1));
   if (!w || !b) return null;
   const moves = (from: number) => /^\d{1,3}\s?\./.test(normalizeBookText(p.text.slice(from).trimStart()));
   // (μετά τον τόπο και τη χρονιά μπορεί να ακολουθεί εισαγωγή σε πρόζα πριν από τις κινήσεις)
@@ -3597,7 +3620,92 @@ export function gameHeadOf(p: BookParagraph): { white: string; black: string; wh
   if (end < 0 || /^\d/.test(line(1))) return null;
   const site = s ? s[1].trim() : '';
   const year = s ? s[2] : '';
-  return { white: w[1], black: b[1], whiteElo: w[2] ?? '', blackElo: b[2] ?? '', site, year, end };
+  const round = s?.[3] ?? '';
+  return { white: w[1], black: b[1], whiteElo: w[2] ?? '', blackElo: b[2] ?? '', site, year, ...(round ? { round } : {}), end };
+}
+
+/**
+ * Στοιβαγμένη κεφαλίδα παρτίδας χωρίς παύλα («Stockfish 8» / «AlphaZero» / «London 2018», ή «Alexei Shirov» /
+ * «Throstur Thorhallsson» / «Reykjavik 1992 (5)»): είτε σε τρεις διαδοχικές παραγράφους είτε στις τρεις τελευταίες
+ * γραμμές μιας παραγράφου (π.χ. New In Chess / Game Changer).
+ */
+function stackedGameHead(
+  paragraphs: BookParagraph[],
+  pi: number,
+): { white: string; black: string; whiteElo: string; blackElo: string; site: string; year: string; round: string; skip: number; leadEnd: number; end: number } | null {
+  const p = paragraphs[pi];
+  if (p.heading || p.diagram) return null;
+  // 1) σε μία παράγραφο με lineStarts: είτε στην αρχή (gameHeadOf με έγκυρο site+year) είτε στις 3 τελευταίες γραμμές
+  const starts = p.lineStarts;
+  if (starts && starts.length >= 2) {
+    const count = starts.length + 1;
+    const lineAt = (i: number) => p.text.slice(i ? starts[i - 1] : 0, starts[i] ?? p.text.length).trim();
+    const h0 = gameHeadOf(p);
+    if (h0 && h0.year && matchSiteLine(lineAt(2))) {
+      return { white: h0.white, black: h0.black, whiteElo: h0.whiteElo, blackElo: h0.blackElo, site: h0.site, year: h0.year, round: h0.round ?? '', skip: 0, leadEnd: 0, end: h0.end };
+    }
+    if (count >= 3) {
+      const i0 = count - 3;
+      const w = matchPlayerLine(lineAt(i0));
+      const b = matchPlayerLine(lineAt(i0 + 1));
+      const s = matchSiteLine(lineAt(i0 + 2));
+      if (w && b && s) {
+        return { white: w[1], black: b[1], whiteElo: w[2] ?? '', blackElo: b[2] ?? '', site: s[1].trim(), year: s[2], round: s[3] ?? '', skip: 0, leadEnd: i0 ? starts[i0 - 1] : 0, end: p.text.length };
+      }
+    }
+  }
+  // 2) τρεις διαδοχικές σύντομες παράγραφοι: White / Black / Site Year [(Round)]
+  const p1 = paragraphs[pi + 1];
+  const p2 = paragraphs[pi + 2];
+  if (!p1 || !p2 || p1.heading || p2.heading || p1.diagram || p2.diagram) return null;
+  const t0 = p.text.replace(/\s+/g, ' ').trim();
+  const t1 = p1.text.replace(/\s+/g, ' ').trim();
+  const t2 = p2.text.replace(/\s+/g, ' ').trim();
+  if (t0.length > 55 || t1.length > 55 || t2.length > 70) return null;
+  const w = matchPlayerLine(t0);
+  const b = matchPlayerLine(t1);
+  const s = matchSiteLine(t2);
+  if (!w || !b || !s) return null;
+  return { white: w[1], black: b[1], whiteElo: w[2] ?? '', blackElo: b[2] ?? '', site: s[1].trim(), year: s[2], round: s[3] ?? '', skip: 2, leadEnd: 0, end: p.text.length };
+}
+
+/**
+ * Κεφαλίδα παρτίδας με «vs.» σε χωριστή γραμμή («Player A» / «vs.» / «Player B» / «City Year, OPENING», και με
+ * ονόματα ομάδων που αλλάζουν γραμμή, π.χ. consultation / simultaneous games).
+ */
+function vsGameHead(
+  paragraphs: BookParagraph[],
+  pi: number,
+): { white: string; black: string; site: string; year: string; lastPi: number } | null {
+  const clean = (k: number) => (k < paragraphs.length && !paragraphs[k].heading && !paragraphs[k].diagram ? paragraphs[k].text.replace(/\s+/g, ' ').trim() : '');
+  const t0 = clean(pi);
+  if (!t0 || t0.length > 85 || !/^\p{Lu}/u.test(t0) || FIRST_MOVE_RE.test(normalizeBookText(t0))) return null;
+  let vsAt = -1;
+  if (VS_LINE_RE.test(clean(pi + 1))) vsAt = pi + 1;
+  else if (clean(pi + 1) && clean(pi + 1).length <= 50 && !FIRST_MOVE_RE.test(normalizeBookText(clean(pi + 1))) && VS_LINE_RE.test(clean(pi + 2))) vsAt = pi + 2;
+  if (vsAt < 0) return null;
+  const white = Array.from({ length: vsAt - pi }, (_, k) => clean(pi + k)).join(' ').replace(/\s+/g, ' ').trim();
+  const b0 = clean(vsAt + 1);
+  if (!b0 || b0.length > 85 || !/^\p{Lu}/u.test(b0) || FIRST_MOVE_RE.test(normalizeBookText(b0))) return null;
+  let blackEnd = vsAt + 1;
+  const b1 = clean(vsAt + 2);
+  const nextYearRe = /^(.*?),?\s*((?:1[5-9]|20)\d\d)(?:,\s*[^\d]{2,45})?\.?$/;
+  // αν η επόμενη γραμμή είναι συνέχεια του ονόματος των Μαύρων (π.χ. «Gottschall» μετά από «H. von»), όχι τόπος/χρονιά
+  if (b1 && b1.length <= 40 && /^\p{Lu}[\p{L}'’.-]+(?:\s+[\p{L}'’.-]+){0,3}$/u.test(b1) && !nextYearRe.test(fixSplitYear(b1)) && !FIRST_MOVE_RE.test(normalizeBookText(b1)) && !/[.!?]$/.test(b1)) {
+    blackEnd = vsAt + 2;
+  }
+  const black = Array.from({ length: blackEnd - vsAt }, (_, k) => clean(vsAt + 1 + k)).join(' ').replace(/\s+/g, ' ').trim();
+  let lastPi = blackEnd;
+  let site = '';
+  let year = '';
+  const maybeSite = clean(blackEnd + 1);
+  const sy = maybeSite && maybeSite.length < 70 && !FIRST_MOVE_RE.test(normalizeBookText(maybeSite)) ? nextYearRe.exec(fixSplitYear(maybeSite)) : null;
+  if (sy) {
+    site = sy[1].trim();
+    year = sy[2];
+    lastPi = blackEnd + 1;
+  }
+  return { white, black, site, year, lastPi };
 }
 
 // δύο ονόματα με παύλα, ως 4 λέξεις το καθένα («S.P. Sethuraman», «Vallejo Pons», «N.N.», κολλημένα από εικόνα «SuatAtalik»)
@@ -3639,7 +3747,15 @@ export function numberedGameHead(p: BookParagraph, next?: BookParagraph, after?:
  */
 function gameStart(p: BookParagraph, next?: BookParagraph, after?: BookParagraph): boolean {
   const t = p.text.replace(/\s+/g, ' ').trim();
-  return PLAYERS_RE.test(t) || (t.length <= 36 && gameWordOf(t) !== null) || GAME_LINE_RE.test(t) || gameHeadOf(p) !== null || numberedGameHead(p, next, after) !== null;
+  return (
+    PLAYERS_RE.test(t) ||
+    (t.length <= 36 && gameWordOf(t) !== null) ||
+    GAME_LINE_RE.test(t) ||
+    NAMED_GAME_RE.test(t) ||
+    HIST_PARALLEL_RE.test(t) ||
+    gameHeadOf(p) !== null ||
+    numberedGameHead(p, next, after) !== null
+  );
 }
 
 /**
@@ -4625,12 +4741,20 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   // παρτίδα μέσα στο κείμενο: γραμμή με παίκτες («Kochiev — Ivanov USSR 1976») και μετά κινήσεις από την πρώτη
   const FIRST_NUM_RE = new RegExp(String.raw`(?:^|\s)(\d{1,3})\s?\.?\s?(?:\.\.\.)?\s?(?=${SAN_SRC})`);
   const startsGame = (at: number): boolean => {
-    for (let k = at + 1; k < Math.min(paragraphs.length, at + 12); k++) {
+    for (let k = at + 1; k < Math.min(paragraphs.length, at + 15); k++) {
       const q = paragraphs[k];
       if (q.heading || q.diagram) return false;
       const t = normalizeBookText(q.text);
       const m = FIRST_NUM_RE.exec(t);
       if (m) return m[1] === '1' && m.index < 3;
+    }
+    return false;
+  };
+  const startsGameOrDiagram = (at: number): boolean => {
+    if (startsGame(at)) return true;
+    for (let k = at + 1; k < Math.min(paragraphs.length, at + 4); k++) {
+      if (paragraphs[k].diagram) return true;
+      if (paragraphs[k].text.trim()) return false;
     }
     return false;
   };
@@ -5405,6 +5529,69 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       if (site) h.Site = site;
       if (year) h.Date = `${year}.??.??`;
       continue;
+    }
+    // παρτίδα με «vs.» σε ξεχωριστή γραμμή (π.χ. consultation / simultaneous games)
+    const vsHead = !exercises && !inToc ? vsGameHead(paragraphs, pi) : null;
+    if (vsHead && startsGame(vsHead.lastPi)) {
+      const prev = builder as Builder | null;
+      const lead = prev && !prev.game.root.children.length && !prev.exercise ? prev.game.root.comment : '';
+      if (lead) prev!.game.root.comment = '';
+      const fmtSide = (name: string) => (/[,()]/.test(name) ? name : pgnName(name));
+      started = true;
+      start(fmtSide(vsHead.white), fmtSide(vsHead.black));
+      if (lead) builder!.game.root.comment = lead;
+      withPlayers.add(builder!);
+      const h = builder!.game.headers;
+      h.Event = chapterName();
+      if (vsHead.site) h.Site = vsHead.site;
+      if (vsHead.year) h.Date = `${vsHead.year}.??.??`;
+      for (let k = pi + 1; k <= vsHead.lastPi; k++) ex.consumed.add(k);
+      continue;
+    }
+    // επώνυμη παρτίδα ή «HISTORICAL PARALLEL» (τύπου New In Chess / Game Changer): νέα παρτίδα πριν από την εισαγωγή της
+    const namedMatch = !exercises && !inToc && text.length <= 120 ? (NAMED_GAME_RE.exec(text) ?? HIST_PARALLEL_RE.exec(text)) : null;
+    if (namedMatch && startsGame(pi)) {
+      const prev = builder as Builder | null;
+      const lead = prev && !prev.game.root.children.length && !prev.exercise ? prev.game.root.comment : '';
+      if (lead) prev!.game.root.comment = '';
+      const label = (namedMatch[1] ?? '').trim();
+      started = true;
+      start(label || text, '');
+      if (lead) builder!.game.root.comment = lead;
+      builder!.game.headers.Event = label || chapterName();
+      continue;
+    }
+    // στοιβαγμένη κεφαλίδα παρτίδας χωρίς παύλα («Stockfish 8» / «AlphaZero» / «London 2018», «Alexei Shirov» /
+    // «Throstur Thorhallsson» / «Reykjavik 1992 (5)»): σε 3 γραμμές (ή στο τέλος παραγράφου) ή σε 3 παραγράφους
+    const stacked = !exercises && !inToc ? stackedGameHead(paragraphs, pi) : null;
+    if (stacked && startsGameOrDiagram(pi + stacked.skip)) {
+      if (stacked.leadEnd > 0 && builder) {
+        const introPart = p.text.slice(0, stacked.leadEnd).replace(/\s+/g, ' ').trim();
+        if (introPart) (builder as Builder).note(normalizeBookText(introPart));
+      }
+      const prev = builder as Builder | null;
+      const reuseEmpty = Boolean(prev && !prev.game.root.children.length && !prev.exercise);
+      const lead = reuseEmpty ? prev!.game.root.comment : '';
+      const prevEvent = reuseEmpty ? prev!.game.headers.Event : '';
+      if (lead) prev!.game.root.comment = '';
+      started = true;
+      start(pgnName(stacked.white), pgnName(stacked.black));
+      if (lead) builder!.game.root.comment = lead;
+      withPlayers.add(builder!);
+      const h = builder!.game.headers;
+      h.Event = prevEvent && prevEvent !== '?' ? prevEvent : chapterName();
+      if (stacked.site) h.Site = stacked.site;
+      if (stacked.year) h.Date = `${stacked.year}.??.??`;
+      if (stacked.round) h.Round = stacked.round;
+      if (stacked.whiteElo) h.WhiteElo = stacked.whiteElo;
+      if (stacked.blackElo) h.BlackElo = stacked.blackElo;
+      for (let k = pi + 1; k <= pi + stacked.skip; k++) ex.consumed.add(k);
+      if (stacked.end < p.text.length) {
+        const runs = sliceRuns(p.runs, stacked.end);
+        p = { ...p, runs, text: runs.map((r) => r.text).join(''), lineStarts: undefined };
+      } else {
+        continue;
+      }
     }
     if (!started) {
       // πριν από το πρώτο κεφάλαιο: εξώφυλλο, πνευματικά δικαιώματα, περιεχόμενα· αλλά αν το κείμενο αρχίζει

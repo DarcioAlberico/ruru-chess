@@ -4,6 +4,7 @@
  * κινήσεων που τους κόβει η αλλαγή γραμματοσειράς, βαριάντες μετά από «:».
  */
 import { describe, expect, it } from 'vitest';
+import { annotateDiagrams, type Item } from '../src/server/books/diagrams.ts';
 import { pageLines, toParagraphs } from '../src/server/books/pdf.ts';
 import { gameHeadOf, parseBook, tokenize, type BookParagraph } from '../src/core/bookparse.ts';
 
@@ -231,5 +232,89 @@ describe('κεφάλαια με παρτίδες «GAME N» στη μέση', ()
     expect(res.games[0].headers).toMatchObject({ White: 'Capablanca, J. R.', Black: 'Tartakover, S.', Site: 'New York', Date: '1924.??.??', Event: '1. Rook on the Seventh Rank' });
     expect(res.games[1].headers).toMatchObject({ White: 'Tarrasch, S.', Black: 'von Scheve, T.', Site: 'Leipzig', Date: '1894.??.??', Event: '15. The King Side Attack' });
     expect(res.games[2].headers).toMatchObject({ White: 'Marshall, F.J.', Black: 'Capablanca, J.R.', Site: 'New York', Date: '1918.??.??', Event: '60. Lured into Zugzwang' });
+  });
+
+  it('ξεχωρίζει παρτίδες New In Chess («Game: ‘...’», «HISTORICAL PARALLEL», στοιβαγμένοι παίκτες χωρίς παύλα)', () => {
+    const res = parseBook(
+      [
+        heading('10. Attacking the king'),
+        para('Game: ‘Wizard chess’'),
+        para('Intro to the first game.'),
+        para('Stockfish 8'),
+        para('AlphaZero'),
+        para('London 2018'),
+        para('1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 1/2-1/2', true),
+        para('Game: ‘Not enough time to defend’'),
+        para('Intro to the second game.'),
+        { ...para('AlphaZero Stockfish 8 London 2018'), lineStarts: [10, 22], text: 'AlphaZero Stockfish 8 London 2018', runs: [{ text: 'AlphaZero Stockfish 8 London 2018', main: false }] },
+        para('1. Nf3 Nf6 2. c4 e6 3. Nc3 d5 1-0', true),
+        para('HISTORICAL PARALLEL'),
+        para('In 1992 Shirov introduced 7.g4.'),
+        para('Alexei Shirov'),
+        para('Throstur Thorhallsson'),
+        para('Reykjavik 1992 (5)'),
+        para('1. d4 d5 2. c4 c6 3. Nc3 Nf6 1-0', true),
+      ],
+      { title: 'Game Changer', author: '' },
+    );
+    expect(res.games).toHaveLength(3);
+    expect(res.games[0].headers).toMatchObject({ Event: 'Wizard chess', White: 'Stockfish 8', Black: 'AlphaZero', Site: 'London', Date: '2018.??.??' });
+    expect(res.games[1].headers).toMatchObject({ Event: 'Not enough time to defend', White: 'AlphaZero', Black: 'Stockfish 8', Site: 'London', Date: '2018.??.??' });
+    expect(res.games[2].headers).toMatchObject({ White: 'Shirov, Alexei', Black: 'Thorhallsson, Throstur', Site: 'Reykjavik', Date: '1992.??.??', Round: '5' });
+  });
+
+  it('διαβάζει κεφαλίδες consultation/simultaneous με «vs.» σε ξεχωριστή γραμμή', () => {
+    const res = parseBook(
+      [
+        para('♖ GAME TWENTY-SEVEN ♜'),
+        heading('Prophetic Strategy'),
+        para('S. Tarrasch, A. Schottlander, C. von Bardeleben, T.'),
+        para('von Scheve'),
+        para('vs.'),
+        para('J. Mieses, W. Paulsen, F. Riemann, H. von'),
+        para('Gottschall'),
+        para('Leipzig 1888, SLAV DEFENSE'),
+        para('Intro text.'),
+        para('1 d4 d5 2 c4 c6', true),
+        para('♖ GAME THIRTY-SEVEN ♜'),
+        heading('The Power of Position Play'),
+        para('J.R. Capablanca (Simultaneous)'),
+        para('vs.'),
+        para('T. Germann, D. Miller, W. Skillicorn'),
+        para('London 1920, QUEEN’S GAMBIT DECLINED'),
+        para('1 d4 d5 2 c4 e6', true),
+      ],
+      { title: 'Chernev', author: 'Irving Chernev' },
+    );
+    expect(res.games).toHaveLength(2);
+    expect(res.games[0].headers).toMatchObject({
+      White: 'S. Tarrasch, A. Schottlander, C. von Bardeleben, T. von Scheve',
+      Black: 'J. Mieses, W. Paulsen, F. Riemann, H. von Gottschall',
+      Site: 'Leipzig',
+      Date: '1888.??.??',
+    });
+    expect(res.games[1].headers).toMatchObject({
+      White: 'J.R. Capablanca (Simultaneous)',
+      Black: 'T. Germann, D. Miller, W. Skillicorn',
+      Site: 'London',
+      Date: '1920.??.??',
+    });
+  });
+
+  it('`annotateDiagrams`: δεν κλέβει γραμμή κινήσεων ακριβώς πάνω από διάγραμμα ως ετικέτα ή λεζάντα', () => {
+    const diag: Item = { str: '\u0001', x: 100, y: 400, w: 160, size: 20, font: '#diagram', diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label: null, caption: '', id: 0 } };
+    const moves: Item[] = [
+      { str: '25...cxd5', x: 95, y: 418, w: 45, size: 10, font: 'f1' },
+      { str: '26.', x: 145, y: 418, w: 14, size: 10, font: 'f1' },
+      { str: 'cxd5', x: 160, y: 418, w: 22, size: 10, font: 'f1' },
+      { str: 'Bd7', x: 186, y: 418, w: 18, size: 10, font: 'f1' },
+      { str: '27.f5', x: 208, y: 418, w: 24, size: 10, font: 'f1' },
+      { str: 'exf5', x: 236, y: 418, w: 20, size: 10, font: 'f1' },
+      { str: '28.e5', x: 260, y: 418, w: 24, size: 10, font: 'f1' },
+    ];
+    const rest = annotateDiagrams([diag], moves);
+    expect(rest).toHaveLength(moves.length);
+    expect(diag.diagram!.label).toBeNull();
+    expect(diag.diagram!.caption).toBe('');
   });
 });
