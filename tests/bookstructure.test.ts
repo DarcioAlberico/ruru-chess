@@ -317,4 +317,27 @@ describe('κεφάλαια με παρτίδες «GAME N» στη μέση', ()
     expect(diag.diagram!.label).toBeNull();
     expect(diag.diagram!.caption).toBe('');
   });
+
+  it('`annotateDiagrams`: κινήσεις της διπλανής στήλης στο ίδιο ύψος δεν κάνουν την ετικέτα αριθμό κίνησης', () => {
+    const diag: Item = { str: '\u0001', x: 320, y: 400, w: 160, size: 20, font: '#diagram', diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label: null, caption: '', id: 0 } };
+    const items: Item[] = [
+      { str: '26.', x: 60, y: 418, w: 14, size: 10, font: 'f1' },
+      { str: 'cxd5', x: 76, y: 418, w: 22, size: 10, font: 'f1' },
+      { str: '12.', x: 300, y: 418, w: 14, size: 10, font: 'f1' },
+    ];
+    annotateDiagrams([diag], items);
+    expect(diag.diagram!.label).toBe('12');
+  });
+
+  it('κεφαλίδα σε γραμμές πριν από διάγραμμα: μία παρτίδα, και οι κινήσεις της ίδιας παραγράφου μένουν («1.e4 … 4.d3»)', () => {
+    const lines = ['Victor Knorre', 'Mikhail Chigorin', 'St Petersburg 1874', '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3 The Giuoco Pianissimo. 4...d6 5.0-0 Nf6'];
+    const text = lines.join(' ');
+    const lineStarts = lines.slice(0, -1).reduce<number[]>((acc, l) => [...acc, (acc[acc.length - 1] ?? 0) + l.length + 1], []);
+    const diag: BookParagraph = { ...para(''), runs: [], diagram: { placement: 'r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1', turn: 'w', label: null, caption: '' } };
+    // (αλλιώς η στοιβαγμένη κεφαλίδα ξανάρχιζε την ίδια παρτίδα και έκοβε ξανά την παράγραφο: καμία παρτίδα)
+    const res = parseBook([heading('Game 1'), { ...para(text), lineStarts }, diag, para('6.Bg5 h6 7.Bh4 g5', true)], { title: 'T', author: '' });
+    expect(res.games).toHaveLength(1);
+    expect(res.games[0].headers).toMatchObject({ White: 'Knorre, Victor', Black: 'Chigorin, Mikhail', Site: 'St Petersburg', Date: '1874.??.??' });
+    expect(res.pgn).toMatch(/1\. e4 e5 2\. Nf3 Nc6 3\. Bc4 Bc5 4\. d3 \{The Giuoco Pianissimo\.\} 4\.\.\. d6 5\. O-O Nf6\s+6\. Bg5 h6 7\. Bh4 g5/);
+  });
 });

@@ -5563,7 +5563,9 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     }
     // στοιβαγμένη κεφαλίδα παρτίδας χωρίς παύλα («Stockfish 8» / «AlphaZero» / «London 2018», «Alexei Shirov» /
     // «Throstur Thorhallsson» / «Reykjavik 1992 (5)»): σε 3 γραμμές (ή στο τέλος παραγράφου) ή σε 3 παραγράφους
-    const stacked = !exercises && !inToc ? stackedGameHead(paragraphs, pi) : null;
+    // (όχι σε παράγραφο που έγινε ήδη κεφαλίδα παραπάνω, `head` ή `numbered`: το `p` είναι πια κομμένο, και η ίδια
+    // κεφαλίδα ξανά άρχιζε δεύτερη παρτίδα και έκοβε από τις κινήσεις όσα γράμματα είχε η κεφαλίδα, «…4.d3 The Giuoco Pianis»)
+    const stacked = !exercises && !inToc && !head && !numbered ? stackedGameHead(paragraphs, pi) : null;
     if (stacked && startsGameOrDiagram(pi + stacked.skip)) {
       if (stacked.leadEnd > 0 && builder) {
         const introPart = p.text.slice(0, stacked.leadEnd).replace(/\s+/g, ' ').trim();

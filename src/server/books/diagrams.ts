@@ -93,9 +93,13 @@ export function findDiagrams(items: Item[]): { diagrams: Item[]; rest: Item[] } 
 const MOVE_LINE_RE = /(?:^|\s)\d{1,3}\s*(?:\.{1,3}|…)\s*(?:[KQRBN♔-♟\uE000-\uF1FF]?[a-h]?[1-8]?[x×]?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
 const MOVE_AFTER_NUM_RE = /^(?:\.{2,3}|…)?\s*(?:[KQRBN♔-♟\uE000-\uF1FF]?[a-h]?[1-8]?[x×]?[a-h][1-8]|O-O|0-0)(?![a-z\d])/;
 
-/** Είναι ο αριθμός `it` αριθμός κίνησης σε γραμμή κινήσεων («26. cxd5», «28. e5») και όχι ετικέτα διαγράμματος; */
-function isMoveNum(it: Item, near: Item[], cell: number): boolean {
-  const row = near.filter((o) => Math.abs(o.y - it.y) < cell * 0.4).sort((a, b) => a.x - b.x);
+/**
+ * Είναι ο αριθμός `it` αριθμός κίνησης σε γραμμή κινήσεων («26. cxd5», «28. e5») και όχι ετικέτα διαγράμματος; Μόνο η
+ * γραμμή γύρω από το διάγραμμα (`left`, `right`): σε σελίδα με δύο στήλες, οι κινήσεις της διπλανής στήλης στο ίδιο ύψος
+ * δεν κάνουν την ετικέτα αριθμό κίνησης.
+ */
+function isMoveNum(it: Item, near: Item[], cell: number, left: number, right: number): boolean {
+  const row = near.filter((o) => Math.abs(o.y - it.y) < cell * 0.4 && o.x + o.w > left - cell * 3 && o.x < right + cell * 1.5).sort((a, b) => a.x - b.x);
   const text = row.map((o) => o.str).join(' ').replace(/\s+/g, ' ').trim();
   if (MOVE_LINE_RE.test(text)) return true;
   const idx = row.indexOf(it);
@@ -153,7 +157,7 @@ export function annotateDiagrams(diagrams: Item[], items: Item[], used = new Set
     const beside = near.filter((it) => num(it) && it.x + it.w <= left + cell * 0.3 && it.x >= left - cell * 5 && it.y > bottom && it.y <= top);
     // (πάνω από διάγραμμα-εικόνα μόνο πολύ κοντά: πιο πάνω είναι συνήθως αριθμός κίνησης του κειμένου)
     const reach = d.diagram?.id !== undefined ? 1.2 : 3;
-    const above = near.filter((it) => num(it) && it.y > top - cell * 0.3 && it.y <= top + cell * reach && it.x >= left - cell * 3 && it.x <= right + cell && !isMoveNum(it, near, cell));
+    const above = near.filter((it) => num(it) && it.y > top - cell * 0.3 && it.y <= top + cell * reach && it.x >= left - cell * 3 && it.x <= right + cell && !isMoveNum(it, near, cell, left, right));
     // (σελίδα από εικόνα: και σκέτος αριθμός, όταν είναι μεγάλος, ≥ 1,4 φορές τα γράμματα της σελίδας, δίπλα στην πάνω
     // άκρη, αριστερά ή δεξιά στο εξωτερικό περιθώριο. Χωρίς αυτόν οι λύσεις δεν έβρισκαν την άσκησή τους στα
     // σκαναρισμένα βιβλία ασκήσεων. Και βαριά γραφή σε κάθε μέγεθος, ή έντονη ≥ 1,15, καθώς το μέγεθος που μετρά ο
