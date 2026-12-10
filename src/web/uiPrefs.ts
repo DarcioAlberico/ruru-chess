@@ -1,5 +1,5 @@
 /**
- * Προτιμήσεις εμφάνισης (zoom περιβάλλοντος, γραμματοσειρά/χρώμα σχολίων, ορατές καρτέλες πάνω γραμμής).
+ * Προτιμήσεις εμφάνισης (zoom περιβάλλοντος, γραμματοσειρά/χρώμα σχολίων, ορατές καρτέλες, ξεχωριστά παράθυρα).
  */
 
 export const UI_ZOOM_MIN = 80;
@@ -94,4 +94,36 @@ export function applyNotationVars(root: HTMLElement, ui: Record<string, unknown>
   const color = commentColorValue(p.commentColor, dark);
   if (color) root.style.setProperty('--comment-custom', color);
   else root.style.removeProperty('--comment-custom');
+}
+
+export interface WindowPrefs {
+  /** Κάθε βάση σε δικό της παράθυρο (προεπιλογή: true). */
+  db: boolean;
+  /** Κάθε παρτίδα σε δικό της παράθυρο (προεπιλογή: true). */
+  game: boolean;
+}
+
+/**
+ * Προτιμήσεις ξεχωριστών παραθύρων για βάσεις και παρτίδες.
+ * Κρατά πλήρη συμβατότητα με το παλιό `ui.windows` ('separate' | 'tabs').
+ */
+export function windowPrefsOf(ui: Record<string, unknown> | undefined): WindowPrefs {
+  const legacySeparate = ui?.windows !== 'tabs';
+  return {
+    db: typeof ui?.windowDb === 'boolean' ? ui.windowDb : legacySeparate,
+    game: typeof ui?.windowGame === 'boolean' ? ui.windowGame : legacySeparate,
+  };
+}
+
+/** Αν μια καρτέλα ανοίγει σε ξεχωριστό παράθυρο ή ως καρτέλα στο τρέχον παράθυρο. */
+export function shouldOpenInNewWindow(
+  kind: string,
+  ui: Record<string, unknown> | undefined,
+  inSeparateWindow: boolean,
+): boolean {
+  if (kind === 'library' && !inSeparateWindow) return false;
+  const prefs = windowPrefsOf(ui);
+  if (kind === 'db') return prefs.db;
+  if (kind === 'game' || kind === 'trainer') return prefs.game;
+  return prefs.db || prefs.game;
 }

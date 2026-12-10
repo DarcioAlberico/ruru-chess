@@ -19,7 +19,7 @@ import { MyGamesSetting } from '../components/MyGamesSetting.tsx';
 import { previewSound, soundThemeName, soundThemeNote } from '../components/SoundControl.tsx';
 import { CUSTOM_SLOTS, SOUND_THEMES, playSound, soundConfig, type CustomSlot, type SoundConfig } from '../sounds.ts';
 import { boardFrameOf, snowOf, themeOf } from '../themes.ts';
-import { HIDEABLE_TABS, UI_ZOOM_OPTIONS, hiddenTabsOf, notationPrefsOf, uiZoomOf, type HideableTabId } from '../uiPrefs.ts';
+import { HIDEABLE_TABS, UI_ZOOM_OPTIONS, hiddenTabsOf, notationPrefsOf, uiZoomOf, windowPrefsOf, type HideableTabId } from '../uiPrefs.ts';
 
 const HIDEABLE_TAB_LABELS: Record<HideableTabId, [string, string]> = {
   tactics: ['Βελτίωση', 'Improve'],
@@ -122,6 +122,7 @@ export function SettingsWindow() {
   const ui = (draft.ui ?? {}) as Record<string, unknown>;
   const snd = soundConfig(ui);
   const notationPrefs = notationPrefsOf(ui);
+  const windowPrefs = windowPrefsOf(ui);
   const curZoom = uiZoomOf(ui);
   const zoomChoices = UI_ZOOM_OPTIONS.includes(curZoom as (typeof UI_ZOOM_OPTIONS)[number]) ? [...UI_ZOOM_OPTIONS] : [...UI_ZOOM_OPTIONS, curZoom].sort((a, b) => a - b);
   const hiddenTabs = hiddenTabsOf(ui);
@@ -328,9 +329,13 @@ export function SettingsWindow() {
               {L('Η νέα έκδοση κατεβαίνει μόνη της (~130 MB)· την εγκαθιστάς με ένα κλικ όποτε θέλεις', 'New versions download by themselves (~130 MB); install with one click whenever you like')}
             </label>
           )}
-          <label className="check wide">
-            <input type="checkbox" checked={ui.windows !== 'tabs'} onChange={(e) => setUi('windows', e.target.checked ? 'separate' : 'tabs')} />
-            {L('Κάθε βάση και παρτίδα σε δικό της παράθυρο', 'Each database and game in its own window')}
+          <label className="check">
+            <input type="checkbox" checked={windowPrefs.db} onChange={(e) => setUi('windowDb', e.target.checked)} />
+            {L('Κάθε βάση σε δικό της παράθυρο', 'Each database in its own window')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={windowPrefs.game} onChange={(e) => setUi('windowGame', e.target.checked)} />
+            {L('Κάθε παρτίδα σε δικό της παράθυρο', 'Each game in its own window')}
           </label>
           <div className="field wide">
             <span>{L('Ορατές καρτέλες στην πάνω γραμμή (οι «Βάσεις» μένουν πάντα ορατές)', 'Visible top bar tabs (Databases always stay visible)')}</span>
