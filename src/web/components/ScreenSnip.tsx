@@ -123,8 +123,9 @@ function base64ToPngBlob(b64: string): Blob {
 
 /**
  * Προετοιμασία αποκόμματος οθόνης για OCR κινήσεων:
+ * - Κανονικοποίηση φωτεινότητας (dark mode -> μαύρα σε λευκό· light mode -> τόνωση λεπτών anti-aliased
+ *   περιγραμμάτων όπως κενά φιγουρίνια ♘/♗/♕ σε 1080p οθόνες ώστε να μην τα σβήνει το κατώφλι μελανιού).
  * - Μεγέθυνση 2x όταν η ανάλυση οθόνης είναι χαμηλή (96-144 DPI) για καθαρά μικρά γράμματα.
- * - Αυτόματη αντιστροφή (dark mode -> μαύρα γράμματα σε λευκό φόντο) όταν η μέση φωτεινότητα είναι χαμηλή.
  * - Μικρό λευκό περιθώριο γύρω-γύρω ώστε το OCR να μην κόβει γράμματα στην άκρη.
  */
 async function prepareSnipForOcr(snip: CapturedSnip): Promise<{ png: string; dpi: number }> {
@@ -136,7 +137,7 @@ async function prepareSnipForOcr(snip: CapturedSnip): Promise<{ png: string; dpi
   });
   const srcW = img.naturalWidth || snip.width;
   const srcH = img.naturalHeight || snip.height;
-  const scale = snip.dpi < 240 && Math.max(srcW, srcH) <= 1300 ? 2 : 1;
+  const scale = snip.dpi < 240 && Math.max(srcW, srcH) <= 1600 ? 2 : 1;
   const drawW = Math.round(srcW * scale);
   const drawH = Math.round(srcH * scale);
   const pad = 24;
@@ -151,13 +152,16 @@ async function prepareSnipForOcr(snip: CapturedSnip): Promise<{ png: string; dpi
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, pad, pad, drawW, drawH);
 
-  // έλεγχος φωτεινότητας στην περιοχή της εικόνας (εκτός περιθωρίου)
+  // έλεγχος φωτεινότητας και τόνωση λεπτών γραμμών στην περιοχή της εικόνας (εκτός περιθωρίου)
   const imgData = ctx.getImageData(pad, pad, drawW, drawH);
   const d = imgData.data;
+  const hist = new Uint32Array(256);
   let lumSum = 0;
   let count = 0;
   for (let i = 0; i < d.length; i += 16) {
-    lumSum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    lumSum += lum;
+    hist[lum]++;
     count++;
   }
   const avgLum = count > 0 ? lumSum / count : 255;
@@ -171,6 +175,32 @@ async function prepareSnipForOcr(snip: CapturedSnip): Promise<{ png: string; dpi
       d[i + 2] = stretched;
     }
     ctx.putImageData(imgData, pad, pad);
+  } else if (count > 0) {
+    // light mode: λευκαίνουμε το φόντο (p90) και τονώνουμε τα λεπτά anti-aliased περιγράμματα (π.χ. ♘/♗/♕)
+    let acc = 0;
+    let p90 = 255;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= 0.9 * count) {
+        p90 = v;
+        break;
+      }
+    }
+    if (p90 >= 180) {
+      const bg = Math.max(180, p90 - 12);
+      const lut = new Uint8Array(256);
+      for (let v = 0; v < 256; v++) {
+        lut[v] = v >= bg ? 255 : Math.round(Math.pow(v / bg, 2.8) * 255);
+      }
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        const out = lut[lum];
+        d[i] = out;
+        d[i + 1] = out;
+        d[i + 2] = out;
+      }
+      ctx.putImageData(imgData, pad, pad);
+    }
   }
 
   const outUrl = canvas.toDataURL('image/png');
