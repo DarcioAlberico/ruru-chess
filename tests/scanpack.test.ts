@@ -108,16 +108,24 @@ describe('πακέτο σκαναρισμένων βιβλίων', () => {
 });
 
 describe('πακέτο ανά λειτουργικό', () => {
-  it('μόνο τα Windows x64 έχουν αρχείο για λήψη σήμερα', () => {
+  it('Windows x64, Linux x64/arm64 και macOS arm64 έχουν αρχείο για λήψη· Intel macOS / άλλα μένουν null', () => {
     expect(packTarget('linux', 'x64')).toBe('linux-x64');
     expect(scanPackFor('win32-x64', '')).toEqual(SCAN_PACK);
     expect(SCAN_PACK.url).toMatch(/\/Ruru-Chess-Scan-Pack-win-x64\.zip$/);
-    for (const t of ['linux-x64', 'linux-arm64', 'darwin-arm64', 'darwin-x64', 'win32-arm64', 'freebsd-x64']) expect(scanPackFor(t, ''), t).toBeNull();
+    for (const t of ['linux-x64', 'linux-arm64', 'darwin-arm64'] as const) {
+      const p = scanPackFor(t, '');
+      expect(p, t).not.toBeNull();
+      expect(p!.url, t).toMatch(new RegExp(`/Ruru-Chess-Scan-Pack-${t}\\.zip$`));
+      expect(p!.bytes, t).toBeGreaterThan(30_000_000);
+      expect(p!.sha256, t).toMatch(/^[a-f0-9]{64}$/);
+    }
+    for (const t of ['darwin-x64', 'win32-arm64', 'freebsd-x64']) expect(scanPackFor(t, ''), t).toBeNull();
   });
 
   it('KNIGHTBASE_SCANPACK_URL: άλλη διεύθυνση για όποιο λειτουργικό έχει πακέτο (ίδιο μέγεθος και SHA-256)', () => {
     expect(scanPackFor('win32-x64', 'http://127.0.0.1:9/p.zip')).toEqual({ ...SCAN_PACK, url: 'http://127.0.0.1:9/p.zip' });
-    expect(scanPackFor('linux-x64', 'http://127.0.0.1:9/p.zip')).toBeNull();
+    expect(scanPackFor('linux-x64', 'http://127.0.0.1:9/p.zip')).toEqual({ ...scanPackFor('linux-x64', '')!, url: 'http://127.0.0.1:9/p.zip' });
+    expect(scanPackFor('darwin-x64', 'http://127.0.0.1:9/p.zip')).toBeNull();
   });
 
   it('βιβλιοθήκες του αναγνώστη: .node, .so, .so.N, .dylib, μόνο κανονικά αρχεία', () => {
@@ -175,16 +183,23 @@ describe('API του πακέτου ανά λειτουργικό', () => {
     return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
   };
 
-  it('χωρίς αρχείο για το λειτουργικό: καθαρή κατάσταση, χωρίς VC++, η λήψη αρνείται χωρίς δίκτυο', async () => {
-    for (const [platform, arch] of [['linux', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64']] as const) {
+  it('χωρίς αρχείο για το λειτουργικό (π.χ. darwin-x64): καθαρή κατάσταση, χωρίς VC++, η λήψη αρνείται χωρίς δίκτυο', async () => {
+    const url = await serve('darwin', 'x64');
+    const info = (await (await fetch(`${url}/api/book/scanpack`)).json()) as Record<string, unknown>;
+    expect(info).toMatchObject({ supported: false, installed: false, target: 'darwin-x64', bytes: 0, vcRedistUrl: null, state: null });
+    const res = await fetch(`${url}/api/book/scanpack/install`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(409);
+    const { error } = (await res.json()) as { error: string };
+    expect(error).toContain('darwin-x64');
+    expect(error).not.toMatch(/Windows|Visual C\+\+/);
+  });
+
+  it('Linux x64/arm64 και macOS arm64: διαθέσιμα για λήψη, χωρίς VC++ (μόνο η κατάσταση, καμία λήψη)', async () => {
+    for (const [platform, arch] of [['linux', 'x64'], ['linux', 'arm64'], ['darwin', 'arm64']] as const) {
+      const target = `${platform}-${arch}`;
       const url = await serve(platform, arch);
       const info = (await (await fetch(`${url}/api/book/scanpack`)).json()) as Record<string, unknown>;
-      expect(info).toMatchObject({ supported: false, installed: false, target: `${platform}-${arch}`, bytes: 0, vcRedistUrl: null, state: null });
-      const res = await fetch(`${url}/api/book/scanpack/install`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      expect(res.status).toBe(409);
-      const { error } = (await res.json()) as { error: string };
-      expect(error).toContain(`${platform}-${arch}`);
-      expect(error).not.toMatch(/Windows|Visual C\+\+/);
+      expect(info).toMatchObject({ supported: true, installed: false, target, bytes: scanPackFor(target, '')!.bytes, vcRedistUrl: null, state: null });
     }
   });
 

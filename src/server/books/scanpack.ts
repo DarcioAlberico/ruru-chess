@@ -37,9 +37,9 @@ export type PackTarget = 'win32-x64' | 'linux-x64' | 'linux-arm64' | 'darwin-arm
 export const packTarget = (platform: string = process.platform, arch: string = process.arch): string => `${platform}-${arch}`;
 
 /**
- * Τα πακέτα ανά λειτουργικό. `null`: χωρίς αρχείο για λήψη, είτε γιατί δεν έχει ανέβει ακόμη (linux-x64, linux-arm64,
- * darwin-arm64: το onnxruntime-node 1.31.1 έχει τις βιβλιοθήκες τους, το zip φτιάχνεται με το `make-scan-pack.mjs
- * --target`) είτε γιατί δεν γίνεται (darwin-x64: το onnxruntime-node 1.31.1 δεν έχει βιβλιοθήκη για Mac με Intel).
+ * Τα πακέτα ανά λειτουργικό. Τα `linux-x64`, `linux-arm64`, `darwin-arm64` φτιάχνονται με το `make-scan-pack.mjs --target`
+ * και ανεβαίνουν ως assets στην έκδοση v4.1.0 (των Windows x64 μένει στη v3.2.0). `darwin-x64`: `null` (το
+ * onnxruntime-node 1.31.1 δεν έχει βιβλιοθήκη για Mac με Intel· εκεί δουλεύει το εγγενές macOS Vision OCR).
  */
 export const SCAN_PACKS: Record<PackTarget, PackSource | null> = {
   'win32-x64': {
@@ -47,9 +47,21 @@ export const SCAN_PACKS: Record<PackTarget, PackSource | null> = {
     bytes: 37_676_101,
     sha256: '6dff300d9eee20119b4e68b692c80a086d0f32b353d09e336a6b0a9e874e283d',
   },
-  'linux-x64': null,
-  'linux-arm64': null,
-  'darwin-arm64': null,
+  'linux-x64': {
+    url: 'https://github.com/RuruChess/ruru-chess/releases/download/v4.1.0/Ruru-Chess-Scan-Pack-linux-x64.zip',
+    bytes: 44_076_586,
+    sha256: '445b0f71eada9b274e6e3a732c61fad3cd14aca67e098b3d5296069dc786de27',
+  },
+  'linux-arm64': {
+    url: 'https://github.com/RuruChess/ruru-chess/releases/download/v4.1.0/Ruru-Chess-Scan-Pack-linux-arm64.zip',
+    bytes: 36_221_259,
+    sha256: 'fe2323821afd7c1854560f8fef7bf20553569f201b9077687c4980afd362845b',
+  },
+  'darwin-arm64': {
+    url: 'https://github.com/RuruChess/ruru-chess/releases/download/v4.1.0/Ruru-Chess-Scan-Pack-darwin-arm64.zip',
+    bytes: 38_670_347,
+    sha256: '3a7c4fac39f786ddb8d57ba5cd554651e749611427ee0737c7c06018c4b95a85',
+  },
   'darwin-x64': null,
 };
 

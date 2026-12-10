@@ -52,12 +52,18 @@ export function ScanPack({ variant }: { variant: 'hint' | 'offer' }) {
     ) : null;
   }
   if (!info.supported) {
+    const mac = info.target?.startsWith('darwin');
     return variant === 'hint' ? (
       <p className="scanpack muted">
-        {L(
-          `Η ανάγνωση σκαναρισμένων βιβλίων δεν διατίθεται ακόμη για αυτό το λειτουργικό (${info.target}). Τα ψηφιακά PDF και τα EPUB διαβάζονται κανονικά.`,
-          `Reading scanned books is not yet available for this system (${info.target}). Digital PDFs and EPUBs work normally.`,
-        )}
+        {mac
+          ? L(
+              `Στο macOS (Intel) τα σκαναρισμένα βιβλία διαβάζονται με το ενσωματωμένο OCR του macOS (χωρίς πρόσθετη λήψη).`,
+              `On Intel macOS, scanned books are read with built-in macOS OCR (no extra download needed).`,
+            )
+          : L(
+              `Η ανάγνωση σκαναρισμένων βιβλίων δεν διατίθεται ακόμη για αυτό το λειτουργικό (${info.target}). Τα ψηφιακά PDF και τα EPUB διαβάζονται κανονικά.`,
+              `Reading scanned books is not yet available for this system (${info.target}). Digital PDFs and EPUBs work normally.`,
+            )}
       </p>
     ) : null;
   }
