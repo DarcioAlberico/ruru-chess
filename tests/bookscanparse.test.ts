@@ -378,6 +378,18 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res2.pgn).toMatch(/1\. Rb5 \$1 \{[^}]*\}\s+1\.\.\. Nef4\s+2\. Nxf4\s+Qxg4\s+3\. hxg4\s+Nxf4\s+4\. Rxe5 \$1/);
   });
 
+  it('η ματιά μπροστά σταματά στην επόμενη παρτίδα («♖ GAME TWO ♜», «2. Enklaar - Andersson»): το «1.e4» της δεν αποφασίζει', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const lead = [heading('Chapter 1'), para('1.e4 e5 2.f3', true)];
+    const pos: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR', turn: null } };
+    const after = [pos, para('White to move'), para('White can now play c4.')];
+    for (const next of [[para('♖ GAME TWO ♜')], [para('2. Enklaar - Andersson'), para('Amsterdam 1973')]]) {
+      const res = parseBook([...lead, ...after, ...next, para('1.e4 c5 2.Nf3 d6', true)], opts);
+      // (αλλιώς το «1.e4» της επόμενης παρτίδας, νόμιμο στη θέση, έκανε κείμενο το «c4» και άφηνε το διάγραμμα χωρίς κινήσεις)
+      expect(res.pgn).toMatch(/\[FEN "rnbqkbnr\/ppp1pppp\/8\/3p4\/3P4\/8\/PPP1PPPP\/RNBQKBNR w[^\]]*\][^[]*1\. c4/);
+    }
+  });
+
   it('η πρώτη κίνηση με αριθμό ορίζει τη θέση και όταν είναι στην επόμενη παράγραφο («weakness on b3…», «19...d4!»)', () => {
     const ex: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '5rk1/pb2q1pp/1r1bpn2/2ppNp2/2P5/PP2P1P1/1BQ2PBP/2R2RK1', turn: null } };
     // (σύμβολο κομματιού από εικόνα κάπου στο βιβλίο: κείμενο από τον αναγνώστη εικόνας)

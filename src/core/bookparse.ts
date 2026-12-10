@@ -3633,6 +3633,16 @@ export function numberedGameHead(p: BookParagraph, next?: BookParagraph, after?:
 }
 
 /**
+ * Παράγραφος που αρχίζει άλλη παρτίδα: παίκτες («J. R. Capablanca – S. Tartakover»), «♖ GAME ONE ♜» / «Game 7»,
+ * «Game 4 Kasparov – Karpov», κεφαλίδα σε γραμμές (`gameHeadOf`) ή αριθμημένη ολόκληρη παρτίδα (`numberedGameHead`).
+ * Εκεί σταματά η ματιά μπροστά μετά από διάγραμμα (`nextParas`): οι κινήσεις της επόμενης παρτίδας δεν αποφασίζουν.
+ */
+function gameStart(p: BookParagraph, next?: BookParagraph, after?: BookParagraph): boolean {
+  const t = p.text.replace(/\s+/g, ' ').trim();
+  return PLAYERS_RE.test(t) || (t.length <= 36 && gameWordOf(t) !== null) || GAME_LINE_RE.test(t) || gameHeadOf(p) !== null || numberedGameHead(p, next, after) !== null;
+}
+
+/**
  * Οι παίκτες μιας παρτίδας «Game N» («□ G.Greco ■ anonymous», «A.White ■ B.Black City 2005»), ίσως με τόπο και χρονιά.
  * Από εικόνα τα τετράγωνα συχνά χάνονται («G.Greco anonymous»): τότε δύο ονόματα με αρχικά («X.Επώνυμο»). Τα ονόματα σε
  * μορφή PGN («Greco, G.»).
@@ -5551,7 +5561,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       const up: BookParagraph[] = [];
       for (let k = pi + 1; k < paragraphs.length && up.length < 4; k++) {
         const q = paragraphs[k];
-        if (q.heading || q.diagram || PLAYERS_RE.test(q.text.trim())) break;
+        if (q.heading || q.diagram || gameStart(q, paragraphs[k + 1], paragraphs[k + 2])) break;
         if (q.text.trim()) up.push(q);
       }
       builder!.nextParas = up;
