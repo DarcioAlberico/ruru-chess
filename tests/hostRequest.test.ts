@@ -111,6 +111,29 @@ describe('μέσω delegate (χωρίς HTTP)', () => {
     detach = null;
     await expect(p2).resolves.toEqual({ cancelled: true });
   });
+
+  it('screen-snip πολλαπλών σελίδων: waitFirst/existingCount/maxSnips και απάντηση snips[]', async () => {
+    const got: HostMessage[] = [];
+    detach = setWindowDelegate((m) => (got.push(m), true), ['screen-snip']);
+    const p = askHostScreenSnip('el', { waitFirst: true, existingCount: 1, maxSnips: 8 })!;
+    const req = got[0] as ScreenSnipRequest;
+    expect(req).toEqual({ type: 'screen-snip', id: expect.any(String), lang: 'el', waitFirst: true, existingCount: 1, maxSnips: 8 });
+    expect(resolveHostSnipReply(req.id, { snips: [] })).toBe(false);
+    expect(
+      resolveHostSnipReply(req.id, {
+        snips: [
+          { png: 'AAA=', width: 300, height: 200, dpi: 144 },
+          { png: 'BBB=', width: 320, height: 240, dpi: 180 },
+        ],
+      }),
+    ).toBe(true);
+    await expect(p).resolves.toEqual({
+      snips: [
+        { png: 'AAA=', width: 300, height: 200, dpi: 144 },
+        { png: 'BBB=', width: 320, height: 240, dpi: 180 },
+      ],
+    });
+  });
 });
 
 describe('μέσω IPC (το Electron ξεκίνησε τον server)', () => {
@@ -295,6 +318,31 @@ describe('μέσω HTTP: /api/window/host και /api/window/host/reply', () => 
     expect(msg.lang).toBe('el');
     expect(await reply({ id: msg.id, snip: { png: 'iVBORw0KGgo=', width: 400, height: 400, dpi: 144 } })).toBe(200);
     await expect(reqPromise).resolves.toEqual({ png: 'iVBORw0KGgo=', width: 400, height: 400, dpi: 144 });
+
+    const multiPromise = fetch(`${base}/api/window/screen-snip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: 'el', waitFirst: true, existingCount: 2, maxSnips: 8 }),
+    }).then((r) => r.json());
+    const multiMsg = (await host.next()) as ScreenSnipRequest;
+    expect(multiMsg).toEqual({ type: 'screen-snip', id: expect.any(String), lang: 'el', waitFirst: true, existingCount: 2, maxSnips: 8 });
+    expect(
+      await reply({
+        id: multiMsg.id,
+        snip: {
+          snips: [
+            { png: 'P1==', width: 500, height: 300, dpi: 144 },
+            { png: 'P2==', width: 500, height: 320, dpi: 144 },
+          ],
+        },
+      }),
+    ).toBe(200);
+    await expect(multiPromise).resolves.toEqual({
+      snips: [
+        { png: 'P1==', width: 500, height: 300, dpi: 144 },
+        { png: 'P2==', width: 500, height: 320, dpi: 144 },
+      ],
+    });
     host.close();
   });
 });

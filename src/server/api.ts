@@ -196,7 +196,15 @@ export function registerWindowHost(r: Router, onConnect?: (caps: HostCap[]) => v
   r.get('/api/window/caps', () => ({ caps: HOST_CAPS.filter((c) => hasHostCap(c)) }));
   r.post('/api/window/screen-snip', async (req) => {
     const lang = req.body?.lang === 'el' ? 'el' : 'en';
-    const pending = askHostScreenSnip(lang);
+    const waitFirst = req.body?.waitFirst === true;
+    const existingCount = Number.isFinite(Number(req.body?.existingCount))
+      ? Math.max(0, Math.min(8, Math.round(Number(req.body.existingCount))))
+      : 0;
+    const maxSnips = Number.isFinite(Number(req.body?.maxSnips))
+      ? Math.max(1, Math.min(8, Math.round(Number(req.body.maxSnips))))
+      : 8;
+    const opts = waitFirst || existingCount > 0 || maxSnips !== 8 ? { waitFirst, existingCount, maxSnips } : undefined;
+    const pending = askHostScreenSnip(lang, opts);
     if (!pending) throw new HttpError(501, 'Το απόκομμα οθόνης είναι διαθέσιμο μόνο στην εφαρμογή υπολογιστή.');
     return await pending;
   });

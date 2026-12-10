@@ -32,6 +32,19 @@ export interface ScreenSnipRequest {
   type: 'screen-snip';
   id: string;
   lang: 'el' | 'en';
+  /** Ανοίγει πρώτα η μικρή αιωρούμενη μπάρα ώστε ο χρήστης να κάνει scroll πριν το απόκομμα. */
+  waitFirst?: boolean;
+  /** Πόσα αποκόμματα υπάρχουν ήδη στον διάλογο (για τον μετρητή x/8). */
+  existingCount?: number;
+  /** Μέγιστος συνολικός αριθμός αποκομμάτων. */
+  maxSnips?: number;
+}
+
+export interface ScreenSnipItem {
+  png: string;
+  width: number;
+  height: number;
+  dpi: number;
 }
 
 export interface ScreenSnipResult {
@@ -41,6 +54,7 @@ export interface ScreenSnipResult {
   width?: number;
   height?: number;
   dpi?: number;
+  snips?: ScreenSnipItem[];
 }
 
 /**
@@ -148,11 +162,9 @@ export function resolveHostReply(id: unknown, paths: unknown): boolean {
   return true;
 }
 
-function parseSnipResult(v: unknown): ScreenSnipResult | null {
+function parseSnipItem(v: unknown): ScreenSnipItem | null {
   if (!v || typeof v !== 'object') return null;
   const r = v as Record<string, unknown>;
-  if (r.cancelled === true) return { cancelled: true };
-  if (typeof r.error === 'string' && r.error) return { error: r.error };
   if (typeof r.png === 'string' && r.png.length > 0 && Number.isFinite(Number(r.width)) && Number.isFinite(Number(r.height))) {
     const width = Math.round(Number(r.width));
     const height = Math.round(Number(r.height));
@@ -162,11 +174,34 @@ function parseSnipResult(v: unknown): ScreenSnipResult | null {
   return null;
 }
 
+function parseSnipResult(v: unknown): ScreenSnipResult | null {
+  if (!v || typeof v !== 'object') return null;
+  const r = v as Record<string, unknown>;
+  if (r.cancelled === true) return { cancelled: true };
+  if (typeof r.error === 'string' && r.error) return { error: r.error };
+  if (Array.isArray(r.snips)) {
+    const items = r.snips.map(parseSnipItem).filter((x): x is ScreenSnipItem => x !== null);
+    if (items.length > 0) return { snips: items };
+    return null;
+  }
+  return parseSnipItem(r);
+}
+
 /**
  * Παγκόσμιο απόκομμα οθόνης μέσω του Electron: null αν ο host δεν το υποστηρίζει (π.χ. απλός browser ή παλιό Electron).
  */
-export function askHostScreenSnip(lang: 'el' | 'en' = 'en'): Promise<ScreenSnipResult> | null {
-  const req: ScreenSnipRequest = { type: 'screen-snip', id: crypto.randomUUID(), lang };
+export function askHostScreenSnip(
+  lang: 'el' | 'en' = 'en',
+  opts?: { waitFirst?: boolean; existingCount?: number; maxSnips?: number },
+): Promise<ScreenSnipResult> | null {
+  const req: ScreenSnipRequest = {
+    type: 'screen-snip',
+    id: crypto.randomUUID(),
+    lang,
+    ...(opts?.waitFirst ? { waitFirst: true } : {}),
+    ...(typeof opts?.existingCount === 'number' && opts.existingCount > 0 ? { existingCount: opts.existingCount } : {}),
+    ...(typeof opts?.maxSnips === 'number' && opts.maxSnips > 0 ? { maxSnips: opts.maxSnips } : {}),
+  };
   if (electronIpc()) {
     return new Promise((resolve) => {
       const done = (res: ScreenSnipResult) => {

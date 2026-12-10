@@ -30,6 +30,7 @@ interface ScreenSnipReply {
   width?: number;
   height?: number;
   dpi?: number;
+  snips?: CapturedSnip[];
 }
 
 interface DetectedDiagram {
@@ -268,6 +269,8 @@ export function ScreenSnipHost() {
   const [note, setNote] = useState('');
 
   const snipJobId = useRef<string | null>(null);
+  const snipsCountRef = useRef(0);
+  snipsCountRef.current = snips.length;
 
   useEffect(() => {
     return onServerEvent('bookSnip', (e: { id: string; status: SnipProgress['status']; page: number; pages: number }) => {
@@ -299,31 +302,38 @@ export function ScreenSnipHost() {
       if (capturing) return;
       setCapturing(true);
       try {
-        const res = await api.post<ScreenSnipReply>('/api/window/screen-snip', { lang: language() });
+        const body = append
+          ? { lang: language(), waitFirst: true, existingCount: snipsCountRef.current, maxSnips: MAX_SNIPS }
+          : { lang: language(), maxSnips: MAX_SNIPS };
+        const res = await api.post<ScreenSnipReply>('/api/window/screen-snip', body);
         if (res.cancelled) return;
         if (res.error) {
           toast(snipErrorText(res.error), 'error');
           return;
         }
-        if (!res.png || !res.width || !res.height) {
+        const items: CapturedSnip[] =
+          Array.isArray(res.snips) && res.snips.length > 0
+            ? res.snips.map((s) => ({ png: s.png, width: s.width, height: s.height, dpi: s.dpi ?? 180 }))
+            : res.png && res.width && res.height
+              ? [{ png: res.png, width: res.width, height: res.height, dpi: res.dpi ?? 180 }]
+              : [];
+        if (!items.length) {
           toast(snipErrorText('capture-failed'), 'error');
           return;
         }
-        const item: CapturedSnip = { png: res.png, width: res.width, height: res.height, dpi: res.dpi ?? 180 };
         setNote('');
         setDiagrams(null);
         setDiagIdx(0);
         setGames(null);
         setTurn('w');
         if (append) {
-          setSnips((prev) => {
-            const next = prev.length >= MAX_SNIPS ? prev : [...prev, item];
-            setSelectedIdx(next.length - 1);
-            return next;
-          });
+          const nextLen = Math.min(MAX_SNIPS, snipsCountRef.current + items.length);
+          setSnips((prev) => [...prev, ...items].slice(0, MAX_SNIPS));
+          setSelectedIdx(Math.max(0, nextLen - 1));
         } else {
-          setSnips([item]);
-          setSelectedIdx(0);
+          const next = items.slice(0, MAX_SNIPS);
+          setSnips(next);
+          setSelectedIdx(next.length - 1);
         }
         setOpen(true);
       } catch (e) {
@@ -475,7 +485,12 @@ export function ScreenSnipHost() {
       footer={
         <>
           {snips.length < MAX_SNIPS && (
-            <button type="button" disabled={busy} onClick={() => void captureOne(true)} title={L('Πρόσθεσε κι άλλο απόκομμα (π.χ. συνέχεια κινήσεων)', 'Add another snip (e.g. continuation of moves)')}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void captureOne(true)}
+              title={L('Κρύβει το Ruru με μια μικρή μπάρα ώστε να κάνεις scroll σε άλλη σελίδα πριν κόψεις', 'Hides Ruru with a small floating bar so you can scroll to another page before snipping')}
+            >
               <Plus size={14} /> {L('Προσθήκη αποκόμματος', 'Add snip')}
             </button>
           )}

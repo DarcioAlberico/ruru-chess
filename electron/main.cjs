@@ -375,11 +375,25 @@ function postHostReply(baseUrl, body) {
 let snipSessionReady = false;
 let snipInProgress = false;
 
-function buildSnipOverlayHtml(imgFile, lang) {
-  const hint =
+function buildSnipOverlayHtml(imgFile, lang, opts = {}) {
+  const multiLocked = Boolean(opts.multiLocked);
+  const canMulti = Boolean(opts.canMulti) && !multiLocked;
+  const stepLabel = typeof opts.stepLabel === 'string' ? opts.stepLabel : '';
+  const hint = multiLocked
+    ? lang === 'el'
+      ? `${stepLabel ? stepLabel + ' · ' : ''}Σύρε για απόκομμα · Esc επιστροφή στη μπάρα`
+      : `${stepLabel ? stepLabel + ' · ' : ''}Drag to snip · Esc back to bar`
+    : lang === 'el'
+      ? 'Σύρε για απόκομμα · Esc ή δεξί κλικ για ακύρωση'
+      : 'Drag to snip · Esc or right-click to cancel';
+  const multiLabel = lang === 'el' ? 'Πολλές σελίδες' : 'Multi-page';
+  const multiTitle =
     lang === 'el'
-      ? 'Σύρε για να κόψεις διάγραμμα ή κινήσεις από την οθόνη · Esc ή δεξί κλικ για ακύρωση'
-      : 'Drag to snip a diagram or moves from the screen · Esc or right-click to cancel';
+      ? 'Κρατά το Ruru κρυμμένο με μικρή μπάρα ώστε να κάνεις scroll και να κόψεις κι άλλες σελίδες'
+      : 'Keeps Ruru hidden with a small floating bar so you can scroll and snip more pages';
+  const multiBtnHtml = canMulti
+    ? `<button id="multiBtn" type="button" aria-pressed="false" title="${multiTitle}"><span class="dot"></span><span>${multiLabel}</span></button>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="${lang === 'el' ? 'el' : 'en'}">
 <head>
@@ -392,7 +406,12 @@ function buildSnipOverlayHtml(imgFile, lang) {
   #veil { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.38); pointer-events: none; }
   #sel { position: fixed; display: none; border: 2px solid #38bdf8; box-shadow: 0 0 0 99999px rgba(0, 0, 0, 0.45); pointer-events: none; }
   #dim { position: fixed; display: none; padding: 3px 8px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-size: 12px; font-weight: 600; pointer-events: none; white-space: nowrap; }
-  #hint { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-size: 13px; font-weight: 500; box-shadow: 0 6px 24px rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.16); pointer-events: none; white-space: nowrap; }
+  #hint { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-size: 13px; font-weight: 500; box-shadow: 0 6px 24px rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.16); pointer-events: auto; cursor: default; white-space: nowrap; display: flex; align-items: center; gap: 12px; }
+  #multiBtn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.45); background: rgba(30, 41, 59, 0.9); color: #cbd5e1; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+  #multiBtn:hover { border-color: #38bdf8; color: #f8fafc; }
+  #multiBtn .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(148, 163, 184, 0.55); }
+  #multiBtn.on { background: rgba(14, 165, 233, 0.25); border-color: #38bdf8; color: #e0f2fe; }
+  #multiBtn.on .dot { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
 </style>
 </head>
 <body>
@@ -400,12 +419,24 @@ function buildSnipOverlayHtml(imgFile, lang) {
 <div id="veil"></div>
 <div id="sel"></div>
 <div id="dim"></div>
-<div id="hint">${hint}</div>
+<div id="hint"><span>${hint}</span>${multiBtnHtml}</div>
 <script>
 (() => {
   const veil = document.getElementById('veil');
   const sel = document.getElementById('sel');
   const dim = document.getElementById('dim');
+  const hintEl = document.getElementById('hint');
+  const multiBtn = document.getElementById('multiBtn');
+  let multi = false;
+  if (multiBtn) {
+    multiBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      multi = !multi;
+      multiBtn.classList.toggle('on', multi);
+      multiBtn.setAttribute('aria-pressed', multi ? 'true' : 'false');
+      document.title = 'ruru-snip:multi:' + (multi ? '1' : '0');
+    });
+  }
   let drag = null;
   let finished = false;
   const cancel = () => {
@@ -434,6 +465,7 @@ function buildSnipOverlayHtml(imgFile, lang) {
   };
   window.addEventListener('pointerdown', (e) => {
     if (finished) return;
+    if (hintEl && hintEl.contains(e.target)) return;
     if (e.button === 2) { cancel(); return; }
     if (e.button !== 0) return;
     drag = { x: e.clientX, y: e.clientY };
@@ -456,7 +488,7 @@ function buildSnipOverlayHtml(imgFile, lang) {
     const fy = box.t / Math.max(1, window.innerHeight);
     const fw = box.w / Math.max(1, window.innerWidth);
     const fh = box.h / Math.max(1, window.innerHeight);
-    document.title = 'ruru-snip:done:' + [fx, fy, fw, fh].map((n) => n.toFixed(6)).join(',');
+    document.title = 'ruru-snip:done:' + [fx, fy, fw, fh].map((n) => n.toFixed(6)).join(',') + (multi ? ':multi' : '');
   });
   window.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
@@ -466,9 +498,84 @@ function buildSnipOverlayHtml(imgFile, lang) {
 </html>`;
 }
 
+function buildSnipBarHtml(lang, initTotal, initMax, initBatch) {
+  const el = lang === 'el';
+  const dragTip = el ? 'Σύρε για μετακίνηση' : 'Drag to move';
+  const snipFirstTxt = el ? 'Κόψε απόκομμα' : 'Capture snip';
+  const snipNextTxt = el ? 'Κόψε επόμενο' : 'Next snip';
+  const doneTxt = el ? 'Τέλος' : 'Done';
+  const undoTip = el ? 'Αναίρεση τελευταίου αποκόμματος' : 'Undo last snip';
+  const cancelTip = el ? 'Ακύρωση και επιστροφή στο Ruru' : 'Cancel and return to Ruru';
+  const scrollHint = el ? 'Κάνε scroll ->' : 'Scroll page ->';
+  return `<!DOCTYPE html>
+<html lang="${el ? 'el' : 'en'}">
+<head>
+<meta charset="utf-8" />
+<title>Ruru Snip Bar</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+  #bar { width: 100%; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid rgba(148, 163, 184, 0.4); -webkit-app-region: drag; }
+  .grip { color: #64748b; font-size: 14px; letter-spacing: -2px; padding: 0 2px; cursor: grab; }
+  .cnt { padding: 3px 8px; border-radius: 999px; background: rgba(56, 189, 248, 0.16); color: #7dd3fc; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .tip { color: #94a3b8; font-size: 12px; white-space: nowrap; }
+  .spacer { flex: 1; }
+  button { -webkit-app-region: no-drag; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.3); background: #1e293b; color: #f8fafc; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #nextBtn { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  #doneBtn { background: #15803d; border-color: #4ade80; color: #fff; }
+  .icon { width: 32px; padding: 0; font-size: 14px; color: #cbd5e1; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="grip" title="${dragTip}">⋮⋮</span>
+  <span id="cnt" class="cnt"></span>
+  <span id="tip" class="tip">${scrollHint}</span>
+  <span class="spacer"></span>
+  <button id="nextBtn" type="button"></button>
+  <button id="doneBtn" type="button">✓ ${doneTxt}</button>
+  <button id="undoBtn" class="icon" type="button" title="${undoTip}">↩</button>
+  <button id="cancelBtn" class="icon" type="button" title="${cancelTip}">✕</button>
+</div>
+<script>
+(() => {
+  const cnt = document.getElementById('cnt');
+  const tip = document.getElementById('tip');
+  const nextBtn = document.getElementById('nextBtn');
+  const doneBtn = document.getElementById('doneBtn');
+  const undoBtn = document.getElementById('undoBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  let seq = 0;
+  const emit = (act) => {
+    seq += 1;
+    document.title = 'ruru-snipbar:' + act + ':' + seq;
+  };
+  nextBtn.addEventListener('click', () => { if (!nextBtn.disabled) emit('next'); });
+  doneBtn.addEventListener('click', () => emit('done'));
+  undoBtn.addEventListener('click', () => emit('undo'));
+  cancelBtn.addEventListener('click', () => emit('cancel'));
+  window.__updateBar = (total, maxSnips, batchCount) => {
+    cnt.textContent = total + '/' + maxSnips;
+    nextBtn.textContent = batchCount > 0 ? '✂ ${snipNextTxt}' : '✂ ${snipFirstTxt}';
+    nextBtn.disabled = total >= maxSnips;
+    tip.classList.toggle('hide', batchCount > 0);
+    doneBtn.classList.toggle('hide', batchCount <= 0);
+    undoBtn.classList.toggle('hide', batchCount <= 0);
+  };
+  window.__updateBar(${initTotal}, ${initMax}, ${initBatch});
+})();
+</script>
+</body>
+</html>`;
+}
+
 /**
  * Παγκόσμιο απόκομμα οθόνης: κρύβει προσωρινά τα παράθυρα του Ruru, φωτογραφίζει όλες τις οθόνες,
  * ανοίγει fullscreen overlay επιλογής σε κάθε οθόνη, κόβει με ακρίβεια DPI και επιστρέφει PNG base64.
+ * Υποστηρίζει και πολλαπλές σελίδες με μικρή αιωρούμενη μπάρα ώστε ο χρήστης να κάνει scroll ανάμεσα στα αποκόμματα.
  */
 async function captureScreenSnip(msg, reply) {
   const id = msg && msg.id;
@@ -487,36 +594,27 @@ async function captureScreenSnip(msg, reply) {
 
   snipInProgress = true;
   const lang = msg.lang === 'el' ? 'el' : 'en';
+  const waitFirst = msg.waitFirst === true;
+  const existingCount = Number.isFinite(Number(msg.existingCount))
+    ? Math.max(0, Math.min(8, Math.round(Number(msg.existingCount))))
+    : 0;
+  const maxSnips = Number.isFinite(Number(msg.maxSnips))
+    ? Math.max(1, Math.min(8, Math.round(Number(msg.maxSnips))))
+    : 8;
   const focusedBefore = BrowserWindow.getFocusedWindow();
   const hiddenWins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && !w.__ruruOverlay && w.isVisible());
-  const overlays = [];
+  const activeOverlays = new Set();
+  let barWin = null;
   let tmpDir = '';
 
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  const finishReply = (items) => {
+    if (!items.length) reply({ type: 'host-reply', id, snip: { cancelled: true } });
+    else if (items.length === 1) reply({ type: 'host-reply', id, snip: items[0] });
+    else reply({ type: 'host-reply', id, snip: { snips: items } });
+  };
+
   try {
-    for (const w of hiddenWins) w.hide();
-    await new Promise((r) => setTimeout(r, 220));
-
-    const displays = screen.getAllDisplays();
-    const maxW = Math.min(4096, Math.max(1920, ...displays.map((d) => Math.round(d.size.width * (d.scaleFactor || 1)))));
-    const maxH = Math.min(4096, Math.max(1080, ...displays.map((d) => Math.round(d.size.height * (d.scaleFactor || 1)))));
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: maxW, height: maxH },
-    });
-
-    const captures = [];
-    displays.forEach((d, idx) => {
-      const src = sources.find((s) => s.display_id && String(s.display_id) === String(d.id)) || sources[idx];
-      if (src && src.thumbnail && !src.thumbnail.isEmpty()) {
-        captures.push({ display: d, thumb: src.thumbnail });
-      }
-    });
-
-    if (!captures.length) {
-      reply({ type: 'host-reply', id, snip: { error: process.platform === 'darwin' ? 'screen-permission' : 'capture-failed' } });
-      return;
-    }
-
     const partition = 'ruru-snip-overlay';
     if (!snipSessionReady) {
       snipSessionReady = true;
@@ -532,39 +630,182 @@ async function captureScreenSnip(msg, reply) {
       // Windows αγνοεί chmod
     }
 
-    const cursorDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    for (const w of hiddenWins) w.hide();
+    await delay(220);
 
-    const chosen = await new Promise((resolve) => {
-      let settled = false;
-      const finish = (val) => {
-        if (settled) return;
-        settled = true;
-        resolve(val);
+    const captureOverlayOnce = async (round, overlayOpts) => {
+      const displays = screen.getAllDisplays();
+      const maxW = Math.min(4096, Math.max(1920, ...displays.map((d) => Math.round(d.size.width * (d.scaleFactor || 1)))));
+      const maxH = Math.min(4096, Math.max(1080, ...displays.map((d) => Math.round(d.size.height * (d.scaleFactor || 1)))));
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: maxW, height: maxH },
+      });
+
+      const captures = [];
+      displays.forEach((d, idx) => {
+        const src = sources.find((s) => s.display_id && String(s.display_id) === String(d.id)) || sources[idx];
+        if (src && src.thumbnail && !src.thumbnail.isEmpty()) {
+          captures.push({ display: d, thumb: src.thumbnail });
+        }
+      });
+
+      if (!captures.length) {
+        return { error: process.platform === 'darwin' ? 'screen-permission' : 'capture-failed' };
+      }
+
+      const cursorDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+      const roundOverlays = [];
+
+      let chosen;
+      try {
+        chosen = await new Promise((resolve) => {
+          let settled = false;
+          let sharedMulti = false;
+          const finish = (val) => {
+            if (settled) return;
+            settled = true;
+            resolve(val);
+          };
+
+          captures.forEach((cap, idx) => {
+            const imgName = `screen-${round}-${idx}.png`;
+            const htmlPath = path.join(tmpDir, `overlay-${round}-${idx}.html`);
+            fs.writeFileSync(path.join(tmpDir, imgName), cap.thumb.toPNG());
+            fs.writeFileSync(htmlPath, buildSnipOverlayHtml(imgName, lang, overlayOpts), 'utf8');
+
+            const { x, y, width, height } = cap.display.bounds;
+            const win = new BrowserWindow({
+              x,
+              y,
+              width,
+              height,
+              show: false,
+              frame: false,
+              resizable: false,
+              movable: false,
+              minimizable: false,
+              maximizable: false,
+              skipTaskbar: true,
+              alwaysOnTop: true,
+              enableLargerThanScreen: true,
+              hasShadow: false,
+              backgroundColor: '#000000',
+              webPreferences: {
+                sandbox: true,
+                contextIsolation: true,
+                nodeIntegration: false,
+                partition,
+              },
+            });
+            win.__ruruOverlay = true;
+            roundOverlays.push(win);
+            activeOverlays.add(win);
+
+            win.on('page-title-updated', (event, title) => {
+              event.preventDefault();
+              if (title === 'ruru-snip:multi:1' || title === 'ruru-snip:multi:0') {
+                sharedMulti = title.endsWith(':1');
+                return;
+              }
+              if (title === 'ruru-snip:cancel') {
+                finish({ cancelled: true });
+              } else if (title.startsWith('ruru-snip:done:')) {
+                const raw = title.slice('ruru-snip:done:'.length);
+                const multi = raw.endsWith(':multi') || sharedMulti;
+                const coords = (raw.endsWith(':multi') ? raw.slice(0, -':multi'.length) : raw).split(',').map(Number);
+                if (coords.length === 4 && coords.every(Number.isFinite)) {
+                  finish({ cap, rect: { fx: coords[0], fy: coords[1], fw: coords[2], fh: coords[3] }, multi });
+                } else {
+                  finish({ cancelled: true });
+                }
+              }
+            });
+            win.webContents.on('before-input-event', (event, input) => {
+              if (input.type === 'keyDown' && input.key === 'Escape') {
+                event.preventDefault();
+                finish({ cancelled: true });
+              }
+            });
+            win.on('closed', () => finish({ cancelled: true }));
+            win.once('ready-to-show', () => {
+              if (settled || win.isDestroyed()) return;
+              win.setBounds(cap.display.bounds);
+              try {
+                win.webContents.setZoomFactor(1);
+              } catch {
+                // ignore
+              }
+              win.setAlwaysOnTop(true, 'screen-saver');
+              win.show();
+              if (cap.display.id === cursorDisplay.id) win.focus();
+            });
+            void win.loadFile(htmlPath);
+          });
+        });
+      } finally {
+        for (const w of roundOverlays) {
+          activeOverlays.delete(w);
+          if (!w.isDestroyed()) w.destroy();
+        }
+      }
+
+      if (!chosen || chosen.cancelled || !chosen.cap || !chosen.rect) {
+        return { cancelled: true };
+      }
+
+      const { cap, rect } = chosen;
+      const sz = cap.thumb.getSize();
+      const cx = Math.max(0, Math.min(sz.width - 1, Math.round(rect.fx * sz.width)));
+      const cy = Math.max(0, Math.min(sz.height - 1, Math.round(rect.fy * sz.height)));
+      const cw = Math.max(1, Math.min(sz.width - cx, Math.round(rect.fw * sz.width)));
+      const ch = Math.max(1, Math.min(sz.height - cy, Math.round(rect.fh * sz.height)));
+
+      let cropped = cap.thumb.crop({ x: cx, y: cy, width: cw, height: ch });
+      let pngBuf = cropped.toPNG();
+      // κρατάμε το PNG κάτω από το όριο των 8 MB του /api/book/snip-import ακόμη και σε 4K πλήρη οθόνη
+      if (pngBuf.length > 6 * 1024 * 1024) {
+        const csz = cropped.getSize();
+        if (csz.width > 2200) {
+          cropped = cropped.resize({ width: 2200 });
+          pngBuf = cropped.toPNG();
+        }
+      }
+      const finalSz = cropped.getSize();
+      const dpi = Math.round(Math.min(300, Math.max(140, 144 * (cap.display.scaleFactor || 1))));
+      return {
+        item: { png: pngBuf.toString('base64'), width: finalSz.width, height: finalSz.height, dpi },
+        multi: Boolean(chosen.multi),
       };
+    };
 
-      captures.forEach((cap, idx) => {
-        const imgName = `screen-${idx}.png`;
-        const htmlPath = path.join(tmpDir, `overlay-${idx}.html`);
-        fs.writeFileSync(path.join(tmpDir, imgName), cap.thumb.toPNG());
-        fs.writeFileSync(htmlPath, buildSnipOverlayHtml(imgName, lang), 'utf8');
+    const askBarAction = async (total, max, batchCount) => {
+      if (!barWin || barWin.isDestroyed()) {
+        const barW = 490;
+        const barH = 52;
+        const cursorDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const wa = cursorDisplay.workArea;
+        const bx = Math.round(wa.x + (wa.width - barW) / 2);
+        const by = wa.y + 14;
+        const barHtml = path.join(tmpDir, 'snip-bar.html');
+        fs.writeFileSync(barHtml, buildSnipBarHtml(lang, total, max, batchCount), 'utf8');
 
-        const { x, y, width, height } = cap.display.bounds;
-        const win = new BrowserWindow({
-          x,
-          y,
-          width,
-          height,
+        barWin = new BrowserWindow({
+          x: bx,
+          y: by,
+          width: barW,
+          height: barH,
           show: false,
           frame: false,
           resizable: false,
-          movable: false,
+          movable: true,
           minimizable: false,
           maximizable: false,
           skipTaskbar: true,
           alwaysOnTop: true,
-          enableLargerThanScreen: true,
-          hasShadow: false,
-          backgroundColor: '#000000',
+          hasShadow: true,
+          acceptFirstMouse: true,
+          backgroundColor: '#0f172a',
           webPreferences: {
             sandbox: true,
             contextIsolation: true,
@@ -572,81 +813,129 @@ async function captureScreenSnip(msg, reply) {
             partition,
           },
         });
-        win.__ruruOverlay = true;
-        overlays.push(win);
+        barWin.__ruruOverlay = true;
+        await new Promise((resolve) => {
+          let done = false;
+          const ok = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          barWin.once('ready-to-show', ok);
+          barWin.webContents.once('did-finish-load', ok);
+          barWin.once('closed', ok);
+          void barWin.loadFile(barHtml);
+        });
+        if (barWin.isDestroyed()) return 'cancel';
+        try {
+          barWin.webContents.setZoomFactor(1);
+          barWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        } catch {
+          // ignore
+        }
+      } else {
+        try {
+          await barWin.webContents.executeJavaScript(`window.__updateBar(${total}, ${max}, ${batchCount})`);
+        } catch {
+          // ignore
+        }
+      }
 
-        win.on('page-title-updated', (event, title) => {
+      if (!barWin || barWin.isDestroyed()) return 'cancel';
+      barWin.setAlwaysOnTop(true, 'screen-saver');
+      barWin.showInactive();
+
+      return await new Promise((resolve) => {
+        let settled = false;
+        const win = barWin;
+        const done = (act) => {
+          if (settled) return;
+          settled = true;
+          if (!win.isDestroyed()) {
+            win.off('page-title-updated', onTitle);
+            win.off('closed', onClosed);
+          }
+          resolve(act);
+        };
+        const onTitle = (event, title) => {
           event.preventDefault();
-          if (title === 'ruru-snip:cancel') {
-            finish({ cancelled: true });
-          } else if (title.startsWith('ruru-snip:done:')) {
-            const parts = title.slice('ruru-snip:done:'.length).split(',').map(Number);
-            if (parts.length === 4 && parts.every(Number.isFinite)) {
-              finish({ cap, rect: { fx: parts[0], fy: parts[1], fw: parts[2], fh: parts[3] } });
-            } else {
-              finish({ cancelled: true });
-            }
-          }
-        });
-        win.webContents.on('before-input-event', (event, input) => {
-          if (input.type === 'keyDown' && input.key === 'Escape') {
-            event.preventDefault();
-            finish({ cancelled: true });
-          }
-        });
-        win.on('closed', () => finish({ cancelled: true }));
-        win.once('ready-to-show', () => {
-          if (settled || win.isDestroyed()) return;
-          win.setBounds(cap.display.bounds);
-          try {
-            win.webContents.setZoomFactor(1);
-          } catch {
-            // ignore
-          }
-          win.setAlwaysOnTop(true, 'screen-saver');
-          win.show();
-          if (cap.display.id === cursorDisplay.id) win.focus();
-        });
-        void win.loadFile(htmlPath);
+          if (!title.startsWith('ruru-snipbar:')) return;
+          const act = title.split(':')[1];
+          if (act === 'next' || act === 'done' || act === 'undo' || act === 'cancel') done(act);
+        };
+        const onClosed = () => done('cancel');
+        win.on('page-title-updated', onTitle);
+        win.on('closed', onClosed);
       });
-    });
+    };
 
-    if (!chosen || chosen.cancelled || !chosen.cap || !chosen.rect) {
-      reply({ type: 'host-reply', id, snip: { cancelled: true } });
-      return;
+    const collected = [];
+    let round = 0;
+    let inBar = waitFirst;
+
+    if (!inBar) {
+      const remaining = maxSnips - existingCount;
+      const first = await captureOverlayOnce(round++, { canMulti: remaining > 1, multiLocked: false });
+      if (first.error) {
+        reply({ type: 'host-reply', id, snip: { error: first.error } });
+        return;
+      }
+      if (first.cancelled || !first.item) {
+        reply({ type: 'host-reply', id, snip: { cancelled: true } });
+        return;
+      }
+      collected.push(first.item);
+      if (!first.multi || existingCount + collected.length >= maxSnips) {
+        finishReply(collected);
+        return;
+      }
+      inBar = true;
     }
 
-    const { cap, rect } = chosen;
-    const sz = cap.thumb.getSize();
-    const cx = Math.max(0, Math.min(sz.width - 1, Math.round(rect.fx * sz.width)));
-    const cy = Math.max(0, Math.min(sz.height - 1, Math.round(rect.fy * sz.height)));
-    const cw = Math.max(1, Math.min(sz.width - cx, Math.round(rect.fw * sz.width)));
-    const ch = Math.max(1, Math.min(sz.height - cy, Math.round(rect.fh * sz.height)));
-
-    let cropped = cap.thumb.crop({ x: cx, y: cy, width: cw, height: ch });
-    let pngBuf = cropped.toPNG();
-    // κρατάμε το PNG κάτω από το όριο των 8 MB του /api/book/snip-import ακόμη και σε 4K πλήρη οθόνη
-    if (pngBuf.length > 6 * 1024 * 1024) {
-      const csz = cropped.getSize();
-      if (csz.width > 2200) {
-        cropped = cropped.resize({ width: 2200 });
-        pngBuf = cropped.toPNG();
+    while (inBar) {
+      const total = existingCount + collected.length;
+      const action = await askBarAction(total, maxSnips, collected.length);
+      if (action === 'cancel') {
+        reply({ type: 'host-reply', id, snip: { cancelled: true } });
+        return;
+      }
+      if (action === 'undo') {
+        if (collected.length > 0) collected.pop();
+        continue;
+      }
+      if (action === 'done') {
+        finishReply(collected);
+        return;
+      }
+      if (action === 'next') {
+        if (existingCount + collected.length >= maxSnips) continue;
+        if (barWin && !barWin.isDestroyed()) barWin.hide();
+        await delay(170);
+        const nextNum = existingCount + collected.length + 1;
+        const stepLabel = lang === 'el' ? `Απόκομμα ${nextNum}/${maxSnips}` : `Snip ${nextNum}/${maxSnips}`;
+        const next = await captureOverlayOnce(round++, { canMulti: false, multiLocked: true, stepLabel });
+        if (next.error) {
+          if (collected.length > 0) finishReply(collected);
+          else reply({ type: 'host-reply', id, snip: { error: next.error } });
+          return;
+        }
+        if (!next.cancelled && next.item) {
+          collected.push(next.item);
+          if (existingCount + collected.length >= maxSnips) {
+            finishReply(collected);
+            return;
+          }
+        }
       }
     }
-    const finalSz = cropped.getSize();
-    const dpi = Math.round(Math.min(300, Math.max(140, 144 * (cap.display.scaleFactor || 1))));
-    reply({
-      type: 'host-reply',
-      id,
-      snip: { png: pngBuf.toString('base64'), width: finalSz.width, height: finalSz.height, dpi },
-    });
   } catch (err) {
     logElectronError('electron:screen-snip', err instanceof Error ? err.stack || err.message : String(err));
     reply({ type: 'host-reply', id, snip: { error: 'capture-failed' } });
   } finally {
-    for (const w of overlays) {
+    for (const w of activeOverlays) {
       if (!w.isDestroyed()) w.destroy();
     }
+    if (barWin && !barWin.isDestroyed()) barWin.destroy();
     if (tmpDir) {
       try {
         fs.rmSync(tmpDir, { recursive: true, force: true });
