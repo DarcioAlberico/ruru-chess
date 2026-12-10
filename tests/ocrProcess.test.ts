@@ -5,7 +5,7 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SystemOcr } from '../src/server/books/ocr.ts';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
@@ -25,7 +25,16 @@ function helper() {
   return p;
 }
 
+const origPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+beforeEach(() => {
+  if (process.platform === 'linux') {
+    Object.defineProperty(process, 'platform', { ...origPlatform, value: 'win32' });
+  }
+});
+
 afterEach(() => {
+  Object.defineProperty(process, 'platform', origPlatform);
   vi.useRealTimers();
   vi.mocked(spawn).mockReset();
 });
@@ -88,21 +97,22 @@ describe('SystemOcr lifecycle & timeouts', () => {
   });
 
   it('στο macOS ξεκινά τον εγγενή βοηθό macos-ocr, ποτέ PowerShell', async () => {
-    const desc = Object.getOwnPropertyDescriptor(process, 'platform')!;
-    Object.defineProperty(process, 'platform', { ...desc, value: 'darwin' });
-    try {
-      const p = helper();
-      vi.mocked(spawn).mockReturnValue(p as unknown as ReturnType<typeof spawn>);
-      const ocr = new SystemOcr('/tmp/book.pdf', 'en-US');
-      p.stdout.write('{"pages":3,"lang":"en-US"}\n');
-      expect(await ocr.ready).toEqual({ pages: 3, lang: 'en-US' });
-      const [cmd, args] = vi.mocked(spawn).mock.calls[0];
-      expect(String(cmd)).toMatch(/macos-ocr/);
-      expect(String(cmd)).not.toMatch(/powershell/i);
-      expect(args).toEqual(['/tmp/book.pdf', 'en-US']);
-      ocr.close();
-    } finally {
-      Object.defineProperty(process, 'platform', desc);
-    }
+    Object.defineProperty(process, 'platform', { ...origPlatform, value: 'darwin' });
+    const p = helper();
+    vi.mocked(spawn).mockReturnValue(p as unknown as ReturnType<typeof spawn>);
+    const ocr = new SystemOcr('/tmp/book.pdf', 'en-US');
+    p.stdout.write('{"pages":3,"lang":"en-US"}\n');
+    expect(await ocr.ready).toEqual({ pages: 3, lang: 'en-US' });
+    const [cmd, args] = vi.mocked(spawn).mock.calls[0];
+    expect(String(cmd)).toMatch(/macos-ocr/);
+    expect(String(cmd)).not.toMatch(/powershell/i);
+    expect(args).toEqual(['/tmp/book.pdf', 'en-US']);
+    ocr.close();
+  });
+
+  it('στο Linux απορρίπτει το SystemOcr (δεν υπάρχει εγγενές OCR)', () => {
+    Object.defineProperty(process, 'platform', { ...origPlatform, value: 'linux' });
+    expect(() => new SystemOcr(null)).toThrow(/Windows και macOS/);
+    expect(spawn).not.toHaveBeenCalled();
   });
 });
