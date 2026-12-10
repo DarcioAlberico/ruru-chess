@@ -36,7 +36,7 @@ const check = (cond, msg, detail = '') => {
 
 async function req(method, url, body, extraHeaders = {}, timeout = 20_000) {
   const isRaw = body instanceof Uint8Array || Buffer.isBuffer(body);
-  const headers = { ...extraHeaders };
+  const headers = { Connection: 'close', ...extraHeaders };
   if (body !== undefined && !isRaw && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const res = await fetch(base + url, {
     method,
