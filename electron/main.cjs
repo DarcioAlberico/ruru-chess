@@ -908,11 +908,19 @@ async function stopServer() {
   const clean = await Promise.race([exited, new Promise((resolve) => setTimeout(() => resolve(false), 1500))]);
   if (!clean && child.exitCode === null) {
     try {
-      child.kill();
+      child.kill('SIGTERM');
     } catch {
       // ήδη τερματισμένο
     }
-    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 1000))]);
+    const afterTerm = await Promise.race([exited, new Promise((resolve) => setTimeout(() => resolve(false), 1000))]);
+    if (!afterTerm && child.exitCode === null) {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // ήδη τερματισμένο
+      }
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 500))]);
+    }
   }
   serverProc = null;
 }
@@ -1074,6 +1082,7 @@ function focusMainWindow() {
   const mainWin = wins.find((w) => !w.webContents.getURL().includes('#open=')) || wins[0];
   if (mainWin) {
     if (mainWin.isMinimized()) mainWin.restore();
+    if (!mainWin.isVisible()) mainWin.show();
     mainWin.focus();
   } else if (serverUrl) {
     createWindow(serverUrl, { maximized: true });
@@ -1100,7 +1109,12 @@ app.on('before-quit', (event) => {
   }
   event.preventDefault();
   quitting = true;
-  void stopServer().finally(() => app.quit());
+  void stopServer().finally(() => {
+    app.quit();
+    if (!pendingUpdate) {
+      setTimeout(() => app.exit(0), 2000).unref();
+    }
+  });
 });
 
 // Ενημέρωση με ένα κουμπί (runUpdate): τα παράθυρα έκλεισαν και ο server σταμάτησε, άρα τώρα ο εγκαταστάτης. Σιωπηλά
