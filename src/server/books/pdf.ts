@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { germanRuns, hasGermanPieceNotation } from '../../core/booknotation.ts';
 import { DIGITAL_FIG_BASE, parseBook, type BookDiagram } from '../../core/bookparse.ts';
 import { moveTokens, textWarning, type TextScan } from '../../core/bookquality.ts';
 import { annotateDiagrams, findDiagrams, turnOf, type Item } from './diagrams.ts';
@@ -2305,11 +2306,24 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
   return out;
 }
 
+/**
+ * Βιβλίο με γερμανική σημειογραφία (Sf3, Dd1-e2, Td8: `hasGermanPieceNotation`, συνεισφορά R. L.): τα γράμματα των
+ * κομματιών γίνονται αγγλικά πριν από τον αναλυτή, σε ψηφιακό κείμενο, OCR και αποκόμματα. Οι θέσεις και τα στυλ μένουν.
+ */
+export function normalizePdfNotation(paragraphs: Paragraph[]): Paragraph[] {
+  if (!hasGermanPieceNotation(paragraphs.map((p) => p.text).join('\n'))) return paragraphs;
+  return paragraphs.map((p) => {
+    if (!p.runs.length) return p;
+    const runs = germanRuns(p.runs);
+    return { ...p, runs, text: runs.map((r) => r.text).join('') };
+  });
+}
+
 /** Ολόκληρο το βιβλίο σε παραγράφους. */
 export async function readPdfBook(file: string, opts: ReadOptions = {}): Promise<PdfBook> {
   const { title, author, pages, lines, ocrPages, boards } = await readPdfLines(file, opts);
   const fonts = fontRoles(lines);
-  return { title, author, pages, paragraphs: toParagraphs(lines, fonts), fonts, ocrPages, boards };
+  return { title, author, pages, paragraphs: normalizePdfNotation(toParagraphs(lines, fonts)), fonts, ocrPages, boards };
 }
 
 /** Ένα ορθογώνιο μιας σελίδας («Απόκομμα»): σε κλάσματα της σελίδας όπως φαίνεται, 0–1 από πάνω αριστερά. */
@@ -2408,7 +2422,7 @@ export async function readPdfClips(file: string, clips: PdfClip[], opts: Pick<Re
     if (pack && badMoves(scan, 12)) return null;
     const fonts = fontRoles(whole);
     const boards = await finishBoards(lines, cells, net, crops, opts.signal);
-    return { title: '', author: '', pages: doc.numPages, paragraphs: toParagraphs(lines, fonts), fonts, ocrPages: 0, boards };
+    return { title: '', author: '', pages: doc.numPages, paragraphs: normalizePdfNotation(toParagraphs(lines, fonts)), fonts, ocrPages: 0, boards };
   } finally {
     await task.destroy();
   }

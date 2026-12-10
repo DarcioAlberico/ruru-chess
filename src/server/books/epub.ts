@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { germanRuns } from '../../core/booknotation.ts';
 import { DIGITAL_FIG_BASE, type BookDiagram } from '../../core/bookparse.ts';
 import { turnOf } from './diagrams.ts';
 import { findDiagramNet, readDiagrams } from './diagramnet.ts';
@@ -529,6 +530,8 @@ interface Ctx {
   chars: number;
   /** παράγραφοι στο κέντρο με κινήσεις (βιβλία που βάζουν την κύρια γραμμή στο κέντρο) */
   centeredMoves: number;
+  /** XHTML με `lang="de"`: γερμανικά γράμματα κομματιών (Sf3, Dd4), που γίνονται αγγλικά (συνεισφορά R. L.) */
+  german: boolean;
 }
 
 /** Μεγάλη εικόνα (υποψήφιο διάγραμμα), όχι σύμβολο μέσα στο κείμενο: ≥ 80 pixel σε κάθε πλευρά. */
@@ -618,7 +621,7 @@ function emit(ctx: Ctx, acc: Acc, runs0: Run[]): void {
   // σύμβολο κομματιού (εικόνα) έξω από τα έντονα της κίνησης («<b>9 ...</b><img/> <b>f6</b>»): παίρνει τα έντονά της
   for (let i = 0; i + 1 < runs0.length; i++)
     if (!runs0[i].main && FIG_ONLY_RE.test(runs0[i].text) && runs0.slice(i + 1).find((r) => r.text.trim())?.main) runs0[i] = { ...runs0[i], main: true };
-  const runs: Run[] = [];
+  let runs: Run[] = [];
   let text = '';
   let join = false;
   for (const r of runs0) {
@@ -646,6 +649,7 @@ function emit(ctx: Ctx, acc: Acc, runs0: Run[]): void {
     runs.pop();
   }
   if (!runs.length) return;
+  if (ctx.german) runs = germanRuns(runs);
   // οι αλλαγές γραμμής (`<br>`) γίνονται κενά, με τη θέση της αρχής κάθε γραμμής
   const lineStarts: number[] = [];
   let n = 0;
@@ -697,6 +701,7 @@ function readDoc(ctx: Ctx, file: string, html: string): void {
   let inBody = false;
   let styleText: string | null = null;
   let acc: Acc | null = null;
+  ctx.german = /^de(?:[-_]|$)/i.test(/<(?:html|body)\b[^>]*\b(?:xml:)?lang\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] ?? '');
   const top = () => stack[stack.length - 1];
   const block = () => [...stack].reverse().find((f) => BLOCK.has(f.tag)) ?? { tag: 'body', style: base, classes: [] };
   const start = (): Acc => {
@@ -895,7 +900,7 @@ export async function readEpubBook(file: string, opts: ReadOptions = {}): Promis
   // σημάδια σελίδων του έντυπου σε κάποιο XHTML: αυτά είναι οι σελίδες· αλλιώς ψευδο-σελίδες
   const docs = pkg.spine.map((h) => ({ h, html: zip.text(h) ?? '' }));
   const marks = docs.some((d) => /epub:type="[^"]*pagebreak|role="doc-pagebreak"|\sid="(?:page|pg)[_-]?\d+"/i.test(d.html));
-  const ctx: Ctx = { zip, css: new Map(), figs: new Map(), sizes: new Map(), out: [], pics: [], page: 1, marks, chars: 0, centeredMoves: 0 };
+  const ctx: Ctx = { zip, css: new Map(), figs: new Map(), sizes: new Map(), out: [], pics: [], page: 1, marks, chars: 0, centeredMoves: 0, german: false };
   docs.forEach((d, i) => {
     check();
     if (i && !marks && ctx.chars) {

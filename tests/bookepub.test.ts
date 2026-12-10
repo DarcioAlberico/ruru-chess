@@ -243,6 +243,17 @@ describe('EPUB: πακέτο, κείμενο και κύρια γραμμή', ()
       [69, 'More'],
     ]);
   });
+
+  it('γερμανικό XHTML (lang="de"): Sf3, Dd1-e2 → Nf3, Qd1-e2, και γράμμα σε άλλο κομμάτι (συνεισφορά R. L.)', async () => {
+    const body = '<p>Die Dame und das System.</p><p><b>1.e2-e4 e7-e5 2.Sg1-f3 Sb8-c6 3.D</b>d1-e2 Sg8-f6 e8=D</p>';
+    const de = `<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="de-DE" lang="de-DE"><head><title>Partie</title></head><body>${body}</body></html>`;
+    const b = await read(makeEpub({ chapters: [], files: [['OEBPS/de.xhtml', de]], manifest: '<item id="de" href="de.xhtml" media-type="application/xhtml+xml"/>', spineExtra: '<itemref idref="de"/>' }));
+    expect(b.paragraphs.map((p) => p.text)).toEqual(['Die Dame und das System.', '1.e2-e4 e7-e5 2.Ng1-f3 Nb8-c6 3.Qd1-e2 Ng8-f6 e8=Q']);
+    expect(b.paragraphs[1].runs.map((r) => r.text).join('')).toBe(b.paragraphs[1].text);
+    // χωρίς lang="de" τα γράμματα μένουν ως έχουν
+    const en = await read(makeEpub({ chapters: [body] }));
+    expect(en.paragraphs[1].text).toBe('1.e2-e4 e7-e5 2.Sg1-f3 Sb8-c6 3.Dd1-e2 Sg8-f6 e8=D');
+  });
 });
 
 describe('EPUB: σύμβολα κομματιών', () => {
