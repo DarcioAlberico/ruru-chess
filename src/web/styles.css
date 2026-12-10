@@ -3163,9 +3163,14 @@ h3.sub {
 
 .settings-window {
   height: 100%;
+  width: 100%;
   overflow: auto;
   padding: 16px 24px 40px;
-  max-width: 1000px;
+}
+
+.settings-inner {
+  max-width: 1040px;
+  margin: 0 auto;
 }
 
 .settings-window section {

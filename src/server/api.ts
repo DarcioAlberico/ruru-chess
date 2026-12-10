@@ -1167,12 +1167,12 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     windowTabs.set(key, req.body?.tab ?? null);
     if (windowTabs.size > 500) windowTabs.delete(windowTabs.keys().next().value!);
     const kind = String(req.body?.tab?.kind ?? '');
-    const size = kind === 'settings' ? { w: 1000, h: 820 } : kind === 'db' || kind === 'library' ? { w: 1500, h: 950 } : { w: 1400, h: 920 };
+    const size = kind === 'settings' ? { w: 1120, h: 880 } : kind === 'db' || kind === 'library' ? { w: 1500, h: 950 } : { w: 1400, h: 920 };
     // open: false → μόνο το κλειδί (το παράθυρο το ανοίγει ο ίδιος ο πελάτης, π.χ. σε δοκιμές)
     if (req.body?.open !== false) {
-      // βάσεις, παρτίδες κ.λπ. σε όλη την οθόνη (μεγιστοποιημένα)· οι Ρυθμίσεις στο δικό τους μέγεθος
-      if (kind !== 'settings') maximizeOnOpen(key);
-      openAppWindow(`${origin.origin}/#open=${key}`, size, undefined, { maximized: kind !== 'settings' });
+      // όλα τα παράθυρα ανοίγουν μεγιστοποιημένα ώστε να αξιοποιούν πλήρως την οθόνη (και οι Ρυθμίσεις κεντραρισμένες)
+      maximizeOnOpen(key);
+      openAppWindow(`${origin.origin}/#open=${key}`, size, undefined, { maximized: true });
     }
     return { ok: true, key };
   });

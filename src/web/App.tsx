@@ -240,13 +240,17 @@ export function App() {
     applyNotationVars(root, useApp.getState().settings?.ui as Record<string, unknown> | undefined, dark);
   }, [theme, hasPatternBg, notationKey]);
 
-  // απόκρυψη καρτελών: αν η τρέχουσα καρτέλα μόλις κρύφτηκε, επιστροφή στις Βάσεις
+  // απόκρυψη καρτελών: αν η τρέχουσα καρτέλα μόλις κρύφτηκε από τις Ρυθμίσεις, επιστροφή στις Βάσεις
+  // (όχι στην αρχική φόρτωση ρυθμίσεων, ώστε τα Patch Notes να ανοίγουν 1 φορά μετά από ενημέρωση ακόμα κι αν η καρτέλα τους είναι κρυμμένη)
   const hiddenTabs = new Set<string>(JSON.parse(hiddenTabsKey) as string[]);
+  const prevHiddenRef = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (OPEN_KEY) return;
+    if (OPEN_KEY || !hasSettings) return;
     const hidden = new Set<string>(JSON.parse(hiddenTabsKey) as string[]);
-    if (hidden.has(useApp.getState().active)) activate('library');
-  }, [hiddenTabsKey, activate]);
+    const prev = prevHiddenRef.current;
+    prevHiddenRef.current = hidden;
+    if (prev && hidden.has(useApp.getState().active) && !prev.has(useApp.getState().active)) activate('library');
+  }, [hasSettings, hiddenTabsKey, activate]);
 
   const close = (id: string) => {
     const tab = useApp.getState().tabs.find((t) => t.id === id);
@@ -353,12 +357,13 @@ export function App() {
               <span className="tab-title">{fixedTitle(t)}</span>
               {t.kind === 'watch' && bigEvents && <span className="tab-dot" title={L(`Live τώρα: ${bigEvents}`, `Live now: ${bigEvents}`)} aria-label={L(`Live τώρα: ${bigEvents}`, `Live now: ${bigEvents}`)} />}
               {t.kind === 'notes' && unseenNotes && <span className="tab-dot" title={L('Νέα έκδοση — δες τι άλλαξε', 'New version — see what changed')} aria-label={L('Νέα έκδοση', 'New version')} />}
-              {t.kind !== 'library' && !(FIXED_TABS.includes(t.id) && !OPEN_KEY) && (
+              {t.kind !== 'library' && (!(FIXED_TABS.includes(t.id) && !OPEN_KEY) || hiddenTabs.has(t.id)) && (
                 <button
                   className="tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
-                    close(t.id);
+                    if (FIXED_TABS.includes(t.id) && !OPEN_KEY) activate('library');
+                    else close(t.id);
                   }}
                   aria-label={L('Κλείσιμο', 'Close')}
                 >

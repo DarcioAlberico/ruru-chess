@@ -207,7 +207,8 @@ export function SettingsWindow() {
 
   return (
     <div className="settings-window">
-      <section>
+      <div className="settings-inner">
+        <section>
         <h2>{L('Γενικά', 'General')}</h2>
         <div className="form-grid">
           <Field label={L('Γλώσσα', 'Language')}>
@@ -542,6 +543,7 @@ export function SettingsWindow() {
         <button className="primary" disabled={!dirty} onClick={() => void saveAll()}>
           {L('Αποθήκευση', 'Save')}
         </button>
+      </div>
       </div>
     </div>
   );
