@@ -65,6 +65,11 @@ const ERROR_TEXT: Record<string, () => string> = {
       'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο) και ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο σε αυτές.',
       'This PDF has no text: its pages are images (a scanned book) and the scanned-book reader found no text in them.',
     ),
+  'scanned-macos-empty': () =>
+    L(
+      'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο) και το OCR του macOS δεν βρήκε κείμενο σε αυτές.',
+      'This PDF has no text: its pages are images (a scanned book) and macOS OCR found no text in them.',
+    ),
 };
 
 /** Το μεγαλύτερο βιβλίο (PDF ή EPUB) που δέχεται ο server (`MAX_PDF` στο server/books/import.ts). */

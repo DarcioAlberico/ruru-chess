@@ -21,6 +21,7 @@ import {
   helperPlistValues,
   icoPngFrames,
   mainPlistValues,
+  MIN_MACOS,
   nodeTarball,
   patchInfoPlist,
   planIconset,
@@ -166,6 +167,31 @@ const copy = (rel) => {
 fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ ...pkg, main: 'electron/main.cjs' }, null, 2) + '\n');
 for (const f of ['package-lock.json', 'index.html', 'vite.config.ts', 'tsconfig.json', 'CREDITS.md', 'LICENSE', 'PRIVACY.md', 'TERMS.md', 'electron/main.cjs', 'scripts/make-release-mac.mjs', 'scripts/mac-release-lib.mjs', 'installer/entitlements.mac.plist']) copy(f);
 for (const d of ['src', 'public', 'dist/web', 'licenses']) copy(d);
+// εγγενής βοηθός OCR (Apple Vision + PDFKit, συνεισφορά R. L.), μεταγλωττισμένος για την αρχιτεκτονική του πακέτου
+const ocrHelper = path.join(tools, `macos-ocr-${arch}`);
+fs.mkdirSync(tools, { recursive: true });
+run('xcrun', [
+  'swiftc',
+  '-O',
+  '-target',
+  `${arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos${MIN_MACOS}`,
+  '-module-cache-path',
+  path.join(os.tmpdir(), 'ruru-swift-cache'),
+  '-framework',
+  'Vision',
+  '-framework',
+  'PDFKit',
+  '-framework',
+  'ImageIO',
+  '-framework',
+  'AppKit',
+  path.join(root, 'src', 'server', 'books', 'macos-ocr.swift'),
+  '-o',
+  ocrHelper,
+]);
+const packagedOcr = path.join(app, 'src', 'server', 'books', 'macos-ocr');
+fs.copyFileSync(ocrHelper, packagedOcr);
+fs.chmodSync(packagedOcr, 0o755);
 fs.writeFileSync(path.join(app, 'THIRD-PARTY-LICENSES.txt'), thirdPartyNotices(root, pkg, electronDist));
 fs.copyFileSync(path.join(electronDist, 'LICENSE'), path.join(app, 'LICENSE.electron.txt'));
 fs.copyFileSync(path.join(electronDist, 'LICENSES.chromium.html'), path.join(app, 'LICENSES.chromium.html'));
@@ -202,6 +228,7 @@ const signedOk = (target) => {
 };
 run('xattr', ['-cr', appDir]);
 sign(sevenZa);
+sign(packagedOcr);
 // το node έχει την υπογραφή του Node.js: ad-hoc μένει, με Developer ID (notarization) δική μας με hardened runtime
 if (identity) sign(nodeBin);
 // τα .framework δεν αλλάζουν: με Developer ID υπογράφονται ξανά (το ζητά το notarization), ad-hoc μόνο αν η υπογραφή τους δεν στέκει

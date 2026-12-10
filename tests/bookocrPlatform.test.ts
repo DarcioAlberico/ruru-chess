@@ -14,7 +14,7 @@ vi.mock('node:child_process', async (orig) => {
   return { ...m, spawn: vi.fn(m.spawn) };
 });
 
-import { WinOcr, winOcrAvailable } from '../src/server/books/ocr.ts';
+import { SystemOcr, WinOcr, ocrRuntimeAvailable, systemOcrAvailable, winOcrAvailable } from '../src/server/books/ocr.ts';
 import { readPdfBook } from '../src/server/books/pdf.ts';
 import { scannedNoTextError } from '../src/server/books/import.ts';
 import { snipPdf } from '../src/server/books/snip.ts';
@@ -41,6 +41,23 @@ describe('OCR των Windows εκτός Windows', () => {
     expect(winOcrAvailable('win32')).toBe(true);
     expect(winOcrAvailable('linux')).toBe(false);
     expect(winOcrAvailable('darwin')).toBe(false);
+    expect(systemOcrAvailable('win32')).toBe(true);
+    expect(systemOcrAvailable('darwin')).toBe(true);
+    expect(systemOcrAvailable('linux')).toBe(false);
+    expect(ocrRuntimeAvailable('win32')).toBe(true);
+    expect(ocrRuntimeAvailable('linux')).toBe(false);
+    const fakeMacHelper = path.join(root, 'fake-macos-ocr');
+    fs.writeFileSync(fakeMacHelper, '');
+    const prevEnv = process.env.RURU_MACOS_OCR;
+    try {
+      delete process.env.RURU_MACOS_OCR;
+      expect(ocrRuntimeAvailable('darwin', 'arm64')).toBe(false);
+      process.env.RURU_MACOS_OCR = fakeMacHelper;
+      expect(ocrRuntimeAvailable('darwin', 'arm64')).toBe(true);
+    } finally {
+      if (prevEnv === undefined) delete process.env.RURU_MACOS_OCR;
+      else process.env.RURU_MACOS_OCR = prevEnv;
+    }
   });
 
   it('ο constructor αποτυγχάνει αμέσως, χωρίς PowerShell', async () => {
@@ -48,6 +65,7 @@ describe('OCR των Windows εκτός Windows', () => {
     for (const p of ['linux', 'darwin'] as const) {
       await asPlatform(p, () => expect(() => new WinOcr(null)).toThrow(/μόνο στα Windows/));
     }
+    await asPlatform('linux', () => expect(() => new SystemOcr(null)).toThrow(/Windows και macOS/));
     expect(powershell()).toBe(0);
   });
 
@@ -83,6 +101,9 @@ describe('σφάλμα εισαγωγής για σκαναρισμένο PDF χ
     const empty = scannedNoTextError('darwin', true);
     expect(empty.errorCode).toBe('scanned-reader-empty');
     expect(empty.message).toMatch(/ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο/);
-    for (const e of [none, empty]) expect(e.message).not.toMatch(/Windows/);
+    const macEmpty = scannedNoTextError('darwin', false, true);
+    expect(macEmpty.errorCode).toBe('scanned-macos-empty');
+    expect(macEmpty.message).toMatch(/το OCR του macOS δεν βρήκε κείμενο/);
+    for (const e of [none, empty, macEmpty]) expect(e.message).not.toMatch(/Windows/);
   });
 });

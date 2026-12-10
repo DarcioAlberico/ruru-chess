@@ -16,9 +16,9 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { DIGITAL_FIG_BASE, parseBook, type BookDiagram } from '../../core/bookparse.ts';
 import { moveTokens, textWarning, type TextScan } from '../../core/bookquality.ts';
-import { annotateDiagrams, findDiagrams, type Item } from './diagrams.ts';
+import { annotateDiagrams, findDiagrams, turnOf, type Item } from './diagrams.ts';
 import { decideFigurines, figChar, lineWords, type Cand, type PLine, type PWord } from './figurines.ts';
-import { WinOcr, winOcrAvailable, type OcrPage, type OcrWord } from './ocr.ts';
+import { SystemOcr, ocrRuntimeAvailable, type OcrPage, type OcrWord } from './ocr.ts';
 import { findPpocr, PpOcr, type PpPack } from './ppocr.ts';
 import { findDiagramNet, readDiagrams } from './diagramnet.ts';
 import { retext } from './retext.ts';
@@ -372,7 +372,7 @@ export function inkGaps(img: Gray, lines: OcrWord[][]): Array<{ x0: number; y0: 
  * διαβάζει συχνά: κάθε κενό με μελάνι (`inkGaps`) κομμένο, μεγεθυμένο ×3, σε δικό του OCR («♘c3 ♘c6», «0-0-0 ♗d7»·
  * στοιβαγμένα σε μία εικόνα το OCR χάνει τα περισσότερα). Κρατιούνται μόνο κινήσεις, στις συντεταγμένες της εικόνας.
  */
-async function gapWords(ocr: WinOcr, page: number, img: Gray, lines: OcrWord[][], prefix: string): Promise<OcrWord[]> {
+async function gapWords(ocr: SystemOcr, page: number, img: Gray, lines: OcrWord[][], prefix: string): Promise<OcrWord[]> {
   const pad = 16;
   const out: OcrWord[] = [];
   const gaps = inkGaps(img, lines).slice(0, 60);
@@ -403,12 +403,15 @@ async function gapWords(ocr: WinOcr, page: number, img: Gray, lines: OcrWord[][]
 }
 
 /** Λέξεις του OCR σε κομμάτια κειμένου: μία γραμμή κοινή βάση, μέγεθος από το ύψος των λέξεων της. */
-function ocrItems(o: OcrPage, fr: Frame, pageH: number, skip: (x: number, y: number) => boolean): Item[] {
+export function ocrItems(o: OcrPage, fr: Frame, pageH: number, skip: (x: number, y: number) => boolean, padded = false): Item[] {
   const sx = fr.w / o.w;
   const sy = fr.h / o.h;
   const items: Item[] = [];
   for (const line of o.lines) {
     if (!line.length) continue;
+    // οι μάσκες σκακιέρας περιλαμβάνουν περιθώριο συντεταγμένων: κρατάμε ρητή σύντομη λεζάντα σειράς κίνησης
+    const captionText = line.map((w) => w.text).join(' ').trim();
+    const turnCaption = captionText.length <= 100 && /^(?:white|black)\s*(?:\(\s*)?to\s*(?:[-–—]\s*)?(?:move|play)\b/i.test(captionText) && turnOf(captionText) !== null;
     const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1];
     const base = med(line.map((w) => w.y + w.h));
     // μέγεθος γραμμάτων: το ύψος της γραμμής (από την κορυφή του ψηλότερου ως τη βάση του χαμηλότερου γράμματος)
@@ -416,8 +419,13 @@ function ocrItems(o: OcrPage, fr: Frame, pageH: number, skip: (x: number, y: num
     for (const w of line) {
       const x = fr.x0 + w.x * sx;
       const top = fr.y0 + w.y * sy;
-      if (skip(x + (w.w * sx) / 2, top + (w.h * sy) / 2)) continue;
-      items.push({ str: w.text, x, y: pageH - (fr.y0 + base * sy), w: w.w * sx, size, font: 'ocr' });
+      if (!turnCaption && skip(x + (w.w * sx) / 2, top + (w.h * sy) / 2)) continue;
+      // στο Apple Vision τα πλαίσια λέξεων έχουν padding και μπορεί να ακουμπούν, οπότε το κενό λέξης κρατιέται ρητά
+      items.push(
+        padded
+          ? { str: `${w.text} `, x, y: pageH - (fr.y0 + base * sy), w: w.w * sx, size, font: 'ocr', systemOcr: true }
+          : { str: w.text, x, y: pageH - (fr.y0 + base * sy), w: w.w * sx, size, font: 'ocr' },
+      );
     }
   }
   return items;
@@ -1047,7 +1055,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       );
       if (!started) pp.close();
       else {
-        const win = winOcrAvailable() && ocrJobs.some((j) => j.scanned !== true) ? new WinOcr(path.resolve(file)) : null;
+        const win = ocrRuntimeAvailable() && ocrJobs.some((j) => j.scanned !== true) ? new SystemOcr(path.resolve(file)) : null;
         // (αν τα Windows δεν ανοίγουν το PDF, οι σελίδες που θα ζωγράφιζαν μένουν με το κείμενό τους· το ίδιο και εκτός
         // Windows, όπου δεν υπάρχει απόδοση σελίδων: διαβάζονται μόνο όσες έχουν εικόνα σε όλη τη σελίδα)
         win?.ready.catch(() => {});
@@ -1201,14 +1209,16 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
     }
     // (χωρίς τον αναγνώστη εικόνας, οι σελίδες με κείμενο κρατούν το κείμενό τους)
     for (let i = ocrJobs.length - 1; i >= 0; i--) if (ocrJobs[i].scanned === 'auto') ocrJobs.splice(i, 1);
-    // (εκτός Windows δεν υπάρχει OCR χωρίς τον αναγνώστη εικόνας: οι σελίδες αυτές μένουν χωρίς κείμενο και το
+    // (όταν δεν υπάρχει εγγενές OCR ούτε ο αναγνώστης εικόνας, οι σελίδες αυτές μένουν χωρίς κείμενο και το
     // `import.ts` λέει τι λείπει)
-    if (ocrJobs.length && winOcrAvailable()) {
-      // παράλληλα OCR (ως 3 διεργασίες, ανάλογα με τους πυρήνες): κάθε διεργασία του OCR των Windows δουλεύει σε έναν πυρήνα
+    if (ocrJobs.length && ocrRuntimeAvailable()) {
+      // παράλληλα OCR (ως 3 διεργασίες, ανάλογα με τους πυρήνες): κάθε διεργασία δουλεύει σε έναν πυρήνα
       const workers = Math.max(1, Math.min(3, Math.floor(os.cpus().length / 2), Math.ceil(ocrJobs.length / 4)));
-      // (με το PDF μόνο όταν τα Windows πρέπει να ζωγραφίσουν σελίδες: ένα PDF που δεν ανοίγουν δεν σταματά τις σκαναρισμένες)
+      // (με το PDF μόνο όταν πρέπει να ζωγραφιστούν σελίδες: ένα PDF που δεν ανοίγει δεν σταματά τις σκαναρισμένες)
       const withPdf = ocrJobs.some((j) => !j.scanned);
-      const pool = Array.from({ length: workers }, () => new WinOcr(withPdf ? path.resolve(file) : null));
+      const pool = Array.from({ length: workers }, () => new SystemOcr(withPdf ? path.resolve(file) : null));
+      const padded = process.platform === 'darwin';
+      const nativeLayouts: Array<{ page: number; items: Item[] }> = [];
       // το μοντέλο ανάγνωσης (αν υπάρχει): διαβάζει κάθε σκαναρισμένη σελίδα παράλληλα με το OCR των Windows
       const vpack = opts.vlm === undefined ? findVlm() : opts.vlm;
       const vlm = vpack && ocrJobs.some((j) => j.scanned) ? new VlmOcr(vpack, path.join(vpack.dir, 'cache')) : null;
@@ -1225,7 +1235,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
         await Promise.all(pool.map((o) => o.ready));
         let done = 0;
         let next = 0;
-        const run = async (ocr: WinOcr) => {
+        const run = async (ocr: SystemOcr) => {
           while (next < ocrJobs.length) {
             const job = ocrJobs[next++];
             if (signal?.aborted) throw new Error('aborted');
@@ -1271,17 +1281,19 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
             fs.rmSync(bmp, { force: true });
             const { items: boards, areas } = res.error ? { items: [], areas: [] } : job.boards?.items.length ? job.boards : imageBoards(frame, job.ph, cells, job.pw, 1400, false, crops);
             const inBoard = (x: number, y: number) => areas.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
-            let words = res.error ? [] : ocrItems(res, frame, job.ph, inBoard);
-            if (alt) words = mergeWords(words, ocrItems(alt.res, alt.frame, job.ph, inBoard));
+            let words = res.error ? [] : ocrItems(res, frame, job.ph, inBoard, padded);
+            if (alt) words = mergeWords(words, ocrItems(alt.res, alt.frame, job.ph, inBoard, padded));
             // λέξεις που έλειψαν και από τα δύο: τα κενά με μελάνι ξαναδιαβάζονται μόνα τους
             if (!res.error && frame.img.w > 1) {
               const extra = await gapWords(ocr, job.page, frame.img, res.lines, path.join(tmp, `p${job.page}g`));
-              if (extra.length) words = mergeWords(words, ocrItems({ ...res, lines: extra.map((w) => [w]) }, frame, job.ph, inBoard));
+              if (extra.length) words = mergeWords(words, ocrItems({ ...res, lines: extra.map((w) => [w]) }, frame, job.ph, inBoard, padded));
             }
             if (vtext) words = retext(words, await vtext);
             const { diagrams: fontBoards, rest } = findDiagrams(words);
             const text = boards.length ? annotateDiagrams(boards, rest) : rest;
-            byPage.set(job.page, pageLines([...text, ...fontBoards, ...boards], job.page));
+            const layout = [...text, ...fontBoards, ...boards];
+            if (padded) nativeLayouts.push({ page: job.page, items: layout });
+            byPage.set(job.page, pageLines(layout, job.page));
             if (words.length) {
               ocrPages++;
               ocrPageSet.add(job.page);
@@ -1295,6 +1307,11 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
         pool.forEach((o) => o.close());
         vlm?.close();
         fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      // στο macOS Vision OCR: επαναχρησιμοποίηση του κενού στηλών του βιβλίου και σε αραιές/εικονογραφημένες σελίδες
+      if (nativeLayouts.length >= 3) {
+        const hints = bookColumnHints(nativeLayouts);
+        for (const p of nativeLayouts) byPage.set(p.page, pageLines(p.items, p.page, 0, hints[p.page % 2] ?? undefined));
       }
     }
     const lines = [...byPage.keys()].sort((a, b) => a - b).flatMap((p) => byPage.get(p)!);
@@ -1467,6 +1484,17 @@ function hintedGutter(items: Item[], hint: { left: number; right: number }): { l
     if (row.some((it) => it.x < right && it.x + it.w > left)) continue;
     if (row.some((it) => it.x + it.w <= left) && row.some((it) => it.x >= right)) split++;
   }
+  if (split < 3 && text.length > 0 && text.every((it) => it.systemOcr === true)) {
+    // στα πλαίσια με padding του Apple Vision το κενό μπορεί να καλύπτεται: απαιτούμε επαναλαμβανόμενο δεξί περιθώριο
+    const mid = (hint.left + hint.right) / 2;
+    split = rows.filter((row) => {
+      const r = row.filter((it) => it.x + it.w / 2 >= mid);
+      if (!r.length || !row.some((it) => it.x + it.w < mid)) return false;
+      const first = r.reduce((a, b) => (a.x < b.x ? a : b));
+      return first.x >= mid - first.size * 0.4 && first.x <= mid + first.size * 1.5;
+    }).length;
+    if (split < 5) return null;
+  }
   return split >= 3 ? { left: hint.left, right: hint.right, loose: true } : null;
 }
 
@@ -1479,7 +1507,7 @@ export type GutterHint = { left: number; right: number; sub?: [GutterHint | null
  */
 export function bookColumnHints(laid: Array<{ page: number; items: Item[] }>): [GutterHint | null, GutterHint | null] {
   const med = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1];
-  const found = laid.map((p) => ({ page: p.page, items: p.items, g: gutterOf(p.items) }));
+  const found = laid.map((p) => ({ page: p.page, items: p.items, g: gutterOf(p.items) ?? narrowOcrGutter(p.items) }));
   const usual = (parity: number | null): GutterHint | null => {
     const gs = found.filter((f) => f.g && (parity === null || f.page % 2 === parity)).map((f) => f.g!);
     if (gs.length < Math.max(3, laid.length * (parity === null ? 0.3 : 0.15))) return null;
@@ -1519,12 +1547,56 @@ export function bookColumnHints(laid: Array<{ page: number; items: Item[] }>): [
  * τίτλοι σε όλο το πλάτος χωρίζουν τη σελίδα σε ζώνες και σε κάθε ζώνη πρώτα η αριστερή στήλη, μετά η δεξιά (με
  * το x της μετατοπισμένο στο περιθώριο της αριστερής, ώστε οι εσοχές να μετρούν το ίδιο).
  */
+/** Στενό κενό στηλών στο Apple Vision OCR (με padding γύρω από τις λέξεις): απαιτεί επαναλαμβανόμενο δεξί περιθώριο. */
+function narrowOcrGutter(items: Item[]): { left: number; right: number; loose?: boolean } | null {
+  const text = items.filter((it) => !it.diagram && it.str.trim());
+  if (text.length < 80 || !text.every((it) => it.systemOcr === true)) return null;
+  const sizes = text.map((it) => it.size).sort((a, b) => a - b);
+  const size = sizes[sizes.length >> 1];
+  const lo = Math.min(...text.map((it) => it.x));
+  const hi = Math.max(...text.map((it) => it.x + it.w));
+  if (hi - lo < size * 24) return null;
+  const rows: Item[][] = [];
+  for (const it of [...text].sort((a, b) => b.y - a.y)) {
+    const row = rows.find((r) => Math.abs(r[0].y - it.y) < size * 0.4);
+    if (row) row.push(it);
+    else rows.push([it]);
+  }
+  let best: { x: number; count: number } | null = null;
+  for (const item of text) {
+    const x = item.x;
+    if (x < lo + (hi - lo) * 0.4 || x > lo + (hi - lo) * 0.6) continue;
+    let paired = 0;
+    let aligned = 0;
+    let margin = 0;
+    let crossing = 0;
+    for (const row of rows) {
+      const l = row.filter((it) => it.x + it.w / 2 < x);
+      const r = row.filter((it) => it.x + it.w / 2 >= x);
+      if (row.some((it) => it.x < x - size * 0.5 && it.x + it.w > x + size * 0.5)) crossing++;
+      if (!l.length || !r.length) continue;
+      paired++;
+      const start = Math.min(...r.map((it) => it.x));
+      const end = Math.max(...l.map((it) => it.x + it.w));
+      if (Math.abs(start - x) < size * 0.3) margin++;
+      if (start >= x - size * 0.3 && start <= x + size * 1.5 && end <= x + size * 0.3 && end >= x - size * 3) aligned++;
+    }
+    if (margin >= 8 && aligned >= 12 && aligned >= paired * 0.55 && crossing <= rows.length * 0.15 && (!best || aligned > best.count)) best = { x, count: aligned };
+  }
+  return best ? { left: best.x - 1, right: best.x + 1 } : null;
+}
+
 export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterHint): Line[] {
   // (αναδρομικά, ως δύο φορές: σκαναρισμένες διπλές σελίδες με δύο στήλες η καθεμιά)
-  const g = depth < 2 ? (gutterOf(items) ?? (hint ? hintedGutter(items, hint) : null)) : null;
+  const g = depth < 2 ? (gutterOf(items) ?? narrowOcrGutter(items) ?? (hint ? hintedGutter(items, hint) : null)) : null;
   if (!g) return groupLines(items, page);
   const mid = (g.left + g.right) / 2;
-  const wide = items.filter((it) => it.x < g.left - 1 && it.x + it.w > g.right + 1);
+  const nonDiag = items.filter((it) => !it.diagram);
+  const ocrSizes = nonDiag.filter((it) => it.str.trim()).map((it) => it.size).sort((a, b) => a - b);
+  const bodySize = ocrSizes[ocrSizes.length >> 1] ?? 10;
+  const tightOcr = nonDiag.length > 0 && g.right - g.left < bodySize * 0.75 && nonDiag.every((it) => it.systemOcr === true);
+  const pad = tightOcr ? bodySize * 0.6 : 1;
+  const wide = items.filter((it) => it.x < g.left - pad && it.x + it.w > g.right + pad);
   // λέξη που περνά το κενό των στηλών: όλη η γραμμή της είναι σε όλο το πλάτος (κεφαλίδα σελίδας σε χωριστές λέξεις,
   // «GAME 2: A. | KHALIFMAN | – E. SVESHNIKOV 17»: αλλιώς τα κομμάτια της έμπαιναν στην αρχή κάθε στήλης)
   for (const s of [...wide]) {
@@ -1550,9 +1622,10 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
     // (σελίδα με ζώνες: γραμμή σε όλο το πλάτος έχει στο κενό των στηλών μόνο ένα κενό λέξης)
     // (και όχι πάνω από κενό λέξης, 0,7 του μεγέθους: όταν το κενό των στηλών είναι στενό, οι γραμμές των δύο
     // στηλών δεν πρέπει να ενώνονται)
-    const full = g.loose === true && gap < Math.min(0.8 * (g.right - g.left), 0.7 * it.size);
+    const full = !tightOcr && g.loose === true && gap < Math.min(0.8 * (g.right - g.left), 0.7 * it.size);
     // (εκεί και ο κεντραρισμένος τίτλος με αραιά γράμματα, «Game 1»: το κενό του είναι όσο το κενό των στηλών)
-    if (full || (centered && (g.loose ? gap < 2 * it.size : gap < 0.6 * it.size && gap < g.right - g.left))) for (const o of row) if (!wide.includes(o)) wide.push(o);
+    if (full || (centered && (!tightOcr || it.size > bodySize * 1.2 || x1 - x0 < (pageR - pageL) * 0.45) && (g.loose ? gap < 2 * it.size : gap < 0.6 * it.size && gap < g.right - g.left)))
+      for (const o of row) if (!wide.includes(o)) wide.push(o);
   }
   // (σελίδα με ζώνες που βρέθηκε από το κοινό κενό, `bandGutter`: επικεφαλίδα με μεγάλα γράμματα ανάμεσα στις ζώνες
   // είναι σε όλο το πλάτος και ας πιάνει μόνο το αριστερό μισό· όχι σε άλλες σελίδες με χαλαρό κενό)

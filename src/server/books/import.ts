@@ -24,6 +24,7 @@ import { validPlacement } from './diagrams.ts';
 import { readEpubBook, type EpubBook } from './epub.ts';
 import { epubToPdf } from './epub2pdf.ts';
 import { decodePng } from './imgdecode.ts';
+import { ocrRuntimeAvailable } from './ocr.ts';
 import { pageDiagrams, warmReader } from './pagediagrams.ts';
 import { pdfjsDir, readPdfBook, readPdfClips, type PdfBook, type PdfClip } from './pdf.ts';
 import { parseWithBoards } from './pieces.ts';
@@ -55,20 +56,24 @@ export interface BookImport {
   started: number;
 }
 
-export type BookErrorCode = 'scanned-no-reader' | 'scanned-reader-empty';
+export type BookErrorCode = 'scanned-no-reader' | 'scanned-reader-empty' | 'scanned-macos-empty';
 
 /**
- * Σκαναρισμένο PDF που δεν έδωσε κείμενο. Στα Windows όπως πριν· αλλού δεν υπάρχει το OCR των Windows, μόνο ο αναγνώστης
- * σκαναρισμένων (`ppocr.ts`), και το σφάλμα έχει κωδικό (`errorCode`) για το κείμενο του παραθύρου στα ελληνικά ή αγγλικά.
+ * Σκαναρισμένο PDF που δεν έδωσε κείμενο. Στα Windows όπως πριν· στο macOS με εγγενές OCR δικό του μήνυμα·
+ * αλλιώς σφάλμα με κωδικό (`errorCode`) για το κείμενο του παραθύρου στα ελληνικά ή αγγλικά.
  */
-export function scannedNoTextError(platform: NodeJS.Platform, reader: boolean): Error & { errorCode?: BookErrorCode } {
+export function scannedNoTextError(platform: NodeJS.Platform, reader: boolean, nativeOcr = false): Error & { errorCode?: BookErrorCode } {
   const head = 'Το PDF δεν έχει κείμενο: οι σελίδες του είναι εικόνες (σκαναρισμένο βιβλίο)';
   if (platform === 'win32') return new Error(`${head} και το OCR των Windows δεν βρήκε κείμενο σε αυτές.`);
-  return reader
-    ? Object.assign(new Error(`${head} και ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο σε αυτές.`), { errorCode: 'scanned-reader-empty' as const })
-    : Object.assign(new Error(`${head}. Σε αυτό το λειτουργικό τα σκαναρισμένα βιβλία διαβάζονται μόνο με τον αναγνώστη σκαναρισμένων, που δεν είναι εγκατεστημένος.`), {
-        errorCode: 'scanned-no-reader' as const,
-      });
+  if (reader) {
+    return Object.assign(new Error(`${head} και ο αναγνώστης σκαναρισμένων δεν βρήκε κείμενο σε αυτές.`), { errorCode: 'scanned-reader-empty' as const });
+  }
+  if (platform === 'darwin' && nativeOcr) {
+    return Object.assign(new Error(`${head} και το OCR του macOS δεν βρήκε κείμενο σε αυτές.`), { errorCode: 'scanned-macos-empty' as const });
+  }
+  return Object.assign(new Error(`${head}. Σε αυτό το λειτουργικό τα σκαναρισμένα βιβλία διαβάζονται μόνο με τον αναγνώστη σκαναρισμένων, που δεν είναι εγκατεστημένος.`), {
+    errorCode: 'scanned-no-reader' as const,
+  });
 }
 
 /** Το μεγαλύτερο βιβλίο (PDF ή EPUB) που δέχεται το ανέβασμα (τα βιβλία με κείμενο είναι συνήθως 5–100 MB). */
@@ -310,7 +315,7 @@ export function registerBooks(r: Router, lib: Library): void {
         if (!res.games.length) {
           // σκαναρισμένο βιβλίο (σελίδες-εικόνες χωρίς κείμενο) ή κείμενο χωρίς κινήσεις σε μορφή που αναγνωρίζεται
           const chars = book.paragraphs.reduce((n, p) => n + p.text.length, 0);
-          if (!epub && chars < book.pages * 20) throw scannedNoTextError(process.platform, Boolean(findPpocr()));
+          if (!epub && chars < book.pages * 20) throw scannedNoTextError(process.platform, Boolean(findPpocr()), ocrRuntimeAvailable());
           throw new Error(
             epub
               ? chars < 2000
