@@ -10,7 +10,7 @@ import { api, pickFiles, type DbInfo, type JobInfo } from '../api.ts';
 import { L, fmtBytes, fmtNum } from '../i18n.ts';
 import { newTabId, reportError, useApp } from '../store.ts';
 import { ContextMenu, Dialog, Field, Progress, type MenuItem } from '../components/ui.tsx';
-import { BookDialog, ImproveDialog, ReferenceDownload, UnannotateDialog } from '../components/DbTools.tsx';
+import { BookDialog, ImproveDialog, ReferenceDownload, ReindexDialog, UnannotateDialog } from '../components/DbTools.tsx';
 import { SupportButton, UpdateBanner } from '../components/About.tsx';
 import { BOARD_THEMES, DEFAULT_BOARD_THEME, pieceUrl } from '../components/Board.tsx';
 import { BIG_DB, LIB_FILTERS, LIB_SORTS, RECENT_DAYS, dbBadges, inFilter, visibleDbs, type BadgeKind, type LibFilter, type LibSort } from '../libraryView.ts';
@@ -138,7 +138,7 @@ export function LibraryWindow() {
   const [quick, setQuick] = useState<Array<{ name: string; path: string }>>([]);
   const [folder, setFolder] = useState<{ dir: string; parent: string | null; entries: FsEntry[] } | null>(null);
   const [rename, setRename] = useState<DbInfo | null>(null);
-  const [tool, setTool] = useState<{ kind: 'book' | 'unannotate' | 'improve'; db: DbInfo } | null>(null);
+  const [tool, setTool] = useState<{ kind: 'book' | 'unannotate' | 'improve' | 'reindex'; db: DbInfo } | null>(null);
   const [refDialog, setRefDialog] = useState(false);
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -258,7 +258,7 @@ export function LibraryWindow() {
             void refresh();
           },
         },
-        { label: L('Ανακατασκευή ευρετηρίου θέσεων', 'Rebuild position index'), onClick: () => void api.post(`/api/library/${db.id}/reindex`).catch(reportError) },
+        { label: L('Ανακατασκευή ευρετηρίου θέσεων…', 'Rebuild position index…'), onClick: () => setTool({ kind: 'reindex', db }), disabled: !db.games || Boolean(db.busy) },
         // βάσεις ως την 2.2.0: μικρότερο αρχείο με λεξικό ετικετών, μόνο όταν το ζητήσει ο χρήστης
         ...(db.format === 1
           ? [
@@ -603,6 +603,7 @@ export function LibraryWindow() {
       {tool?.kind === 'book' && <BookDialog db={tool.db} onClose={() => setTool(null)} />}
       {tool?.kind === 'unannotate' && <UnannotateDialog db={tool.db} onClose={() => setTool(null)} />}
       {tool?.kind === 'improve' && <ImproveDialog db={tool.db} onClose={() => setTool(null)} />}
+      {tool?.kind === 'reindex' && <ReindexDialog db={tool.db} onClose={() => setTool(null)} />}
       {refDialog && (
         <Dialog title={L('Βάση αναφοράς', 'Reference database')} onClose={() => setRefDialog(false)} width={680}>
           <ReferenceDownload />

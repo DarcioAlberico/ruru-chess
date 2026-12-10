@@ -8,6 +8,7 @@ import { Worker } from 'node:worker_threads';
 import { Position, START_FEN } from '../core/chess.ts';
 import { GF_COMMENTS, GF_NAGS, GF_SHAPES, GF_VARIATIONS, decodeGame, encodeGame, replayMainline, tokenToMove } from '../core/codec.ts';
 import type { Game, GameNode } from '../core/game.ts';
+import { normalizeIndexMaxPly } from '../core/indexDepth.ts';
 import { MAX_MERGE, mergeGames } from '../core/merge.ts';
 import { parseGames, writeGame } from '../core/pgn.ts';
 import { checkPgnFile, pgnForSending } from '../core/pgnFile.ts';
@@ -366,7 +367,12 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     invalidateViews(req.params.id);
     return { job: lib.publicJob(job) };
   });
-  r.post('/api/library/:id/reindex', (req) => ({ job: lib.publicJob(lib.startIndexJob(req.params.id)) }));
+  r.post('/api/library/:id/reindex', (req) => {
+    const maxPly = normalizeIndexMaxPly(req.body?.maxPly);
+    const job = lib.startIndexJob(req.params.id, maxPly);
+    invalidateViews(req.params.id);
+    return { job: lib.publicJob(job) };
+  });
   // μετατροπή στη νέα μορφή (λεξικό ετικετών): πρώτα κλείνει η σύνδεση του worker των λιστών
   r.post('/api/library/:id/convert', async (req) => {
     releaseQueryDb(lib.find(req.params.id).file);
