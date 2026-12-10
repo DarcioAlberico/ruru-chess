@@ -52,8 +52,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     },
     devNote: [
       {
-        el: 'Γεια σε όλους! Πήρα πάρα πολύ feedback τις τελευταίες μέρες, οπότε αποφάσισα να διορθώσω αρκετά πράγματα και να προσθέσω νέες λειτουργίες που κάνουν την εμπειρία σας ακόμα καλύτερη. Σε αυτή την ενημέρωση θα βρείτε το νέο παγκόσμιο Screen Snip (με αιωρούμενη μπάρα για πολλές σελίδες), UI Zoom και μορφοποίηση παρτιτούρας, επιλογή ορατών καρτελών, ξεχωριστές ρυθμίσεις παραθύρων για βάσεις και παρτίδες, επιλογή βάθους ευρετηρίου θέσεων και διορθώσεις για Linux Wayland/COSMIC.',
-        en: 'Hello all! I got a lot of feedback in the last few days, so I decided to fix a few things and add some new features that make your experience better. In this update you get the new Global Screen Snip (with a floating multi-page bar so you can scroll between pages), UI Zoom and custom notation styling, cleaner top tabs, separate window settings for databases and games, a position index depth selector, and Linux Wayland/COSMIC fixes.',
+        el: 'Γεια σε όλους! Πήρα πάρα πολύ feedback τις τελευταίες μέρες, οπότε αποφάσισα να διορθώσω αρκετά πράγματα και να προσθέσω νέες λειτουργίες που κάνουν την εμπειρία σας ακόμα καλύτερη. Σε αυτή την ενημέρωση θα βρείτε το νέο παγκόσμιο Screen Snip (με αιωρούμενη μπάρα για πολλές σελίδες), ανανεωμένες Ρυθμίσεις οργανωμένες σε καθαρές κατηγορίες, UI Zoom και μορφοποίηση παρτιτούρας, επιλογή ορατών καρτελών, ξεχωριστές ρυθμίσεις παραθύρων για βάσεις και παρτίδες, επιλογή βάθους ευρετηρίου θέσεων και διορθώσεις για Linux Wayland/COSMIC.',
+        en: 'Hello all! I got a lot of feedback in the last few days, so I decided to fix a few things and add some new features that make your experience better. In this update you get the new Global Screen Snip (with a floating multi-page bar so you can scroll between pages), reorganized Settings split into clear categories, UI Zoom and custom notation styling, cleaner top tabs, separate window settings for databases and games, a position index depth selector, and Linux Wayland/COSMIC fixes.',
       },
       {
         el: 'Επίσης, πολλοί από εσάς σε Linux και macOS δείξατε μεγάλο ενδιαφέρον για την ανάγνωση σκαναρισμένων βιβλίων και διαγραμμάτων, οπότε αυτή η ενημέρωση δεν μπορούσε να περιμένει. Το Scan Pack είναι πλέον διαθέσιμο και για Linux (x64 & arm64) και για Apple Silicon Mac (απλώς πατήστε πρώτα το κουμπί εγκατάστασης στην καρτέλα «Βιβλία»), μαζί με το εγγενές macOS Vision OCR και τη γερμανική σημειογραφία χάρη στον R. L., καθώς και 17 διορθώσεις βιβλίων και OCR από τον @DarcioAlberico.',
@@ -175,6 +175,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         category: 'app',
         title: { el: 'Εμφάνιση, Προσβασιμότητα & Πλατφόρμες', en: 'UI, Accessibility & Platforms' },
         items: [
+          {
+            kind: 'improved',
+            title: { el: 'Ανανεωμένες Ρυθμίσεις σε καθαρές κατηγορίες', en: 'Reorganized Settings with clear categories' },
+            desc: {
+              el: 'Οι Ρυθμίσεις χωρίστηκαν σε 9 ξεκάθαρες ενότητες με πλευρικό μενού γρήγορης πλοήγησης (Εμφάνιση & Γλώσσα, Παρτιτούρα, Σκακιέρα, Παράθυρα & Καρτέλες, Ήχος, Βάσεις & Online, Μηχανές, Σύστημα, Σχετικά) και διορθώθηκε η ευθυγράμμιση των checkboxes και της διάταξης.',
+              en: 'Settings are now organized into 9 clear sections with a quick-jump sidebar (Appearance & Language, Notation, Board, Windows & Tabs, Sound, Databases & Online, Engines, System, About), alongside balanced 2-column layout and checkbox sizing fixes.',
+            },
+          },
           {
             kind: 'new',
             fromUsers: true,
