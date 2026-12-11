@@ -667,3 +667,73 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* «Κεφαλίδα»: καρφίτσωμα του Event / Site για όλο το βιβλίο */
+.pdf-head-pin {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-2);
+  opacity: 0.55;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.pdf-head-pin:hover:not(:disabled),
+.pdf-head-pin:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.pdf-head-pin.on {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.pdf-head-pin:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+/* η κεφαλίδα του «Αποκόμματος» και τα καρφιτσωμένα πεδία: σαν τα αποκόμματα της λίστας */
+.pdf-snip-head {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+}
+
+.pdf-snip-head .pdf-snip-chip {
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-pins {
+  flex-wrap: wrap;
+  color: var(--text-2);
+}
+
+.pdf-snip-head span.pdf-snip-chip {
+  cursor: default;
+}
+
+.pdf-head-field:has(.pdf-head-pin) input {
+  padding-right: 22px;
+}
+
+/* «Απόκομμα»: η υπόδειξη δίπλα στο κουμπί «Κεφαλίδα» και στα αποκόμματα σπάει σε γραμμές, και το Χ μένει στη θέση του */
+.pdf-snips .pdf-imp-row > span.pdf-imp-hint {
+  flex: 1 1 120px;
+  min-width: 0;
+}

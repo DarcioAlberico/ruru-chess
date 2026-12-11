@@ -21,10 +21,11 @@
  * εγγραφές της βάσης (σειρά αποθήκευσης)· «Αποθήκευση όλων» γράφει τα διαγράμματα της σελίδας ως ξεχωριστές θέσεις.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { BookUser, Bookmark, Check, ChevronLeft, ChevronRight, CircleHelp, Crop, Database, FileInput, FileText, FolderOpen, Grid3x3, MoveHorizontal, Pencil, Save, SaveAll, ScanSearch, Scissors, Tag, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookUser, Bookmark, Check, ChevronLeft, ChevronRight, CircleHelp, Crop, Database, FileInput, FileText, FolderOpen, Grid3x3, MoveHorizontal, Pencil, Pin, Save, SaveAll, ScanSearch, Scissors, Tag, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { ApiError, api, onServerEvent, pickFiles, type DbInfo } from '../api.ts';
-import { HEADER_TAGS, mergeHeaders, readHeaderText, textLines, type HeaderTag, type TextPiece } from '../../core/headerSnip.ts';
+import { HEADER_TAGS, mergeHeaders, pgnWithHeaders, readHeaderText, textLines, type HeaderTag, type TextPiece } from '../../core/headerSnip.ts';
+import { parseHeaderBlock } from '../../core/pgn.ts';
 import type { NameMatch } from '../../core/nameMatch.ts';
 import { L } from '../i18n.ts';
 import { reportError, useApp } from '../store.ts';
@@ -225,6 +226,30 @@ const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name
 const isEpub = (f: File) => f.type === 'application/epub+zip' || /\.epub$/i.test(f.name);
 const pageKey = (f: File) => `kb.pdfPage:${f.name}:${f.size}`;
 
+/** «Κεφαλίδα»: τα πεδία που καρφιτσώνονται για όλο το βιβλίο (και μπαίνουν και στις παρτίδες του «Αποκόμματος») */
+const PIN_TAGS = ['Event', 'Site'] as const;
+type PinTag = (typeof PIN_TAGS)[number];
+type Pins = Partial<Record<PinTag, string>>;
+const pinKey = (f: File) => `kb.pdfPins:${f.name}:${f.size}`;
+
+function storedPins(f: File): Pins {
+  try {
+    const v = JSON.parse(localStorage.getItem(pinKey(f)) ?? '{}') as Record<string, unknown>;
+    return Object.fromEntries(PIN_TAGS.flatMap((t) => (typeof v[t] === 'string' && v[t].trim() ? [[t, v[t].trim()]] : [])));
+  } catch {
+    return {};
+  }
+}
+
+function storePins(f: File, pins: Pins): void {
+  try {
+    if (Object.keys(pins).length) localStorage.setItem(pinKey(f), JSON.stringify(pins));
+    else localStorage.removeItem(pinKey(f));
+  } catch {
+    // (χωρίς localStorage: μένουν μόνο όσο είναι ανοιχτό το βιβλίο)
+  }
+}
+
 function storedPage(f: File): number {
   try {
     return Number(localStorage.getItem(pageKey(f))) || 1;
@@ -330,6 +355,18 @@ export function PdfPanel({
   const [headNote, setHeadNote] = useState('');
   /** «Κεφαλίδα»: η ανάγνωση της εικόνας (OCR) τρέχει */
   const [headBusy, setHeadBusy] = useState(false);
+  /** «Κεφαλίδα»: τα καρφιτσωμένα πεδία του βιβλίου (Event, Site) */
+  const [pins, setPinsState] = useState<Pins>({});
+  const setPins = (next: Partial<Record<PinTag, string | undefined>>) => {
+    const clean: Pins = Object.fromEntries(PIN_TAGS.flatMap((t) => (next[t]?.trim() ? [[t, next[t]!.trim()]] : [])));
+    setPinsState(clean);
+    if (file) storePins(file, clean);
+  };
+  /** «Απόκομμα»: το επόμενο ορθογώνιο είναι η κεφαλίδα της παρτίδας· και η κεφαλίδα που διαβάστηκε (για την «Εισαγωγή») */
+  const [snipHeadMode, setSnipHeadMode] = useState(false);
+  const [snipHead, setSnipHead] = useState<Record<string, string> | null>(null);
+  /** οι τιμές της φόρμας: ό,τι διαβάστηκε, και τα καρφιτσωμένα πεδία όπου δεν διαβάστηκε τίποτα */
+  const baseValues = (read: Partial<Record<HeaderTag, string>>): Partial<Record<HeaderTag, string>> => ({ ...pins, ...read });
   /** «Απόκομμα»: η μπάρα του ανοιχτή (και το σύρσιμο ορθογωνίων), η ουρά, η εικόνα που ετοιμάζεται, η εισαγωγή που τρέχει */
   const [snipping, setSnipping] = useState(false);
   const [snips, setSnips] = useState<Snip[]>([]);
@@ -436,6 +473,9 @@ export function PdfPanel({
       setHeading(false);
       setHead(null);
       setHeadNote('');
+      setSnipHead(null);
+      setSnipHeadMode(false);
+      setPinsState(storedPins(f));
       // (τα αποκόμματα είναι του προηγούμενου βιβλίου: η ουρά αδειάζει και η εισαγωγή τους σταματά)
       cancelSnips();
       snipId.current = null;
@@ -750,7 +790,7 @@ export function PdfPanel({
 
   // «Κεφαλίδα»: η κατάσταση του λεξικού ονομάτων (ο server το φορτώνει τώρα, για να είναι έτοιμο στο πρώτο ορθογώνιο)
   useEffect(() => {
-    if (!heading) return;
+    if (!heading && !snipping) return;
     let alive = true;
     setNames(null);
     api
@@ -760,7 +800,7 @@ export function PdfPanel({
     return () => {
       alive = false;
     };
-  }, [heading, namesPath]);
+  }, [heading, snipping, namesPath]);
 
   /**
    * Τα ονόματα των πεδίων στο λεξικό: όπου η αντιστοιχία είναι ασφαλής, το πεδίο παίρνει τη μορφή του λεξικού· οι
@@ -770,12 +810,12 @@ export function PdfPanel({
     const tags = NAME_TAGS.filter((t) => form.read[t]?.trim());
     // χωρίς παίκτες: ίσως μια γραμμή τους έχει χωρίς διαχωριστικό («Max Euwe Paul Keres»: το OCR έχασε την παύλα)
     const pairs = form.read.White || form.read.Black ? [] : form.unused.slice(0, 4);
-    if ((!tags.length && !pairs.length) || !namesPath) return { ...form, values: { ...form.read }, names: {}, paired: undefined };
+    if ((!tags.length && !pairs.length) || !namesPath) return { ...form, values: baseValues(form.read), names: {}, paired: undefined };
     const r = await api.post<{ matches: NameMatch[]; pairs?: Array<{ white: NameMatch; black: NameMatch } | null> }>('/api/names/match', {
       names: tags.map((t) => form.read[t]),
       pairs,
     });
-    const values = { ...form.read };
+    const values = baseValues(form.read);
     const found: Partial<Record<NameTag, NameMatch>> = {};
     tags.forEach((t, i) => {
       const m = r.matches[i];
@@ -797,7 +837,7 @@ export function PdfPanel({
     if (p === undefined) return;
     try {
       await saveSettings({ namesPath: p });
-      if (head) setHead(p ? await withNames({ ...head, values: { ...head.read } }) : { ...head, values: { ...head.read }, names: {} });
+      if (head) setHead(p ? await withNames({ ...head, values: baseValues(head.read) }) : { ...head, values: baseValues(head.read), names: {} });
     } catch (e) {
       setHeadNote(L(`Το λεξικό ονομάτων δεν διαβάστηκε: ${(e as Error).message}`, `The name dictionary could not be read: ${(e as Error).message}`));
     }
@@ -833,7 +873,7 @@ export function PdfPanel({
         }
       }
       const r = readHeaderText(lines);
-      const form: HeadForm = { lines, unused: r.unused, read: r.headers, values: { ...r.headers }, names: {}, ocr };
+      const form: HeadForm = { lines, unused: r.unused, read: r.headers, values: baseValues(r.headers), names: {}, ocr };
       let named = form;
       try {
         named = await withNames(form);
@@ -852,6 +892,14 @@ export function PdfPanel({
   const applyHead = () => {
     if (!head) return;
     const values = Object.fromEntries(Object.entries(head.values).map(([k, v]) => [k, (v ?? '').trim()]).filter(([, v]) => v));
+    if (snipping) {
+      // («Απόκομμα»: η κεφαλίδα περιμένει την «Εισαγωγή»)
+      setSnipHead(values);
+      setSnipHeadMode(false);
+      setHead(null);
+      setHeadNote('');
+      return;
+    }
     onHeaders(mergeHeaders(headers(), values, headOverwrite));
     setHead(null);
     setHeadNote(L('Η κεφαλίδα της παρτίδας ενημερώθηκε.', 'The game header was updated.'));
@@ -882,6 +930,22 @@ export function PdfPanel({
    * κείμενο του PDF μέσα τους (ψηφιακό), ο server τα διαβάζει από το κείμενο: το PDF ανεβαίνει μία φορά, στη συνεδρία της
    * «Εισαγωγής σελίδων» (και ξανά, μία φορά, αν έκλεισε στο μεταξύ).
    */
+  /**
+   * Οι παρτίδες του «Αποκόμματος» με τα καρφιτσωμένα πεδία του βιβλίου, και η κεφαλίδα του αποκόμματος στην πρώτη (η
+   * παρτίδα των αποκομμάτων· αν βγήκαν περισσότερες, οι άλλες είναι συνέχειες ή άλλες παρτίδες χωρίς δική τους κεφαλίδα).
+   */
+  const snipGames = (res: PagesResult): PagesResult => {
+    if (!snipHead && !Object.keys(pins).length) return res;
+    const name = (v: string | undefined) => (v && !/^[?\s]*$/.test(v) ? v : '');
+    const games = res.games.map((g, i) => {
+      let pgn = pgnWithHeaders(g.pgn, pins, true);
+      if (i === 0 && snipHead) pgn = pgnWithHeaders(pgn, snipHead, true);
+      const h = parseHeaderBlock(pgn).headers;
+      return { ...g, pgn, white: name(h.White) || g.white, black: name(h.Black) || g.black };
+    });
+    return { ...res, games };
+  };
+
   const importSnips = async () => {
     if (!snips.length || snipRun) return;
     const d = docRef.current;
@@ -918,7 +982,7 @@ export function PdfPanel({
       }
       if (docRef.current === d) {
         setSnipUsedBoard(Boolean(res?.usedBoard && res.games.length > 0));
-        setSnipNote(showGames(res, 'snip', L('Δεν βρέθηκαν κινήσεις στα αποκόμματα.', 'No moves were found in the snips.')));
+        setSnipNote(showGames(res && snipGames(res), 'snip', L('Δεν βρέθηκαν κινήσεις στα αποκόμματα.', 'No moves were found in the snips.')));
       }
     } catch (e) {
       if (docRef.current === d) setSnipNote(L(`Η εισαγωγή απέτυχε: ${(e as Error).message}`, `Import failed: ${(e as Error).message}`));
@@ -1055,6 +1119,159 @@ export function PdfPanel({
           </li>
         ))}
       </ul>
+    );
+  /** Η φόρμα της «Κεφαλίδας» (και το λεξικό ονομάτων): στη μπάρα της «Κεφαλίδας» ή του «Αποκόμματος». */
+  const headBody = () => (
+    <>
+      {head && (
+        <>
+          <p className="pdf-head-read" title={L('Το κείμενο που διαβάστηκε', 'The text that was read')}>
+            {head.lines.map((l, i) => (
+              <span key={i} className={head.unused.includes(l) && l !== head.paired ? 'unused' : undefined}>
+                {l}
+              </span>
+            ))}
+          </p>
+          <div className="pdf-head-grid">
+            {HEADER_TAGS.map((t) => {
+              const now = headers()[t];
+              const m = (NAME_TAGS as readonly string[]).includes(t) ? head.names[t as NameTag] : undefined;
+              const read = head.read[t] ?? '';
+              const value = head.values[t] ?? '';
+              // (σημάδι: διορθώθηκε από το λεξικό, ή το λεξικό έχει μόνο προτάσεις)
+              const fixed = m?.auto && m.best === value && value !== read;
+              const pick = m && !m.auto && m.suggestions.length > 0 && !m.suggestions.includes(value);
+              const pin = (PIN_TAGS as readonly string[]).includes(t) ? (t as PinTag) : null;
+              const pinned = Boolean(pin && pins[pin]);
+              return (
+                <label key={t}>
+                  <span>{L(...HEAD_LABELS[t])}</span>
+                  <span className="pdf-head-field">
+                    <input
+                      value={value}
+                      list={m?.suggestions.length ? `${headListId}-${t}` : undefined}
+                      placeholder={now && !/^[?.\s]*$/.test(now) ? now : ''}
+                      title={now ? L(`Τώρα: ${now}`, `Now: ${now}`) : undefined}
+                      onChange={(e) => {
+                        setHead({ ...head, values: { ...head.values, [t]: e.target.value } });
+                        if (pin && pinned) setPins({ ...pins, [pin]: e.target.value.trim() || undefined });
+                      }}
+                    />
+                    {pin && (
+                      <button
+                        type="button"
+                        className={`pdf-head-pin${pinned ? ' on' : ''}`}
+                        aria-pressed={pinned}
+                        aria-label={L('Το ίδιο σε όλες τις παρτίδες του βιβλίου', 'The same for every game of the book')}
+                        title={
+                          pinned
+                            ? L('Καρφιτσωμένο: μπαίνει σε κάθε παρτίδα αυτού του βιβλίου (κλικ: ξεκαρφίτσωμα)', 'Pinned: goes into every game of this book (click: unpin)')
+                            : L('Καρφίτσωμα: το ίδιο σε κάθε παρτίδα αυτού του βιβλίου (και στο «Απόκομμα»)', 'Pin: the same for every game of this book (also in “Snip”)')
+                        }
+                        disabled={!pinned && !value.trim()}
+                        onClick={() => setPins({ ...pins, [pin]: pinned ? undefined : value.trim() })}
+                      >
+                        <Pin size={13} aria-hidden />
+                      </button>
+                    )}
+                    {fixed && (
+                      <span className="pdf-head-mark fixed" title={L(`Από το λεξικό ονομάτων (διαβάστηκε: «${read}»)`, `From the name dictionary (read: “${read}”)`)}>
+                        <BookUser size={13} aria-hidden />
+                      </span>
+                    )}
+                    {pick && (
+                      <span
+                        className="pdf-head-mark pick"
+                        title={L(`Δεν είναι βέβαιο: διάλεξε από τη λίστα του πεδίου (π.χ. «${m.best}»)`, `Not certain: pick from the field’s list (e.g. “${m.best}”)`)}
+                      >
+                        <CircleHelp size={13} aria-hidden />
+                      </span>
+                    )}
+                  </span>
+                  {m && m.suggestions.length > 0 && (
+                    <datalist id={`${headListId}-${t}`}>
+                      {m.suggestions.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          <div className="pdf-imp-row">
+            {snipping ? (
+              <span className="pdf-imp-hint">{L('Πηγαίνει στην παρτίδα της «Εισαγωγής».', 'Goes into the game of the “Import”.')}</span>
+            ) : (
+              <label title={L('Χωρίς αυτό, αλλάζουν μόνο τα πεδία που είναι κενά ή «?»', 'Without this, only the fields that are empty or “?” change')}>
+                <input type="checkbox" checked={headOverwrite} onChange={(e) => setHeadOverwrite(e.target.checked)} />
+                {L('Αντικατάσταση των συμπληρωμένων πεδίων', 'Replace fields already filled in')}
+              </label>
+            )}
+            <button type="button" className="kb-btn sm pdf-imp-close" onClick={() => setHead(null)}>
+              {L('Άκυρο', 'Cancel')}
+            </button>
+            <button type="button" className="kb-btn sm primary" onClick={applyHead}>
+              <Check size={14} />
+              {snipping ? L('Χρήση', 'Use') : L('Εφαρμογή', 'Apply')}
+            </button>
+          </div>
+        </>
+      )}
+      {headNote && <p className="pdf-imp-hint">{headNote}</p>}
+      <div className="pdf-imp-row pdf-head-names">
+        <BookUser size={14} aria-hidden />
+        <span className="pdf-imp-hint" title={namesPath || undefined}>
+          {!namesPath
+            ? L('Χωρίς λεξικό ονομάτων: τα ονόματα μένουν όπως διαβάστηκαν.', 'No name dictionary: names stay as they were read.')
+            : !names
+              ? L('Φόρτωση του λεξικού ονομάτων…', 'Loading the name dictionary…')
+              : names.error
+                ? L(`Λεξικό ονομάτων: ${names.name ?? ''} — ${names.error}`, `Name dictionary: ${names.name ?? ''} — ${names.error}`)
+                : L(`Λεξικό ονομάτων (${(names.players ?? 0).toLocaleString()} παίκτες): ${names.name}`, `Name dictionary (${(names.players ?? 0).toLocaleString()} players): ${names.name}`)}
+        </span>
+        <button
+          type="button"
+          className="kb-btn sm"
+          title={L(
+            'Ένα αρχείο κειμένου με ένα όνομα ανά γραμμή, «Επώνυμο, Όνομα» (π.χ. οι παίκτες μιας βάσης)· μένει στον υπολογιστή σου',
+            'A text file with one name per line, “Surname, Given name” (e.g. the players of a database); it stays on your computer',
+          )}
+          onClick={() => void chooseNames()}
+        >
+          {namesPath ? L('Αλλαγή…', 'Change…') : L('Επιλογή λίστας…', 'Choose list…')}
+        </button>
+        {namesPath && (
+          <button type="button" className="bw-tb ic" title={L('Χωρίς λεξικό ονομάτων', 'No name dictionary')} onClick={() => void chooseNames('')}>
+            <X size={14} />
+          </button>
+        )}
+      </div>
+    </>
+  );
+  /** Τα καρφιτσωμένα πεδία του βιβλίου (και ξεκαρφίτσωμα), στη μπάρα της «Κεφαλίδας» και του «Αποκόμματος». */
+  const pinsRow = () =>
+    Object.keys(pins).length > 0 && (
+      <div className="pdf-imp-row pdf-pins">
+        <Pin size={14} aria-hidden />
+        <span className="pdf-imp-hint">{L('Σε κάθε παρτίδα του βιβλίου:', 'In every game of the book:')}</span>
+        {PIN_TAGS.filter((t) => pins[t]).map((t) => (
+          <span key={t} className="pdf-snip-head">
+            <span className="pdf-snip-chip" title={pins[t]}>
+              {L(...HEAD_LABELS[t])}: {pins[t]}
+            </span>
+            <button
+              type="button"
+              className="pdf-snip-del"
+              title={L('Ξεκαρφίτσωμα', 'Unpin')}
+              aria-label={L(`Ξεκαρφίτσωμα: ${t}`, `Unpin: ${t}`)}
+              onClick={() => setPins({ ...pins, [t]: undefined })}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+      </div>
     );
   const diagrams = (!hidden.has(page) && found[page]) || [];
   const shownPick = pick && diagrams.includes(pick) ? pick : null;
@@ -1296,6 +1513,8 @@ export function PdfPanel({
               )}
               onClick={() => {
                 setHeading((h) => !h);
+                setHead(null);
+                setSnipHeadMode(false);
                 setCropping(false);
                 setSnipping(false);
                 setPick(null);
@@ -1315,6 +1534,8 @@ export function PdfPanel({
               )}
               onClick={() => {
                 setSnipping((s) => !s);
+                setHead(null);
+                setSnipHeadMode(false);
                 setCropping(false);
                 setHeading(false);
                 setPick(null);
@@ -1411,104 +1632,8 @@ export function PdfPanel({
                   <X size={16} />
                 </button>
               </div>
-              {head && (
-                <>
-                  <p className="pdf-head-read" title={L('Το κείμενο που διαβάστηκε', 'The text that was read')}>
-                    {head.lines.map((l, i) => (
-                      <span key={i} className={head.unused.includes(l) && l !== head.paired ? 'unused' : undefined}>
-                        {l}
-                      </span>
-                    ))}
-                  </p>
-                  <div className="pdf-head-grid">
-                    {HEADER_TAGS.map((t) => {
-                      const now = headers()[t];
-                      const m = (NAME_TAGS as readonly string[]).includes(t) ? head.names[t as NameTag] : undefined;
-                      const read = head.read[t] ?? '';
-                      const value = head.values[t] ?? '';
-                      // (σημάδι: διορθώθηκε από το λεξικό, ή το λεξικό έχει μόνο προτάσεις)
-                      const fixed = m?.auto && m.best === value && value !== read;
-                      const pick = m && !m.auto && m.suggestions.length > 0 && !m.suggestions.includes(value);
-                      return (
-                        <label key={t}>
-                          <span>{L(...HEAD_LABELS[t])}</span>
-                          <span className="pdf-head-field">
-                            <input
-                              value={value}
-                              list={m?.suggestions.length ? `${headListId}-${t}` : undefined}
-                              placeholder={now && !/^[?.\s]*$/.test(now) ? now : ''}
-                              title={now ? L(`Τώρα: ${now}`, `Now: ${now}`) : undefined}
-                              onChange={(e) => setHead({ ...head, values: { ...head.values, [t]: e.target.value } })}
-                            />
-                            {fixed && (
-                              <span className="pdf-head-mark fixed" title={L(`Από το λεξικό ονομάτων (διαβάστηκε: «${read}»)`, `From the name dictionary (read: “${read}”)`)}>
-                                <BookUser size={13} aria-hidden />
-                              </span>
-                            )}
-                            {pick && (
-                              <span
-                                className="pdf-head-mark pick"
-                                title={L(`Δεν είναι βέβαιο: διάλεξε από τη λίστα του πεδίου (π.χ. «${m.best}»)`, `Not certain: pick from the field’s list (e.g. “${m.best}”)`)}
-                              >
-                                <CircleHelp size={13} aria-hidden />
-                              </span>
-                            )}
-                          </span>
-                          {m && m.suggestions.length > 0 && (
-                            <datalist id={`${headListId}-${t}`}>
-                              {m.suggestions.map((s) => (
-                                <option key={s} value={s} />
-                              ))}
-                            </datalist>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <div className="pdf-imp-row">
-                    <label title={L('Χωρίς αυτό, αλλάζουν μόνο τα πεδία που είναι κενά ή «?»', 'Without this, only the fields that are empty or “?” change')}>
-                      <input type="checkbox" checked={headOverwrite} onChange={(e) => setHeadOverwrite(e.target.checked)} />
-                      {L('Αντικατάσταση των συμπληρωμένων πεδίων', 'Replace fields already filled in')}
-                    </label>
-                    <button type="button" className="kb-btn sm pdf-imp-close" onClick={() => setHead(null)}>
-                      {L('Άκυρο', 'Cancel')}
-                    </button>
-                    <button type="button" className="kb-btn sm primary" onClick={applyHead}>
-                      <Check size={14} />
-                      {L('Εφαρμογή', 'Apply')}
-                    </button>
-                  </div>
-                </>
-              )}
-              {headNote && <p className="pdf-imp-hint">{headNote}</p>}
-              <div className="pdf-imp-row pdf-head-names">
-                <BookUser size={14} aria-hidden />
-                <span className="pdf-imp-hint" title={namesPath || undefined}>
-                  {!namesPath
-                    ? L('Χωρίς λεξικό ονομάτων: τα ονόματα μένουν όπως διαβάστηκαν.', 'No name dictionary: names stay as they were read.')
-                    : !names
-                      ? L('Φόρτωση του λεξικού ονομάτων…', 'Loading the name dictionary…')
-                      : names.error
-                        ? L(`Λεξικό ονομάτων: ${names.name ?? ''} — ${names.error}`, `Name dictionary: ${names.name ?? ''} — ${names.error}`)
-                        : L(`Λεξικό ονομάτων (${(names.players ?? 0).toLocaleString()} παίκτες): ${names.name}`, `Name dictionary (${(names.players ?? 0).toLocaleString()} players): ${names.name}`)}
-                </span>
-                <button
-                  type="button"
-                  className="kb-btn sm"
-                  title={L(
-                    'Ένα αρχείο κειμένου με ένα όνομα ανά γραμμή, «Επώνυμο, Όνομα» (π.χ. οι παίκτες μιας βάσης)· μένει στον υπολογιστή σου',
-                    'A text file with one name per line, “Surname, Given name” (e.g. the players of a database); it stays on your computer',
-                  )}
-                  onClick={() => void chooseNames()}
-                >
-                  {namesPath ? L('Αλλαγή…', 'Change…') : L('Επιλογή λίστας…', 'Choose list…')}
-                </button>
-                {namesPath && (
-                  <button type="button" className="bw-tb ic" title={L('Χωρίς λεξικό ονομάτων', 'No name dictionary')} onClick={() => void chooseNames('')}>
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
+              {headBody()}
+              {pinsRow()}
             </div>
           )}
           {snipping && (
@@ -1521,6 +1646,41 @@ export function PdfPanel({
               }}
             >
               <div className="pdf-imp-row">
+                <button
+                  type="button"
+                  className={`bw-tb${snipHeadMode ? ' on' : ''}`}
+                  aria-pressed={snipHeadMode}
+                  disabled={Boolean(snipRun)}
+                  title={L(
+                    'Κεφαλίδα: το επόμενο ορθογώνιο είναι οι παίκτες, ο τόπος και η χρονιά της παρτίδας, για την «Εισαγωγή»',
+                    'Header: the next rectangle is the players, place and year of the game, for the “Import”',
+                  )}
+                  onClick={() => {
+                    setSnipHeadMode((m) => !m);
+                    setHead(null);
+                    setHeadNote('');
+                  }}
+                >
+                  <Tag size={14} />
+                  <span>{L('Κεφαλίδα', 'Header')}</span>
+                </button>
+                {snipHead && (
+                  <span className="pdf-snip-head">
+                    <span className="pdf-snip-chip" title={Object.entries(snipHead).map(([k, v]) => `${k}: ${v}`).join('\n')}>
+                      <Tag size={12} aria-hidden /> {[snipHead.White, snipHead.Black].filter(Boolean).join(' – ') || L('Κεφαλίδα', 'Header')}
+                    </span>
+                    <button
+                      type="button"
+                      className="pdf-snip-del"
+                      title={L('Αφαίρεση της κεφαλίδας', 'Remove the header')}
+                      aria-label={L('Αφαίρεση της κεφαλίδας', 'Remove the header')}
+                      disabled={Boolean(snipRun)}
+                      onClick={() => setSnipHead(null)}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                )}
                 {snips.length ? (
                   <ol className="pdf-snip-list" aria-label={L('Αποκόμματα', 'Snips')}>
                     {snips.map((s, i) => (
@@ -1542,13 +1702,18 @@ export function PdfPanel({
                     ))}
                   </ol>
                 ) : (
-                  <span className="pdf-imp-hint">{L('Σύρε ένα ορθογώνιο γύρω από το κείμενο που θέλεις.', 'Drag a rectangle around the text you want.')}</span>
+                  <span className="pdf-imp-hint">
+                    {snipHeadMode
+                      ? L('Σύρε ένα ορθογώνιο γύρω από τους παίκτες, τον τόπο και τη χρονιά.', 'Drag a rectangle around the players, place and year.')
+                      : L('Σύρε ένα ορθογώνιο γύρω από το κείμενο που θέλεις.', 'Drag a rectangle around the text you want.')}
+                  </span>
                 )}
-                {snipBusy && <span className="spinner" role="status" aria-label={L('Ετοιμάζεται το απόκομμα…', 'Preparing the snip…')} />}
+                {(snipBusy || headBusy) && <span className="spinner" role="status" aria-label={headBusy ? L('Ανάγνωση της εικόνας…', 'Reading the image…') : L('Ετοιμάζεται το απόκομμα…', 'Preparing the snip…')} />}
                 <button type="button" className="bw-tb ic pdf-imp-close" title={L('Κλείσιμο (Esc)', 'Close (Esc)')} onClick={() => setSnipping(false)}>
                   <X size={16} />
                 </button>
               </div>
+              {(snipHeadMode || head) && headBody()}
               <div className="pdf-imp-row">
                 <div
                   className="pdf-start-mode"
@@ -1596,7 +1761,15 @@ export function PdfPanel({
                       <FileInput aria-hidden />
                       {L('Εισαγωγή', 'Import')}
                     </button>
-                    <button type="button" className="kb-btn sm" disabled={!snips.length} onClick={() => setSnips([])}>
+                    <button
+                      type="button"
+                      className="kb-btn sm"
+                      disabled={!snips.length && !snipHead}
+                      onClick={() => {
+                        setSnips([]);
+                        setSnipHead(null);
+                      }}
+                    >
                       {L('Καθαρισμός', 'Clear')}
                     </button>
                   </>
@@ -1614,6 +1787,7 @@ export function PdfPanel({
                   L(`Με τη σειρά της παρτίδας · και η συνέχεια στην επόμενη σελίδα · ως ${MAX_SNIPS}`, `In the order of the game · also the continuation on the next page · up to ${MAX_SNIPS}`)
                 )}
               </p>
+              {pinsRow()}
               {gamesFrom === 'snip' && gameList(L('Παρτίδες από τα αποκόμματα', 'Games from the snips'))}
             </div>
           )}
@@ -1654,7 +1828,7 @@ export function PdfPanel({
                     if (e.target === e.currentTarget) setPick(null);
                     return;
                   }
-                  if (cropping ? scanning : snipping ? snipBusy || snips.length >= MAX_SNIPS : headBusy) return;
+                  if (cropping ? scanning : snipping && !snipHeadMode ? snipBusy || snips.length >= MAX_SNIPS : headBusy) return;
                   e.preventDefault();
                   e.currentTarget.setPointerCapture(e.pointerId);
                   const p = at(e);
@@ -1671,7 +1845,7 @@ export function PdfPanel({
                   setRect(null);
                   // (όχι ένα απλό κλικ: τουλάχιστον ~24 pixel σε κάθε πλευρά)
                   const r = e.currentTarget.getBoundingClientRect();
-                  if (a.w * r.width >= 24 && a.h * r.height >= 24) void (heading ? readHead(a) : snipping ? addSnip(a) : scan(a));
+                  if (a.w * r.width >= 24 && a.h * r.height >= 24) void (heading || (snipping && snipHeadMode) ? readHead(a) : snipping ? addSnip(a) : scan(a));
                 }}
               >
                 {snipping &&

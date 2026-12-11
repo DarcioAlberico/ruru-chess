@@ -3,9 +3,11 @@
  * / «Netherlands (9) 1940») γίνεται επικεφαλίδες PGN: White, Black, Elo, Event, Site, Date, Round, Result, ECO,
  * Annotator. Γραμμή-γραμμή: ετικέτες PGN («[White "…"]»), πεδία με όνομα («White: …», «Brancas: …»), ζευγάρι παικτών
  * με παύλα, «vs» ή «■» (και με τόπο και χρονιά μετά από κόμμα), δύο ονόματα σε δύο γραμμές, γραμμή με τόπο / τουρνουά /
- * γύρο / ημερομηνία. Ό,τι δεν διαβάζεται μένει στο `unused`, για να το δει ο χρήστης. Χωρίς εξαρτήσεις: τρέχει και στο
+ * γύρο / ημερομηνία. Ό,τι δεν διαβάζεται μένει στο `unused`, για να το δει ο χρήστης. Μόνο με το pgn.ts: τρέχει και στο
  * παράθυρο.
  */
+
+import { parseHeaderBlock, writeHeaders } from './pgn.ts';
 
 export type HeaderTag = 'White' | 'Black' | 'WhiteElo' | 'BlackElo' | 'Event' | 'Site' | 'Date' | 'Round' | 'Result' | 'ECO' | 'Annotator';
 
@@ -391,9 +393,20 @@ export function textLines(pieces: readonly TextPiece[]): string[] {
 /**
  * Οι επικεφαλίδες της παρτίδας με όσες διαβάστηκαν: μόνο στα κενά πεδία (ή «?», «????.??.??»), εκτός αν `overwrite`.
  */
-export function mergeHeaders(current: Record<string, string>, read: Partial<Record<HeaderTag, string>>, overwrite: boolean): Record<string, string> {
+export function mergeHeaders(current: Record<string, string>, read: Partial<Record<string, string>>, overwrite: boolean): Record<string, string> {
   const empty = (v: string | undefined) => !v || /^[?.\s]*$/.test(v);
   const out = { ...current };
   for (const [k, v] of Object.entries(read)) if (v && (overwrite || empty(out[k]))) out[k] = v;
   return out;
+}
+
+/**
+ * Οι επικεφαλίδες `read` μέσα σε ένα PGN (για τις παρτίδες του «Αποκόμματος»): στα κενά ή «?», ή παντού με `overwrite`.
+ * Οι κινήσεις μένουν όπως είναι.
+ */
+export function pgnWithHeaders(pgn: string, read: Partial<Record<string, string>>, overwrite: boolean): string {
+  const { headers, bodyStart } = parseHeaderBlock(pgn);
+  const values = Object.fromEntries(Object.entries(read).filter((e): e is [string, string] => Boolean(e[1]?.trim())));
+  if (!Object.keys(values).length) return pgn;
+  return `${writeHeaders(mergeHeaders(headers, values, overwrite))}\n\n${pgn.slice(bodyStart).replace(/^\s+/, '')}`;
 }

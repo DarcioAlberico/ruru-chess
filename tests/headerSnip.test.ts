@@ -1,6 +1,6 @@
 /** «Κεφαλίδα» της προβολής PDF: το κείμενο πάνω από μια παρτίδα του βιβλίου γίνεται επικεφαλίδες PGN. */
 import { describe, expect, it } from 'vitest';
-import { mergeHeaders, playerName, readDate, readHeaderText, readPlace, textLines } from '../src/core/headerSnip.ts';
+import { mergeHeaders, pgnWithHeaders, playerName, readDate, readHeaderText, readPlace, textLines } from '../src/core/headerSnip.ts';
 
 describe('Κεφαλίδα από απόκομμα', () => {
   it('παίκτες με παύλα και τόπος με γύρο και χρονιά σε δύο γραμμές', () => {
@@ -118,5 +118,22 @@ describe('Κεφαλίδα από απόκομμα', () => {
       Result: '*',
     });
     expect(mergeHeaders(cur, { Black: 'Keres, Paul' }, true).Black).toBe('Keres, Paul');
+  });
+});
+
+describe('Επικεφαλίδες μέσα σε PGN', () => {
+  const pgn = '[Event "Book · p. 88"]\n[Site "?"]\n[Date "????.??.??"]\n[Round "?"]\n[White "?"]\n[Black "?"]\n[Result "*"]\n\n1. e4 e5 {a "quote"} *';
+  it('στα κενά, οι κινήσεις όπως ήταν', () => {
+    const out = pgnWithHeaders(pgn, { White: 'Euwe, Max', Black: 'Keres, Paul', Event: 'Other', Site: '' }, false);
+    expect(out).toContain('[White "Euwe, Max"]');
+    expect(out).toContain('[Black "Keres, Paul"]');
+    expect(out).toContain('[Event "Book · p. 88"]');
+    expect(out).toContain('[Site "?"]');
+    expect(out.endsWith('\n\n1. e4 e5 {a "quote"} *')).toBe(true);
+  });
+  it('παντού με overwrite· χωρίς τιμές, το ίδιο PGN', () => {
+    expect(pgnWithHeaders(pgn, { Event: 'Olympiad "1939"' }, true)).toContain('[Event "Olympiad \\"1939\\""]');
+    expect(pgnWithHeaders(pgn, { Event: ' ' }, true)).toBe(pgn);
+    expect(pgnWithHeaders('1. d4 *', { White: 'A' }, false)).toBe('[Event "?"]\n[Site "?"]\n[Date "????.??.??"]\n[Round "?"]\n[White "A"]\n[Black "?"]\n[Result "*"]\n\n1. d4 *');
   });
 });
