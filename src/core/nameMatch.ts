@@ -5,6 +5,8 @@
  * («Kcres» → «Keres», «Kasparnv» → «Kasparov»). Χωρίς εξαρτήσεις και χωρίς αρχεία: ο server διαβάζει τη λίστα.
  */
 
+import { playerName } from './headerSnip.ts';
+
 /** Ένας παίκτης του λεξικού: πόσες φορές βρέθηκε στη λίστα (όλες οι γραφές του μαζί). */
 export interface NamePerson {
   display: string;
@@ -257,4 +259,24 @@ export function matchName(index: NameIndex, query: string): NameMatch {
   // (οι προτάσεις: όσες δεν είναι πολύ χειρότερες από την καλύτερη)
   const close = ranked.filter((s) => s.score <= best.score + 1.5);
   return { query, best: best.display, auto, suggestions: close.slice(0, 8).map((s) => s.display) };
+}
+
+/**
+ * Μια γραμμή με δύο παίκτες χωρίς το διαχωριστικό τους («Max Euwe Paul Keres»: το OCR έχασε την παύλα). Δοκιμάζεται κάθε
+ * σημείο κοπής· γίνεται δεκτό μόνο όταν και τα δύο μισά είναι σίγουρα («auto») στο λεξικό, και κρατιέται το πιο κοντινό.
+ */
+export function splitPair(index: NameIndex, line: string): { white: NameMatch; black: NameMatch } | null {
+  const words = line.replace(/\s+/g, ' ').trim().split(' ');
+  if (words.length < 2 || words.length > 8 || /\d/.test(line)) return null;
+  let best: { white: NameMatch; black: NameMatch; score: number } | null = null;
+  for (let k = 1; k < words.length; k++) {
+    const white = matchName(index, playerName(words.slice(0, k).join(' ')));
+    if (!white.auto) continue;
+    const black = matchName(index, playerName(words.slice(k).join(' ')));
+    if (!black.auto) continue;
+    // (προτιμάται η κοπή όπου τα μισά διαβάστηκαν πιο κοντά στο λεξικό, δηλαδή με λιγότερες διορθώσεις)
+    const score = Number(white.best !== white.query) + Number(black.best !== black.query);
+    if (!best || score < best.score) best = { white, black, score };
+  }
+  return best && { white: best.white, black: best.black };
 }

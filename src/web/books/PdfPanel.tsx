@@ -95,6 +95,10 @@ interface HeadForm {
   read: Partial<Record<HeaderTag, string>>;
   values: Partial<Record<HeaderTag, string>>;
   names: Partial<Record<NameTag, NameMatch>>;
+  /** η γραμμή που το λεξικό χώρισε σε δύο παίκτες (χωρίς διαχωριστικό ανάμεσά τους) */
+  paired?: string;
+  /** διαβάστηκε από την εικόνα (σκαναρισμένη σελίδα): ποιος αναγνώστης */
+  ocr?: 'ppocr' | 'system';
 }
 
 /** «Απόκομμα»: τα περισσότερα αποκόμματα σε μία εισαγωγή (server: MAX_SNIPS) */
@@ -324,6 +328,8 @@ export function PdfPanel({
   const headListId = useId();
   const [headOverwrite, setHeadOverwrite] = useState(false);
   const [headNote, setHeadNote] = useState('');
+  /** «Κεφαλίδα»: η ανάγνωση της εικόνας (OCR) τρέχει */
+  const [headBusy, setHeadBusy] = useState(false);
   /** «Απόκομμα»: η μπάρα του ανοιχτή (και το σύρσιμο ορθογωνίων), η ουρά, η εικόνα που ετοιμάζεται, η εισαγωγή που τρέχει */
   const [snipping, setSnipping] = useState(false);
   const [snips, setSnips] = useState<Snip[]>([]);
@@ -762,8 +768,13 @@ export function PdfPanel({
    */
   const withNames = async (form: HeadForm): Promise<HeadForm> => {
     const tags = NAME_TAGS.filter((t) => form.read[t]?.trim());
-    if (!tags.length || !namesPath) return { ...form, values: { ...form.read }, names: {} };
-    const r = await api.post<{ matches: NameMatch[] }>('/api/names/match', { names: tags.map((t) => form.read[t]) });
+    // χωρίς παίκτες: ίσως μια γραμμή τους έχει χωρίς διαχωριστικό («Max Euwe Paul Keres»: το OCR έχασε την παύλα)
+    const pairs = form.read.White || form.read.Black ? [] : form.unused.slice(0, 4);
+    if ((!tags.length && !pairs.length) || !namesPath) return { ...form, values: { ...form.read }, names: {}, paired: undefined };
+    const r = await api.post<{ matches: NameMatch[]; pairs?: Array<{ white: NameMatch; black: NameMatch } | null> }>('/api/names/match', {
+      names: tags.map((t) => form.read[t]),
+      pairs,
+    });
     const values = { ...form.read };
     const found: Partial<Record<NameTag, NameMatch>> = {};
     tags.forEach((t, i) => {
@@ -772,7 +783,12 @@ export function PdfPanel({
       found[t] = m;
       if (m.auto && m.best) values[t] = m.best;
     });
-    return { ...form, values, names: found };
+    const i = (r.pairs ?? []).findIndex(Boolean);
+    const pair = r.pairs?.[i];
+    if (!pair) return { ...form, values, names: found, paired: undefined };
+    values.White = pair.white.best;
+    values.Black = pair.black.best;
+    return { ...form, values, names: { ...found, White: pair.white, Black: pair.black }, paired: pairs[i] };
   };
 
   /** «Λεξικό ονομάτων»: ένα αρχείο κειμένου του χρήστη («Επώνυμο, Όνομα» ανά γραμμή)· κενό: χωρίς λεξικό. */
@@ -789,24 +805,35 @@ export function PdfPanel({
 
   /** «Κεφαλίδα»: οι επικεφαλίδες από το κείμενο του PDF μέσα στην περιοχή `area` της σελίδας που φαίνεται. */
   const readHead = async (area: Diagram['box']) => {
-    if (!doc) return;
+    if (!doc || headBusy) return;
     const d = doc;
+    const n = page;
     setHeadNote('');
     try {
-      const lines = await linesIn(d, page, area);
+      let lines = await linesIn(d, n, area);
+      let ocr: HeadForm['ocr'];
       if (docRef.current !== d) return;
       if (!lines.length) {
-        setHead(null);
-        setHeadNote(
-          L(
-            'Δεν υπάρχει κείμενο του PDF εκεί (σκαναρισμένο βιβλίο;): η κεφαλίδα διαβάζεται προς το παρόν μόνο από ψηφιακά PDF.',
-            'There is no PDF text there (a scanned book?): for now the header is read only from digital PDFs.',
-          ),
-        );
-        return;
+        // σκαναρισμένη σελίδα (χωρίς κείμενο του PDF εκεί): η εικόνα του ορθογωνίου με OCR στον server
+        setHeadBusy(true);
+        try {
+          const { canvas: full } = await renderPage(d, n, SNIP_W, 4.5);
+          const png = await pngBase64(cropTo(full, area));
+          const r = await api.post<{ lines: string[]; engine: 'ppocr' | 'system' }>('/api/book/header-ocr', { png });
+          lines = r.lines;
+          ocr = r.engine;
+        } finally {
+          setHeadBusy(false);
+        }
+        if (docRef.current !== d) return;
+        if (!lines.length) {
+          setHead(null);
+          setHeadNote(L('Δεν διαβάστηκε κείμενο στο ορθογώνιο: σύρε ένα λίγο μεγαλύτερο γύρω από τα ονόματα.', 'No text was read in the rectangle: drag a slightly larger one around the names.'));
+          return;
+        }
       }
       const r = readHeaderText(lines);
-      const form: HeadForm = { lines, unused: r.unused, read: r.headers, values: { ...r.headers }, names: {} };
+      const form: HeadForm = { lines, unused: r.unused, read: r.headers, values: { ...r.headers }, names: {}, ocr };
       let named = form;
       try {
         named = await withNames(form);
@@ -1371,10 +1398,15 @@ export function PdfPanel({
             >
               <div className="pdf-imp-row">
                 <span className="pdf-imp-hint">
-                  {head
-                    ? L('Έλεγξε τα πεδία και πάτησε «Εφαρμογή» (ή σύρε άλλο ορθογώνιο).', 'Check the fields and press “Apply” (or drag another rectangle).')
-                    : L('Σύρε ένα ορθογώνιο γύρω από τους παίκτες, τον τόπο και τη χρονιά.', 'Drag a rectangle around the players, place and year.')}
+                  {headBusy
+                    ? L('Ανάγνωση της εικόνας (OCR)…', 'Reading the image (OCR)…')
+                    : head?.ocr
+                      ? L('Διαβάστηκε από την εικόνα (OCR): έλεγξε τα πεδία και πάτησε «Εφαρμογή».', 'Read from the image (OCR): check the fields and press “Apply”.')
+                      : head
+                        ? L('Έλεγξε τα πεδία και πάτησε «Εφαρμογή» (ή σύρε άλλο ορθογώνιο).', 'Check the fields and press “Apply” (or drag another rectangle).')
+                        : L('Σύρε ένα ορθογώνιο γύρω από τους παίκτες, τον τόπο και τη χρονιά.', 'Drag a rectangle around the players, place and year.')}
                 </span>
+                {headBusy && <span className="spinner" role="status" aria-label={L('Ανάγνωση της εικόνας…', 'Reading the image…')} />}
                 <button type="button" className="bw-tb ic pdf-imp-close" title={L('Κλείσιμο (Esc)', 'Close (Esc)')} onClick={() => setHeading(false)}>
                   <X size={16} />
                 </button>
@@ -1383,7 +1415,7 @@ export function PdfPanel({
                 <>
                   <p className="pdf-head-read" title={L('Το κείμενο που διαβάστηκε', 'The text that was read')}>
                     {head.lines.map((l, i) => (
-                      <span key={i} className={head.unused.includes(l) ? 'unused' : undefined}>
+                      <span key={i} className={head.unused.includes(l) && l !== head.paired ? 'unused' : undefined}>
                         {l}
                       </span>
                     ))}
@@ -1622,7 +1654,7 @@ export function PdfPanel({
                     if (e.target === e.currentTarget) setPick(null);
                     return;
                   }
-                  if (cropping ? scanning : snipping && (snipBusy || snips.length >= MAX_SNIPS)) return;
+                  if (cropping ? scanning : snipping ? snipBusy || snips.length >= MAX_SNIPS : headBusy) return;
                   e.preventDefault();
                   e.currentTarget.setPointerCapture(e.pointerId);
                   const p = at(e);

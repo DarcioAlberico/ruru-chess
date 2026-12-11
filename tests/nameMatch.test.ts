@@ -1,6 +1,6 @@
 /** Λεξικό ονομάτων της «Κεφαλίδας»: ευρετήριο από λίστα «Επώνυμο, Όνομα» και αντιστοίχιση ονομάτων που διαβάστηκαν. */
 import { describe, expect, it } from 'vitest';
-import { buildNameIndex, editDistance, matchName, nameKey, parseNameLine } from '../src/core/nameMatch.ts';
+import { buildNameIndex, editDistance, matchName, nameKey, parseNameLine, splitPair } from '../src/core/nameMatch.ts';
 
 const LIST = [
   '﻿Euwe, Max',
@@ -82,5 +82,23 @@ describe('Λεξικό ονομάτων', () => {
   it('χωρίς αντιστοιχία', () => {
     expect(m('Zzyzx, Q.')).toEqual({ query: 'Zzyzx, Q.', best: '', auto: false, suggestions: [] });
     expect(m('NN').best).toBe('');
+  });
+});
+
+describe('Δύο παίκτες χωρίς διαχωριστικό', () => {
+  it('το λεξικό βρίσκει πού κόβεται η γραμμή', () => {
+    const r = splitPair(index, 'Max Euwe Paul Keres');
+    expect([r?.white.best, r?.black.best]).toEqual(['Euwe, Max', 'Keres, Paul']);
+    const ocr = splitPair(index, 'M. Euvve Paul Kcres');
+    expect([ocr?.white.best, ocr?.black.best]).toEqual(['Euwe, Max', 'Keres, Paul']);
+    const back = splitPair(index, 'Paul Keres Judit Polgar');
+    expect([back?.white.best, back?.black.best]).toEqual(['Keres, Paul', 'Polgar, Judit']);
+  });
+
+  it('χωρίς σίγουρους και τους δύο παίκτες, τίποτα', () => {
+    expect(splitPair(index, 'Max Euwe Garry Smith')).toBeNull();
+    expect(splitPair(index, 'Euwe Keres')).toBeNull();
+    expect(splitPair(index, 'Netherlands (9) 1940')).toBeNull();
+    expect(splitPair(index, 'A Remarkable sacrifice')).toBeNull();
   });
 });

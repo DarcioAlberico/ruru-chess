@@ -31,7 +31,7 @@ import { tiebreakOrder, tiebreaks } from '../core/tiebreak.ts';
 import { computeFills, planRenames, type Fills, type ImproveOptions, type RenamePlan } from './improve.ts';
 import { HOST_CAPS, askHostScreenSnip, hasHostCap, normalizeZoomFactor, openAppWindow, resolveHostReply, resolveHostSnipReply, setHostZoom, setWindowDelegate, showItem, type HostCap } from './window.ts';
 import { fileDialog, listFolder, revealCommand } from './fileDialog.ts';
-import { matchNames, namesStatus } from './names.ts';
+import { matchNames, namesStatus, splitPairs } from './names.ts';
 import { spawnDetached } from './desktop.ts';
 import { VERSION } from './about.ts';
 import { browserStatus, markAsked, maximizeOnOpen } from './browser.ts';
@@ -1529,8 +1529,13 @@ export function registerApi(r: Router, lib: Library, analysis: AnalysisManager):
     const list: unknown = req.body?.names;
     if (!Array.isArray(list) || list.length > 12) throw new HttpError(400, 'Ως 12 ονόματα κάθε φορά');
     const names = list.map((n) => String(n ?? '').slice(0, 120));
+    // (γραμμές χωρίς τους παίκτες ξεχωριστά: ίσως δύο παίκτες χωρίς διαχωριστικό)
+    const more: unknown = req.body?.pairs ?? [];
+    if (!Array.isArray(more) || more.length > 4) throw new HttpError(400, 'Ως 4 γραμμές κάθε φορά');
+    const pairs = more.map((n) => String(n ?? '').slice(0, 120));
     try {
-      return { matches: matchNames(String(lib.settings.namesPath ?? ''), names) };
+      const file = String(lib.settings.namesPath ?? '');
+      return { matches: matchNames(file, names), pairs: splitPairs(file, pairs) };
     } catch (e) {
       throw new HttpError(400, `Το λεξικό ονομάτων δεν διαβάζεται: ${(e as Error).message}`);
     }

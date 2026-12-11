@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildNameIndex, matchName, type NameIndex, type NameMatch } from '../core/nameMatch.ts';
+import { buildNameIndex, matchName, splitPair, type NameIndex, type NameMatch } from '../core/nameMatch.ts';
 
 /** το μεγαλύτερο αρχείο λεξικού που διαβάζεται */
 const MAX_NAMES_FILE = 64 * 1024 * 1024;
@@ -60,4 +60,11 @@ export function matchNames(file: string, names: readonly string[]): NameMatch[] 
   if (!file) return [];
   const index = namesIndex(file);
   return names.map((n) => matchName(index, n));
+}
+
+/** Γραμμές με δύο παίκτες χωρίς διαχωριστικό (nameMatch.ts: `splitPair`), με το λεξικό του αρχείου `file`. */
+export function splitPairs(file: string, lines: readonly string[]): ReturnType<typeof splitPair>[] {
+  if (!file) return [];
+  const index = namesIndex(file);
+  return lines.map((l) => splitPair(index, l));
 }
