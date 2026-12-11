@@ -627,3 +627,43 @@
   padding: 0 6px;
   font-size: var(--fs-sm);
 }
+
+/* «Κεφαλίδα»: το πεδίο με το σημάδι του λεξικού ονομάτων, και η γραμμή του λεξικού */
+.pdf-head-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.pdf-head-field input {
+  flex: 1;
+}
+
+.pdf-head-mark {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+
+.pdf-head-mark.fixed {
+  color: var(--accent);
+}
+
+.pdf-head-mark.pick {
+  color: var(--warn);
+}
+
+.pdf-head-names {
+  color: var(--text-2);
+}
+
+.pdf-head-names .pdf-imp-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

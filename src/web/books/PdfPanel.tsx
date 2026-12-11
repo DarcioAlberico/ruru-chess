@@ -20,11 +20,12 @@
  * «Αποθήκευση & Νέα» γράφει την παρτίδα της σκακιέρας εκεί και καθαρίζει τη σκακιέρα· τα ◀ ▶ φέρνουν στη σκακιέρα τις
  * εγγραφές της βάσης (σειρά αποθήκευσης)· «Αποθήκευση όλων» γράφει τα διαγράμματα της σελίδας ως ξεχωριστές θέσεις.
  */
-import { useEffect, useRef, useState } from 'react';
-import { Bookmark, Check, ChevronLeft, ChevronRight, Crop, Database, FileInput, FileText, FolderOpen, Grid3x3, MoveHorizontal, Pencil, Save, SaveAll, ScanSearch, Scissors, Tag, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { BookUser, Bookmark, Check, ChevronLeft, ChevronRight, CircleHelp, Crop, Database, FileInput, FileText, FolderOpen, Grid3x3, MoveHorizontal, Pencil, Save, SaveAll, ScanSearch, Scissors, Tag, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { ApiError, api, onServerEvent, pickFiles, type DbInfo } from '../api.ts';
 import { HEADER_TAGS, mergeHeaders, readHeaderText, textLines, type HeaderTag, type TextPiece } from '../../core/headerSnip.ts';
+import type { NameMatch } from '../../core/nameMatch.ts';
 import { L } from '../i18n.ts';
 import { reportError, useApp } from '../store.ts';
 import { openPdf } from './pdfjs.ts';
@@ -80,6 +81,21 @@ const HEAD_LABELS: Record<HeaderTag, [string, string]> = {
   ECO: ['ECO', 'ECO'],
   Annotator: ['Σχολιαστής', 'Annotator'],
 };
+
+/** «Κεφαλίδα»: τα πεδία με ονόματα παικτών, που ψάχνονται στο λεξικό ονομάτων */
+const NAME_TAGS = ['White', 'Black', 'Annotator'] as const;
+type NameTag = (typeof NAME_TAGS)[number];
+/** η κατάσταση του λεξικού ονομάτων (GET /api/names) */
+type NamesStatus = { configured: boolean; name?: string; players?: number; error?: string };
+/** «Κεφαλίδα»: όσα διαβάστηκαν, τα πεδία της φόρμας και οι αντιστοιχίες του λεξικού ανά όνομα */
+interface HeadForm {
+  lines: string[];
+  unused: string[];
+  /** τα πεδία όπως διαβάστηκαν (πριν από το λεξικό) */
+  read: Partial<Record<HeaderTag, string>>;
+  values: Partial<Record<HeaderTag, string>>;
+  names: Partial<Record<NameTag, NameMatch>>;
+}
 
 /** «Απόκομμα»: τα περισσότερα αποκόμματα σε μία εισαγωγή (server: MAX_SNIPS) */
 const MAX_SNIPS = 8;
@@ -301,7 +317,11 @@ export function PdfPanel({
   const [impNote, setImpNote] = useState('');
   /** «Κεφαλίδα»: το σύρσιμο ορθογωνίου ανοιχτό, οι γραμμές που διαβάστηκαν και τα πεδία της φόρμας */
   const [heading, setHeading] = useState(false);
-  const [head, setHead] = useState<{ lines: string[]; unused: string[]; values: Partial<Record<HeaderTag, string>> } | null>(null);
+  const [head, setHead] = useState<HeadForm | null>(null);
+  const [names, setNames] = useState<NamesStatus | null>(null);
+  const namesPath = useApp((s) => s.settings?.namesPath ?? '');
+  const saveSettings = useApp((s) => s.saveSettings);
+  const headListId = useId();
   const [headOverwrite, setHeadOverwrite] = useState(false);
   const [headNote, setHeadNote] = useState('');
   /** «Απόκομμα»: η μπάρα του ανοιχτή (και το σύρσιμο ορθογωνίων), η ουρά, η εικόνα που ετοιμάζεται, η εισαγωγή που τρέχει */
@@ -722,6 +742,51 @@ export function PdfPanel({
     if (sid.current) void api.post(`/api/book/pdf-session/${sid.current}/cancel`).catch(() => {});
   };
 
+  // «Κεφαλίδα»: η κατάσταση του λεξικού ονομάτων (ο server το φορτώνει τώρα, για να είναι έτοιμο στο πρώτο ορθογώνιο)
+  useEffect(() => {
+    if (!heading) return;
+    let alive = true;
+    setNames(null);
+    api
+      .get<NamesStatus>('/api/names')
+      .then((st) => alive && setNames(st))
+      .catch(() => alive && setNames({ configured: Boolean(namesPath), error: L('Το λεξικό δεν διαβάστηκε', 'The dictionary could not be read') }));
+    return () => {
+      alive = false;
+    };
+  }, [heading, namesPath]);
+
+  /**
+   * Τα ονόματα των πεδίων στο λεξικό: όπου η αντιστοιχία είναι ασφαλής, το πεδίο παίρνει τη μορφή του λεξικού· οι
+   * προτάσεις γίνονται λίστα του πεδίου.
+   */
+  const withNames = async (form: HeadForm): Promise<HeadForm> => {
+    const tags = NAME_TAGS.filter((t) => form.read[t]?.trim());
+    if (!tags.length || !namesPath) return { ...form, values: { ...form.read }, names: {} };
+    const r = await api.post<{ matches: NameMatch[] }>('/api/names/match', { names: tags.map((t) => form.read[t]) });
+    const values = { ...form.read };
+    const found: Partial<Record<NameTag, NameMatch>> = {};
+    tags.forEach((t, i) => {
+      const m = r.matches[i];
+      if (!m) return;
+      found[t] = m;
+      if (m.auto && m.best) values[t] = m.best;
+    });
+    return { ...form, values, names: found };
+  };
+
+  /** «Λεξικό ονομάτων»: ένα αρχείο κειμένου του χρήστη («Επώνυμο, Όνομα» ανά γραμμή)· κενό: χωρίς λεξικό. */
+  const chooseNames = async (file?: string) => {
+    const p = file ?? (await pickFiles('text').catch(() => []))[0];
+    if (p === undefined) return;
+    try {
+      await saveSettings({ namesPath: p });
+      if (head) setHead(p ? await withNames({ ...head, values: { ...head.read } }) : { ...head, values: { ...head.read }, names: {} });
+    } catch (e) {
+      setHeadNote(L(`Το λεξικό ονομάτων δεν διαβάστηκε: ${(e as Error).message}`, `The name dictionary could not be read: ${(e as Error).message}`));
+    }
+  };
+
   /** «Κεφαλίδα»: οι επικεφαλίδες από το κείμενο του PDF μέσα στην περιοχή `area` της σελίδας που φαίνεται. */
   const readHead = async (area: Diagram['box']) => {
     if (!doc) return;
@@ -741,7 +806,15 @@ export function PdfPanel({
         return;
       }
       const r = readHeaderText(lines);
-      setHead({ lines, unused: r.unused, values: r.headers });
+      const form: HeadForm = { lines, unused: r.unused, read: r.headers, values: { ...r.headers }, names: {} };
+      let named = form;
+      try {
+        named = await withNames(form);
+      } catch (e) {
+        setHeadNote(L(`Το λεξικό ονομάτων δεν διαβάστηκε: ${(e as Error).message}`, `The name dictionary could not be read: ${(e as Error).message}`));
+      }
+      if (docRef.current !== d) return;
+      setHead(named);
       if (!Object.keys(r.headers).length) setHeadNote(L('Δεν αναγνωρίστηκε κανένα πεδίο: συμπλήρωσέ τα ή σύρε άλλο ορθογώνιο.', 'No field was recognised: fill them in or drag another rectangle.'));
     } catch (e) {
       setHeadNote(L(`Η ανάγνωση απέτυχε: ${(e as Error).message}`, `Reading failed: ${(e as Error).message}`));
@@ -1318,15 +1391,44 @@ export function PdfPanel({
                   <div className="pdf-head-grid">
                     {HEADER_TAGS.map((t) => {
                       const now = headers()[t];
+                      const m = (NAME_TAGS as readonly string[]).includes(t) ? head.names[t as NameTag] : undefined;
+                      const read = head.read[t] ?? '';
+                      const value = head.values[t] ?? '';
+                      // (σημάδι: διορθώθηκε από το λεξικό, ή το λεξικό έχει μόνο προτάσεις)
+                      const fixed = m?.auto && m.best === value && value !== read;
+                      const pick = m && !m.auto && m.suggestions.length > 0 && !m.suggestions.includes(value);
                       return (
                         <label key={t}>
                           <span>{L(...HEAD_LABELS[t])}</span>
-                          <input
-                            value={head.values[t] ?? ''}
-                            placeholder={now && !/^[?.\s]*$/.test(now) ? now : ''}
-                            title={now ? L(`Τώρα: ${now}`, `Now: ${now}`) : undefined}
-                            onChange={(e) => setHead({ ...head, values: { ...head.values, [t]: e.target.value } })}
-                          />
+                          <span className="pdf-head-field">
+                            <input
+                              value={value}
+                              list={m?.suggestions.length ? `${headListId}-${t}` : undefined}
+                              placeholder={now && !/^[?.\s]*$/.test(now) ? now : ''}
+                              title={now ? L(`Τώρα: ${now}`, `Now: ${now}`) : undefined}
+                              onChange={(e) => setHead({ ...head, values: { ...head.values, [t]: e.target.value } })}
+                            />
+                            {fixed && (
+                              <span className="pdf-head-mark fixed" title={L(`Από το λεξικό ονομάτων (διαβάστηκε: «${read}»)`, `From the name dictionary (read: “${read}”)`)}>
+                                <BookUser size={13} aria-hidden />
+                              </span>
+                            )}
+                            {pick && (
+                              <span
+                                className="pdf-head-mark pick"
+                                title={L(`Δεν είναι βέβαιο: διάλεξε από τη λίστα του πεδίου (π.χ. «${m.best}»)`, `Not certain: pick from the field’s list (e.g. “${m.best}”)`)}
+                              >
+                                <CircleHelp size={13} aria-hidden />
+                              </span>
+                            )}
+                          </span>
+                          {m && m.suggestions.length > 0 && (
+                            <datalist id={`${headListId}-${t}`}>
+                              {m.suggestions.map((s) => (
+                                <option key={s} value={s} />
+                              ))}
+                            </datalist>
+                          )}
                         </label>
                       );
                     })}
@@ -1347,6 +1449,34 @@ export function PdfPanel({
                 </>
               )}
               {headNote && <p className="pdf-imp-hint">{headNote}</p>}
+              <div className="pdf-imp-row pdf-head-names">
+                <BookUser size={14} aria-hidden />
+                <span className="pdf-imp-hint" title={namesPath || undefined}>
+                  {!namesPath
+                    ? L('Χωρίς λεξικό ονομάτων: τα ονόματα μένουν όπως διαβάστηκαν.', 'No name dictionary: names stay as they were read.')
+                    : !names
+                      ? L('Φόρτωση του λεξικού ονομάτων…', 'Loading the name dictionary…')
+                      : names.error
+                        ? L(`Λεξικό ονομάτων: ${names.name ?? ''} — ${names.error}`, `Name dictionary: ${names.name ?? ''} — ${names.error}`)
+                        : L(`Λεξικό ονομάτων (${(names.players ?? 0).toLocaleString()} παίκτες): ${names.name}`, `Name dictionary (${(names.players ?? 0).toLocaleString()} players): ${names.name}`)}
+                </span>
+                <button
+                  type="button"
+                  className="kb-btn sm"
+                  title={L(
+                    'Ένα αρχείο κειμένου με ένα όνομα ανά γραμμή, «Επώνυμο, Όνομα» (π.χ. οι παίκτες μιας βάσης)· μένει στον υπολογιστή σου',
+                    'A text file with one name per line, “Surname, Given name” (e.g. the players of a database); it stays on your computer',
+                  )}
+                  onClick={() => void chooseNames()}
+                >
+                  {namesPath ? L('Αλλαγή…', 'Change…') : L('Επιλογή λίστας…', 'Choose list…')}
+                </button>
+                {namesPath && (
+                  <button type="button" className="bw-tb ic" title={L('Χωρίς λεξικό ονομάτων', 'No name dictionary')} onClick={() => void chooseNames('')}>
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {snipping && (
