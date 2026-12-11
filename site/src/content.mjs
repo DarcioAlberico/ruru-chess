@@ -10,14 +10,14 @@ export default {
       'Free, open-source chess workspace for Windows, macOS & Linux. Save & edit games locally (.pgn, .cbh, .cbv, .si4), review games with Ruru Coach, browse OTB tournaments, study PDF & EPUB books, and analyze live with friends.',
     ogAlt: 'Ruru Chess desktop interface showing Stockfish multi-line game analysis on a chess board',
     schemaKeywords:
-      'free chess database, open source chess database Windows macOS Linux, free ChessBase alternative Mac Linux, open cbh file, open cbv file, PDF chess book to PGN, EPUB chess book to PGN, study chess PDF next to the board, free chess game review, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
+      'free chess database, open source chess database Windows macOS Linux, free ChessBase alternative Mac Linux, open cbh file, open cbv file, convert chess PDF to PGN, EPUB chess book to PGN, chess board scanner from screen, scan chess diagram from YouTube to FEN, study chess PDF next to the board, free chess game review, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
     schemaFeatures: [
       'Native desktop app for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage & .deb)',
       'Two-pass parallel Full Game Review with local Ruru Coach explanations and mistake practice',
       'OTB Tournaments finder (personal entry fees, hotel discounts, 79 currencies, .ics export & Chess-Results .xlsx scouting)',
       'Stockfish, Leela Chess Zero & Maia engine analysis',
-      'PDF & DRM-free EPUB chess book side-by-side study and database conversion with local ONNX figurine classifier',
-      'Opens PGN, ChessBase (.cbh, .cbv) and Scid (.si4) databases, including inside .7z and .zip archives',
+      'PDF & DRM-free EPUB chess book study, Book to Database with native macOS Vision OCR and Win/Mac/Linux Scan Packs, plus Global Desktop Screen Snip (multi-page floating bar)',
+      'Opens PGN, ChessBase (.cbh, .cbv) and Scid (.si4) databases, including inside .7z and .zip archives, with configurable position index depth',
       'Opponent preparation across FIDE/OTB, Lichess and Chess.com + manual My Games sync',
       'Shared live chess analysis with encrypted WebRTC voice, camera and video',
       'Glicko-2 tactics trainer, classic master lessons and human-like bots',
@@ -156,10 +156,10 @@ export default {
       lead: 'Stop flipping back and forth between a PDF and a board. Open a chess book you own and Ruru reads the notation, variations, diagrams, and author notes straight onto an interactive board—completely offline on your computer.',
       points: [
         'Study PDF and DRM-free EPUB books right next to the board: one click on a diagram sets up its position, and whole pages or snipped text come straight to the board',
-        'Extracts main lines, variations, sub-variations and full text commentary',
-        'Reads board diagrams and DRM-free EPUB books, plus scanned pages via Windows OCR or an optional improved reader downloaded inside the app (less reliable than digital PDFs)',
+        'Global Desktop Screen Snip captures boards (FEN) or multi-page move lists (up to 8 pages via floating bar) from YouTube, Kindle, PDF, Lichess or Chess.com',
+        'Reads board diagrams, DRM-free EPUB books, Greek & German notation, plus scanned pages via Windows OCR, native macOS Vision OCR, or optional in-app Scan Packs (Windows, Linux x64/arm64, Apple Silicon)',
         'Exercise books open in training mode, hiding the solution until you find it',
-        'Everything runs locally—your book is never uploaded anywhere',
+        'Everything runs locally on your computer: your book and screenshots are never uploaded anywhere',
       ],
       pdfTag: 'PDF Page',
       alt: 'A chess game extracted from a PDF book into Ruru Chess with variations and commentary',
@@ -358,7 +358,7 @@ export default {
         ],
         [
           'Which PDF or EPUB chess books can I convert into databases?',
-          'Any chess book in PDF, or in EPUB without DRM, that you own, for your personal study. You can also keep the PDF open next to the board with “Study a PDF” and bring diagrams, pages or snipped text to the board as you read. Modern digital PDFs with selectable text give the cleanest results; scanned books are also supported via Windows OCR or an optional improved reader (free download inside the app), though less reliably than digital PDFs. Everything happens locally on your PC and nothing is ever uploaded.',
+          'Any chess book in PDF, or in EPUB without DRM, that you own, for your personal study. You can also keep the PDF open next to the board with “Study a PDF”, or use Global Desktop Screen Snip to capture boards and multi-page moves from YouTube, Kindle, or any window on screen. Modern digital PDFs give the cleanest results; scanned books are also supported locally via Windows OCR, native macOS Vision OCR, and optional in-app Scan Packs for Windows, Linux (x64 & arm64), and Apple Silicon macOS. Everything runs locally and nothing is ever uploaded.',
         ],
         [
           'How do Shared Analysis and Friends work?',
@@ -419,14 +419,14 @@ export default {
       'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4), πλήρης ανάλυση με Ruru Coach, OTB τουρνουά, μελέτη βιβλίων PDF/EPUB και ζωντανή κοινή ανάλυση.',
     ogAlt: 'Το Ruru Chess σε ανάλυση παρτίδας με Stockfish, σκακιέρα με βέλη και σημειογραφία',
     schemaKeywords:
-      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, εναλλακτική ChessBase Mac Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, μελέτη PDF δίπλα στη σκακιέρα, δωρεάν ανάλυση παρτίδας σκακιού, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
+      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, εναλλακτική ChessBase Mac Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, σάρωση σκακιέρας από οθόνη YouTube FEN, μελέτη PDF δίπλα στη σκακιέρα, δωρεάν ανάλυση παρτίδας σκακιού, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
     schemaFeatures: [
       'Εγγενής εφαρμογή για Windows, macOS (Apple Silicon & Intel) και Linux (.AppImage & .deb)',
       'Πλήρης Ανάλυση 2 περασμάτων με τοπικό Ruru Coach και εξάσκηση στα λάθη σου',
       'OTB Τουρνουά (παράβολο για μένα, εκπτώσεις ξενοδοχείου, 79 νομίσματα, .ics και τοπικό scouting από Chess-Results .xlsx)',
       'Ανάλυση παρτίδων με Stockfish, Leela Chess Zero & Maia',
-      'Μελέτη βιβλίων PDF & EPUB δίπλα στη σκακιέρα και μετατροπή σε βάση με τοπικό ONNX ταξινομητή συμβόλων',
-      'Άνοιγμα αρχείων PGN, ChessBase (.cbh, .cbv) και Scid (.si4), ακόμα και μέσα από .7z ή .zip',
+      'Μελέτη βιβλίων PDF & EPUB, Βιβλίο σε Βάση με εγγενές macOS Vision OCR και Scan Packs (Win/Mac/Linux), και Παγκόσμιο Απόκομμα Οθόνης (έως 8 σελίδες)',
+      'Άνοιγμα αρχείων PGN, ChessBase (.cbh, .cbv) και Scid (.si4), ακόμα και μέσα από .7z ή .zip, με επιλογή βάθους ευρετηρίου θέσεων',
       'Προετοιμασία αντιπάλου από βάσεις FIDE/OTB, Lichess και Chess.com + χειροκίνητος συγχρονισμός «Οι παρτίδες μου»',
       'Ζωντανή κοινή ανάλυση με κρυπτογραφημένη φωνή WebRTC, κάμερα και βίντεο',
       'Προπόνηση τακτικής με Glicko-2, κλασικά μαθήματα και bots με ανθρώπινο στιλ',
@@ -565,10 +565,10 @@ export default {
       lead: 'Τέλος το μπρος-πίσω ανάμεσα σε PDF και σκακιέρα. Άνοιξε ένα σκακιστικό βιβλίο που έχεις και το Ruru διαβάζει κινήσεις, βαριάντες, διαγράμματα και σχόλια του συγγραφέα απευθείας στη σκακιέρα — εντελώς τοπικά στον υπολογιστή σου.',
       points: [
         'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα: ένα κλικ σε διάγραμμα στήνει τη θέση του, και ολόκληρες σελίδες ή όσο κείμενο κόψεις έρχονται κατευθείαν στη σκακιέρα',
-        'Εξάγει κύριες γραμμές, βαριάντες, υποβαριάντες και όλα τα σχόλια κειμένου',
-        'Διαβάζει διαγράμματα και βιβλία EPUB χωρίς DRM, και υποστηρίζει σκαναρισμένες σελίδες με το OCR των Windows ή προαιρετικό βελτιωμένο αναγνώστη (λήψη μέσα από την εφαρμογή, λιγότερο αξιόπιστα από τα ψηφιακά PDF)',
+        'Παγκόσμιο Απόκομμα Οθόνης για σάρωση σκακιέρας (FEN) ή κινήσεων πολλών σελίδων (έως 8 σελίδες με αιωρούμενη μπάρα) από YouTube, Kindle, PDF, Lichess ή Chess.com',
+        'Διαβάζει διαγράμματα, EPUB χωρίς DRM, ελληνικά & γερμανικά γράμματα, συν σκαναρισμένες σελίδες με Windows OCR, εγγενές macOS Vision OCR ή προαιρετικό Scan Pack (Windows, Linux x64/arm64, Apple Silicon)',
         'Τα βιβλία ασκήσεων ανοίγουν σε λειτουργία εκπαίδευσης, κρύβοντας τη λύση μέχρι να τη βρεις',
-        'Όλα γίνονται τοπικά στο PC σου — το βιβλίο δεν ανεβαίνει πουθενά',
+        'Όλα γίνονται τοπικά στον υπολογιστή σου: το βιβλίο και τα screenshots δεν ανεβαίνουν πουθενά',
       ],
       pdfTag: 'Σελίδα PDF',
       alt: 'Παρτίδα από βιβλίο PDF μέσα στο Ruru Chess με βαριάντες και σχόλια',
@@ -767,7 +767,7 @@ export default {
         ],
         [
           'Ποια σκακιστικά βιβλία PDF ή EPUB μπορώ να κάνω βάσεις;',
-          'Όποιο σκακιστικό βιβλίο σε PDF, ή σε EPUB χωρίς DRM, έχεις, για προσωπική χρήση. Μπορείς επίσης να κρατάς το PDF ανοιχτό δίπλα στη σκακιέρα με τη «Μελέτη με PDF» και να φέρνεις διαγράμματα, σελίδες ή κομμάτια κειμένου στη σκακιέρα όσο διαβάζεις. Τα σύγχρονα ψηφιακά PDF με πραγματικό κείμενο δίνουν τα καλύτερα αποτελέσματα· τα σκαναρισμένα υποστηρίζονται επίσης με το OCR των Windows ή με προαιρετικό βελτιωμένο αναγνώστη (δωρεάν λήψη μέσα από την εφαρμογή), αλλά λιγότερο αξιόπιστα από τα ψηφιακά PDF. Όλα γίνονται τοπικά στον υπολογιστή σου και τίποτα δεν ανεβαίνει στο internet.',
+          'Όποιο σκακιστικό βιβλίο σε PDF, ή σε EPUB χωρίς DRM, έχεις, για προσωπική χρήση. Μπορείς επίσης να κρατάς το PDF ανοιχτό δίπλα στη σκακιέρα με τη «Μελέτη με PDF», ή να χρησιμοποιήσεις το Παγκόσμιο Απόκομμα Οθόνης για διαγράμματα και κινήσεις πολλών σελίδων από YouTube, Kindle ή οποιοδήποτε παράθυρο. Τα ψηφιακά PDF δίνουν τα πιο καθαρά αποτελέσματα· τα σκαναρισμένα υποστηρίζονται τοπικά με Windows OCR, εγγενές macOS Vision OCR και προαιρετικό Scan Pack σε Windows, Linux (x64 & arm64) και Apple Silicon macOS. Όλα γίνονται τοπικά και τίποτα δεν ανεβαίνει στο internet.',
         ],
         [
           'Πώς δουλεύουν η Κοινή Ανάλυση και οι Φίλοι;',

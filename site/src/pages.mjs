@@ -1038,19 +1038,20 @@ export default [
     img: 'book',
     insetImg: 'bookpage.webp',
     homeSection: 'books',
+    ctaDownloads: true,
     demoUrl: 'https://youtu.be/92ygwaQ056g',
     en: {
       navLabel: 'PDF Chess Book to PGN',
-      title: 'Convert PDF & EPUB Chess Books to Playable PGN, Free | Ruru Chess',
+      title: 'Convert Chess PDF & EPUB Books to PGN Free (Offline) | Ruru Chess',
       description:
-        'Turn digital PDF and DRM-free EPUB chess books you own into playable games and PGN, free and 100% offline on Windows, macOS and Linux. Extract games, variations, notes and exercises, or study the book right next to the board.',
+        'Convert digital or scanned PDF and DRM-free EPUB chess books you own into playable games and PGN, free and 100% offline on Windows, macOS and Linux. Extract games, variations, notes and diagrams, or study next to the board.',
       keywords:
-        'PDF chess book to PGN, convert chess PDF to PGN, EPUB chess book to PGN, chess book PDF reader, study chess PDF next to the board, chess PDF to database, chess book reader Mac Linux, interactive chess book viewer',
+        'convert chess PDF to PGN free, PDF chess book to PGN, EPUB chess book to PGN, scanned chess book OCR, chess book PDF reader, study chess PDF next to the board, chess PDF to database, chess book reader Mac Linux, interactive chess book viewer',
       eyebrow: 'PDF & EPUB Chess Book Importer · Free & Offline',
-      h1: 'Turn PDF &amp; EPUB chess books into playable games &amp; PGN.',
-      lead: 'Stop flipping back and forth between a PDF reader and a chessboard. Open a digital PDF or DRM-free EPUB chess book you own in <strong>Ruru Chess</strong> to extract games, variations, commentary, and diagrams onto an interactive board, or study it side by side with the board. Completely offline on Windows, macOS and Linux, with easy editing and PGN export.',
+      h1: 'Convert PDF &amp; EPUB chess books into playable games &amp; PGN.',
+      lead: 'Stop flipping back and forth between a PDF reader and a chessboard. Open a digital or scanned PDF or DRM-free EPUB chess book you own in <strong>Ruru Chess</strong> to extract games, variations, commentary, and diagrams onto an interactive board, or study it side by side with the board. Completely offline on Windows, macOS and Linux, with easy editing and PGN export.',
       cta: 'Download Ruru Chess Free',
-      ctaSub: 'v{version} · Windows installer · {setupMB} MB · 100% Offline',
+      ctaSub: 'v{version} · Windows, macOS & Linux · 100% Offline',
       imgAlt: 'Chess game extracted from a PDF chess book into Ruru Chess with variations and commentary',
       insetAlt: 'Original PDF chess book page converted into a playable game in Ruru Chess',
       pdfTag: 'PDF Page',
@@ -1063,7 +1064,7 @@ export default [
         ],
         [
           'Automatic notation & diagram parsing',
-          'Ruru reads algebraic, figurine and Greek-letter notation, main lines, variations, author notes, and board diagrams straight from the pages. One click on a diagram sets up the full position (FEN) on the board.',
+          'Ruru reads algebraic, figurine, Greek and German piece notation, main lines, variations, author notes, and board diagrams straight from the pages. One click on a diagram sets up the full position (FEN) on the board.',
         ],
         [
           'Review, edit & study with Stockfish',
@@ -1091,8 +1092,8 @@ export default [
         },
         {
           tag: 'Diagrams & Scans',
-          title: 'Digital PDFs & EPUB first, plus a scanned-book reader',
-          text: 'Works best on clean digital PDFs and DRM-free EPUB books, on every system. On Windows, scanned pages can use Windows OCR or the optional improved reader (free download inside the app) with a local ONNX figurine classifier, though scanned books remain less reliable than digital ones.',
+          title: 'Digital PDFs & EPUB first, plus local OCR on Win, Mac & Linux',
+          text: 'Works cleanest on digital PDFs and DRM-free EPUB books on every system. For scanned pages, Ruru Chess includes native macOS Vision OCR and an optional free in-app Scan Pack (PP-OCR, ONNX figurine classifier, and diagram recognition) for Windows, Linux (x64 & arm64), and Apple Silicon macOS.',
         },
         {
           tag: 'Private & Offline',
@@ -1129,7 +1130,7 @@ export default [
         ],
         [
           'Does the book importer work on Mac and Linux?',
-          'Yes, for digital PDFs and DRM-free EPUB books: import, “Study a PDF”, diagram clicks, “Import pages” and “Snip” on text pages all work on macOS and Linux. Reading scanned (image-only) books currently needs Windows.',
+          'Yes. Digital PDFs, DRM-free EPUB books, “Study a PDF”, diagram clicks, “Import pages”, and Global Screen Snip work on Windows, macOS, and Linux. Since v4.1.0, macOS also includes native Apple Vision OCR, and the optional in-app Scan Pack for scanned books is available on Windows, Linux (x64 and arm64), and Apple Silicon macOS.',
         ],
         [
           'Is converting PDF chess books to PGN completely free?',
@@ -1141,7 +1142,7 @@ export default [
         ],
         [
           'Does it work with scanned PDF chess books?',
-          'Digital text-based PDFs give much cleaner results. Scanned books are currently supported on Windows, through built-in Windows OCR or the optional improved reader (a free local download inside the app with a local ONNX figurine classifier). Results depend on scan quality and remain less reliable than digital PDFs.',
+          'Digital text-based PDFs give the cleanest results. For scanned books, Ruru Chess supports Windows OCR, native macOS Vision OCR, and the optional in-app Scan Pack (local PP-OCR and ONNX figurine classifier) on Windows, Linux (x64 & arm64), and Apple Silicon macOS. Results still depend on scan quality and may need quick touch-ups on the board.',
         ],
         [
           'Can I edit and export the imported book to standard PGN?',
@@ -1166,7 +1167,7 @@ export default [
       h1: 'Κάνε σκακιστικά βιβλία PDF &amp; EPUB ζωντανή βάση &amp; PGN.',
       lead: 'Τέλος το μπρος-πίσω ανάμεσα στο PDF και τη σκακιέρα. Άνοιξε ένα ψηφιακό σκακιστικό βιβλίο PDF ή EPUB (χωρίς DRM) που έχεις στο <strong>Ruru Chess</strong> για να περάσεις παρτίδες, βαριάντες, σχόλια και διαγράμματα σε διαδραστική σκακιέρα, ή μελέτησέ το δίπλα στη σκακιέρα. Εντελώς τοπικά σε Windows, macOS και Linux, με εύκολη διόρθωση και εξαγωγή PGN.',
       cta: 'Κατέβασε το Ruru Chess Δωρεάν',
-      ctaSub: 'v{version} · Εγκαταστάτης Windows · {setupMB} MB · 100% Offline',
+      ctaSub: 'v{version} · Windows, macOS & Linux · 100% Offline',
       imgAlt: 'Παρτίδα που εξήχθη από σκακιστικό βιβλίο PDF μέσα στο Ruru Chess με βαριάντες και σχόλια',
       insetAlt: 'Αρχική σελίδα σκακιστικού βιβλίου PDF που μετατράπηκε σε ζωντανή παρτίδα στο Ruru Chess',
       pdfTag: 'Σελίδα PDF',
@@ -1179,7 +1180,7 @@ export default [
         ],
         [
           'Αυτόματη ανάγνωση κινήσεων & διαγραμμάτων',
-          'Το Ruru διαβάζει σημειογραφία με σύμβολα, αγγλικά ή ελληνικά γράμματα, κύριες γραμμές, βαριάντες, σχόλια του συγγραφέα και διαγράμματα. Ένα κλικ σε διάγραμμα στήνει ολόκληρη τη θέση (FEN) στη σκακιέρα.',
+          'Το Ruru διαβάζει σημειογραφία με σύμβολα, αγγλικά, ελληνικά ή γερμανικά γράμματα, κύριες γραμμές, βαριάντες, σχόλια του συγγραφέα και διαγράμματα. Ένα κλικ σε διάγραμμα στήνει ολόκληρη τη θέση (FEN) στη σκακιέρα.',
         ],
         [
           'Έλεγχος, διόρθωση & μελέτη με Stockfish',
@@ -1207,8 +1208,8 @@ export default [
         },
         {
           tag: 'Ψηφιακά PDF, EPUB & OCR',
-          title: 'Πρώτα ψηφιακά PDF & EPUB, συν αναγνώστης σκαναρισμένων',
-          text: 'Δουλεύει πολύ πιο καθαρά σε ψηφιακά PDF με κείμενο και σε EPUB χωρίς DRM, σε κάθε σύστημα. Στα Windows, οι σκαναρισμένες σελίδες διαβάζονται με το OCR των Windows ή με τον προαιρετικό βελτιωμένο αναγνώστη (δωρεάν λήψη μέσα από την εφαρμογή) με τοπικό ταξινομητή συμβόλων ONNX, αλλά μένουν λιγότερο αξιόπιστες από τα ψηφιακά βιβλία.',
+          title: 'Ψηφιακά PDF & EPUB, συν τοπικό OCR σε Windows, Mac & Linux',
+          text: 'Δουλεύει πιο καθαρά σε ψηφιακά PDF και EPUB χωρίς DRM, σε κάθε σύστημα. Για σκαναρισμένες σελίδες, το Ruru Chess διαθέτει εγγενές macOS Vision OCR και προαιρετικό δωρεάν Scan Pack μέσα από την εφαρμογή (PP-OCR, ONNX ταξινομητή φιγουρινιών και αναγνώριση διαγραμμάτων) για Windows, Linux (x64 & arm64) και Apple Silicon macOS.',
         },
         {
           tag: 'Ιδιωτικότητα & Ελευθερία',
@@ -1245,7 +1246,7 @@ export default [
         ],
         [
           'Δουλεύει η εισαγωγή βιβλίων σε Mac και Linux;',
-          'Ναι, για ψηφιακά PDF και EPUB χωρίς DRM: εισαγωγή, «Μελέτη με PDF», κλικ σε διαγράμματα, «Εισαγωγή σελίδων» και «Απόκομμα» σε σελίδες με κείμενο δουλεύουν και σε macOS και Linux. Τα σκαναρισμένα βιβλία (μόνο εικόνα) χρειάζονται προς το παρόν Windows.',
+          'Ναι. Ψηφιακά PDF, EPUB χωρίς DRM, «Μελέτη με PDF», κλικ σε διαγράμματα, «Εισαγωγή σελίδων» και το Παγκόσμιο Απόκομμα Οθόνης δουλεύουν σε Windows, macOS και Linux. Από την v4.1.0 το macOS έχει και εγγενές Apple Vision OCR, ενώ το προαιρετικό Scan Pack για σκαναρισμένα βιβλία διατίθεται μέσα στην εφαρμογή σε Windows, Linux (x64 και arm64) και Apple Silicon macOS.',
         ],
         [
           'Είναι εντελώς δωρεάν η μετατροπή βιβλίων PDF σε PGN;',
@@ -1257,7 +1258,7 @@ export default [
         ],
         [
           'Δουλεύει με σκαναρισμένα σκακιστικά βιβλία PDF;',
-          'Τα ψηφιακά PDF με κείμενο δίνουν πολύ πιο καθαρά αποτελέσματα. Τα σκαναρισμένα βιβλία υποστηρίζονται προς το παρόν στα Windows, με το OCR των Windows ή τον προαιρετικό βελτιωμένο αναγνώστη (δωρεάν τοπική λήψη μέσα από την εφαρμογή, με τοπικό ταξινομητή συμβόλων ONNX). Το αποτέλεσμα εξαρτάται από την ποιότητα του σκαναρίσματος και μένει λιγότερο αξιόπιστο από τα ψηφιακά PDF.',
+          'Τα ψηφιακά PDF με κείμενο δίνουν τα πιο καθαρά αποτελέσματα. Για σκαναρισμένα βιβλία, το Ruru Chess υποστηρίζει Windows OCR, εγγενές macOS Vision OCR και το προαιρετικό Scan Pack μέσα στην εφαρμογή (τοπικό PP-OCR και ταξινομητή φιγουρινιών ONNX) σε Windows, Linux (x64 & arm64) και Apple Silicon macOS. Το αποτέλεσμα εξαρτάται από την ποιότητα της σάρωσης και μπορεί να θέλει γρήγορες διορθώσεις στη σκακιέρα.',
         ],
         [
           'Μπορώ να διορθώσω και να εξάγω το βιβλίο σε στάνταρ PGN;',
@@ -1314,7 +1315,7 @@ export default [
       featuresEyebrow: 'Built for macOS & Linux too',
       featuresTitle: 'The same full app on every system, not a stripped-down port',
       featuresLead:
-        'On macOS and Linux, Ruru Chess has the same databases, analysis, Full Game Review, OTB tournaments, digital book import and live shared study as on Windows, with native menus, file dialogs and folders. The one current exception is OCR for scanned books, which is Windows only for now.',
+        'On macOS and Linux, Ruru Chess has the same databases, analysis, Full Game Review, OTB tournaments, digital and scanned book import (with native macOS Vision OCR plus in-app Scan Packs on Linux x64/arm64 and Apple Silicon), Global Desktop Screen Snip, and live shared study as on Windows, with native menus, file dialogs and folders.',
       cards: [
         {
           tag: 'Native Packages',
@@ -1414,7 +1415,7 @@ export default [
       featuresEyebrow: 'Φτιαγμένο και για macOS & Linux',
       featuresTitle: 'Η ίδια πλήρης εφαρμογή σε κάθε σύστημα, όχι «κομμένη» έκδοση',
       featuresLead:
-        'Σε macOS και Linux το Ruru Chess έχει τις ίδιες βάσεις, ανάλυση, Πλήρη Ανάλυση παρτίδας, OTB τουρνουά, εισαγωγή ψηφιακών βιβλίων και κοινή ζωντανή μελέτη με τα Windows, με εγγενή μενού, διαλόγους αρχείων και φακέλους. Η μόνη εξαίρεση προς το παρόν είναι το OCR για σκαναρισμένα βιβλία, που υπάρχει μόνο στα Windows.',
+        'Σε macOS και Linux το Ruru Chess έχει τις ίδιες βάσεις, ανάλυση, Πλήρη Ανάλυση παρτίδας, OTB τουρνουά, εισαγωγή ψηφιακών και σκαναρισμένων βιβλίων (με εγγενές macOS Vision OCR και Scan Pack σε Linux x64/arm64 και Apple Silicon), Παγκόσμιο Απόκομμα Οθόνης και κοινή ζωντανή μελέτη με τα Windows, με εγγενή μενού, διαλόγους αρχείων και φακέλους.',
       cards: [
         {
           tag: 'Εγγενή Πακέτα',
@@ -1921,62 +1922,62 @@ export default [
       cta: 'Download Ruru Chess Free',
       ctaSub: 'v{version} · Windows, macOS & Linux · GPL / AGPL',
       imgAlt: 'Ruru Chess desktop workspace with multi-line Stockfish analysis, evaluation bar, board arrows and figurine notation',
-      stepsEyebrow: 'How to choose',
-      stepsTitle: 'Match the right free chess database to how you study',
+      stepsEyebrow: 'Overview',
+      stepsTitle: 'How the four free desktop chess databases differ',
       steps: [
         [
-          'Pick Scid vs. PC if you want a classic, ultra-lightweight .si4 database',
-          'Battle-tested for decades, tiny memory footprint, native read/write support for Scid .si4 databases and deep search filters, though with a traditional Tk interface.',
+          'Ruru Chess: all-in-one local study workspace',
+          'Reads .cbh, .cbv, .si4 and PGN (even inside .7z/.zip), adds live shared analysis in any browser with voice/camera/video, PDF & EPUB chess books with Global Screen Snip, offline Game Review Coach and OTB tournaments.',
         ],
         [
-          'Pick En Croissant if you want a sleek Rust desktop toolkit for repertoires',
-          'Modern Tauri/React interface, fast SQLite databases, Lichess/Chess.com account sync, spaced-repetition repertoire training and clean engine reports.',
+          'Scid vs. PC: traditional .si4 database',
+          'Focused on native read/write .si4 databases, search filters and FICS play, using a classic Tk interface without built-in browser study rooms, PDF/EPUB tools or OTB tournament catalogs.',
         ],
         [
-          'Pick ChessX if you want a simple, lightweight PGN editor and viewer',
-          'Quick to install across platforms for editing PGN files, browsing an opening tree and running a single UCI engine without extra modules.',
+          'En Croissant: solo repertoire and SQLite GUI',
+          'Focused on solo study with SQLite databases, Lichess/Chess.com sync, repertoire drilling and game reports, without .cbh/.cbv reading, live WebRTC study rooms, PDF/EPUB books or OTB scouting.',
         ],
         [
-          'Pick Ruru Chess if you want an all-in-one study workspace',
-          'Read .cbh, .cbv, .si4 and PGN (even inside .7z/.zip), analyze live in any browser with voice/camera/video, study PDF & EPUB chess books, run deterministic offline Game Review Coach and browse OTB tournaments.',
+          'ChessX: minimal PGN viewer and editor',
+          'A straightforward Qt viewer for opening PGN files, browsing an opening tree and running basic UCI engine checks, without .cbh/.cbv support, book tools or collaborative analysis.',
         ],
       ],
-      featuresEyebrow: 'What each app does best',
-      featuresTitle: 'Four free open-source tools, four different strengths',
+      featuresEyebrow: 'Side-by-side summary',
+      featuresTitle: 'Four free open-source tools, different scopes',
       featuresLead:
-        'None of these four projects charges a subscription or locks your games behind a cloud paywall. All four support standard PGN export, so you are never trapped in one app. Ruru Chess is an independent project and is not affiliated with En Croissant, Scid vs. PC, ChessX or ChessBase GmbH.',
+        'All four are free open-source desktop tools that export standard PGN, so your games always stay portable. Ruru Chess is an independent project and is not affiliated with En Croissant, Scid vs. PC, ChessX or ChessBase GmbH.',
       cards: [
         {
+          tag: 'Ruru Chess 4.1',
+          title: 'Full local database plus live study, books, Screen Snip, Coach & OTB',
+          text: 'Combines local SQLite databases and read-only <a href="../open-cbh-cbv-files/">.cbh, .cbv and .si4</a> support with <a href="../live-chess-analysis/">live shared analysis</a> (voice, camera, synced video), <a href="../pdf-chess-book-to-pgn/">PDF &amp; EPUB books</a>, <a href="../chess-screen-scanner-fen-pgn/">Global Screen Snip</a>, <a href="../free-chess-game-review/">offline Ruru Coach</a> and <a href="../otb-chess-tournaments/">OTB tournament scouting</a>.',
+        },
+        {
           tag: 'Scid vs. PC',
-          title: 'Proven classic for native .si4 databases',
-          text: 'Ideal if you already maintain large .si4 collections and want native .si4 read/write editing, a very small footprint, FICS play and decades of community testing. Does not include built-in live browser study rooms, PDF/EPUB book conversion or OTB tournament catalogs.',
+          title: 'Traditional Tk interface for native .si4 databases',
+          text: 'Focuses on native .si4 read/write collections, search filters and FICS play with a small memory footprint. Does not include built-in live browser study rooms, PDF/EPUB book tools, Screen Snip or OTB tournament catalogs.',
         },
         {
           tag: 'En Croissant',
-          title: 'Modern Rust/Tauri toolkit for games & repertoires',
-          text: 'A popular open-source desktop GUI with a fast modern UI, SQLite databases, one-click engine/database downloads, repertoire training and game reports. Focuses on solo study rather than live shared WebRTC rooms, .cbh/.cbv reading, PDF/EPUB books or OTB scouting.',
+          title: 'Rust/Tauri interface for solo games & repertoires',
+          text: 'Focuses on solo study with SQLite databases, engine downloads, repertoire drills and game reports. Does not include .cbh/.cbv reading, live shared WebRTC rooms, PDF/EPUB book conversion or OTB scouting.',
         },
         {
           tag: 'ChessX',
-          title: 'Simple, focused cross-platform PGN tool',
-          text: 'Great when you want a straightforward, classic Qt interface to open PGN collections, annotate games and check lines with Stockfish. Lighter in scope than full training suites and does not open ChessBase .cbh/.cbv archives or run live study sessions.',
-        },
-        {
-          tag: 'Ruru Chess 4.0',
-          title: 'Full local database plus live study, books, Coach & OTB',
-          text: 'Combines local SQLite databases and read-only <a href="../open-cbh-cbv-files/">.cbh, .cbv and .si4</a> support with <a href="../live-chess-analysis/">live shared analysis</a> (voice, camera, synced video), <a href="../pdf-chess-book-to-pgn/">PDF &amp; EPUB books</a>, <a href="../free-chess-game-review/">offline Ruru Coach</a> and <a href="../otb-chess-tournaments/">OTB tournament scouting</a>.',
+          title: 'Basic cross-platform PGN viewer',
+          text: 'A classic Qt interface for opening PGN collections, annotating games and running basic Stockfish lines. Narrower in scope and does not open ChessBase .cbh/.cbv archives or run live study sessions.',
         },
       ],
       compareEyebrow: 'Feature Matrix',
       compareTitle: 'Ruru Chess, En Croissant, Scid vs. PC & ChessX',
-      compareCols: ['Feature', 'Scid vs. PC', 'En Croissant', 'ChessX', 'Ruru Chess 4.0'],
+      compareCols: ['Feature', 'Scid vs. PC', 'En Croissant', 'ChessX', 'Ruru Chess 4.1'],
       compareRows: [
         ['Platforms', 'Windows, macOS, Linux', 'Windows, macOS, Linux', 'Windows, macOS, Linux', 'Windows, macOS (ARM/Intel), Linux (.AppImage/.deb)'],
         ['Price & License', 'Free (GPL-2.0)', 'Free (GPL-3.0)', 'Free (GPL-2.0)', 'Free (GPL-3.0 / AGPL-3.0), zero telemetry'],
         ['Database Formats', 'Native .si4 (read/write), PGN', 'SQLite (.db3), PGN', 'PGN', 'Local SQLite + read-only .pgn, .cbh, .cbv, .si4 (.7z/.zip) + PGN export'],
         ['UCI Engines & Tablebases', 'Stockfish, UCI, Syzygy', 'Stockfish, Lc0, UCI', 'Stockfish, UCI', 'Stockfish, Lc0, Maia, 2nd engine, 7-piece Syzygy'],
         ['Live Shared Analysis (Browser, Voice & Video)', 'Not built in', 'Not built in', 'Not built in', 'Built in (no guest account, arrows, WebRTC voice/camera, synced video)'],
-        ['PDF & EPUB Chess Book Study / Importer', 'Not built in', 'Not built in', 'Not built in', 'Side-by-side PDF & DRM-free EPUB + Book to DB locally (scanned OCR on Windows)'],
+        ['PDF/EPUB Books & Global Screen Snip', 'Not built in', 'Not built in', 'Not built in', 'Side-by-side PDF & DRM-free EPUB, Book to DB, local OCR/Scan Packs (Win/Mac/Linux) & multi-page Screen Snip'],
         ['Offline Full Game Review & Coach', 'Engine annotation & blunder check', 'Game report & accuracy graph', 'Engine game analysis', 'Two-pass parallel Stockfish, board-verified non-LLM Coach, Game Story, mistake practice'],
         ['OTB Tournaments & Chess-Results .xlsx', 'Not built in', 'Not built in', 'Not built in', 'Live catalog (mostly Europe), personal fees/offers, 79 currencies, .ics & local .xlsx scouting'],
         ['Opponent Prep, Training & Bots', 'Tactics, tree stats, play vs engine', 'Repertoire SRS, puzzles, Lichess/Chess.com sync', 'Opening tree, basic training', 'FIDE + Lichess/Chess.com Prep, Glicko-2 tactics, 86 lessons, 10 bots + Maia, Watch Live'],
@@ -1990,7 +1991,7 @@ export default [
         ],
         [
           'How does Ruru Chess compare to Scid vs. PC?',
-          'Scid vs. PC is a long-standing classic and remains the right pick if you specifically need native read/write editing of .si4 files or an ultra-minimal Tk interface. Ruru Chess reads .si4 files alongside .cbh, .cbv and PGN in a modern UI, and adds live shared study rooms, PDF/EPUB chess book tools, a local Game Review Coach, Opponent Preparation across FIDE/Lichess/Chess.com, Watch Live tournaments and OTB event discovery.',
+          'Scid vs. PC focuses on native read/write editing of .si4 files inside a traditional Tk interface. Ruru Chess reads .si4 files alongside .cbh, .cbv and PGN in a modern UI, and adds live shared study rooms, PDF/EPUB chess book tools, Global Screen Snip, a local Game Review Coach, Opponent Preparation across FIDE/Lichess/Chess.com, Watch Live tournaments and OTB event discovery.',
         ],
         [
           'Which free chess database can open ChessBase .cbh and .cbv files on Mac and Linux?',
@@ -1998,7 +1999,7 @@ export default [
         ],
         [
           'What does Ruru Chess NOT do compared to paid commercial databases?',
-          'Ruru Chess does not write back into proprietary .cbh or .cbz formats (your edits are saved in local SQLite or exported as standard PGN), does not include copyrighted commercial mega-databases out of the box, and its scanned-book OCR is currently Windows only (digital PDF and DRM-free EPUB work on all three operating systems).',
+          'Ruru Chess does not write back into proprietary .cbh or .cbz formats (your edits are saved in local SQLite or exported as standard PGN), does not include copyrighted commercial mega-databases out of the box, and its Windows/macOS installers are not code-signed yet (SignPath Foundation EV signing is pending, and SHA-256 checksums are published with every release).',
         ],
         [
           'Can I switch between these apps later without losing my games?',
@@ -2021,62 +2022,62 @@ export default [
       cta: 'Κατέβασε το Ruru Chess Δωρεάν',
       ctaSub: 'v{version} · Windows, macOS & Linux · GPL / AGPL',
       imgAlt: 'Περιβάλλον εργασίας Ruru Chess με πολλαπλές γραμμές Stockfish, μπάρα αξιολόγησης, βελάκια στη σκακιέρα και σημειογραφία',
-      stepsEyebrow: 'Πώς να διαλέξεις',
-      stepsTitle: 'Ποια δωρεάν βάση σκακιού ταιριάζει στον τρόπο μελέτης σου',
+      stepsEyebrow: 'Σύνοψη',
+      stepsTitle: 'Πώς διαφέρουν οι τέσσερις δωρεάν βάσεις σκακιού',
       steps: [
         [
-          'Διάλεξε Scid vs. PC αν θέλεις κλασική, πανάλαφρη βάση .si4',
-          'Δοκιμασμένο εδώ και δεκαετίες, πολύ μικρή κατανάλωση μνήμης, εγγενής ανάγνωση/εγγραφή αρχείων .si4 και ισχυρά φίλτρα, με κλασικό περιβάλλον Tk.',
+          'Ruru Chess: πλήρες τοπικό περιβάλλον μελέτης σε μία εφαρμογή',
+          'Ανοίγει .cbh, .cbv, .si4 και PGN (ακόμα και μέσα σε .7z/.zip), έχει ζωντανή κοινή ανάλυση σε browser με φωνή/κάμερα/βίντεο, βιβλία PDF & EPUB με Παγκόσμιο Απόκομμα Οθόνης, τοπικό Game Review Coach χωρίς LLM και OTB τουρνουά.',
         ],
         [
-          'Διάλεξε En Croissant αν θέλεις μοντέρνο Rust εργαλείο για ρεπερτόριο',
-          'Καθαρό περιβάλλον Tauri/React, γρήγορες βάσεις SQLite, συγχρονισμός Lichess/Chess.com, επανάληψη ρεπερτορίου και αναφορές παρτίδων.',
+          'Scid vs. PC: παραδοσιακή βάση για αρχεία .si4',
+          'Εστιάζει σε εγγενή ανάγνωση/εγγραφή .si4, φίλτρα αναζήτησης και FICS σε κλασικό περιβάλλον Tk, χωρίς δωμάτια ζωντανής ανάλυσης, εργαλεία PDF/EPUB ή OTB τουρνουά.',
         ],
         [
-          'Διάλεξε ChessX αν θέλεις έναν απλό, ελαφρύ PGN editor',
-          'Γρήγορο στην εγκατάσταση για επεξεργασία αρχείων PGN, δέντρο ανοιγμάτων και βασική ανάλυση με μια μηχανή UCI, χωρίς επιπλέον ενότητες.',
+          'En Croissant: σόλο εργαλείο SQLite και ρεπερτορίου',
+          'Εστιάζει σε σόλο μελέτη με βάσεις SQLite, συγχρονισμό Lichess/Chess.com και επανάληψη ρεπερτορίου, χωρίς ανάγνωση .cbh/.cbv, WebRTC δωμάτια, βιβλία PDF/EPUB ή OTB scouting.',
         ],
         [
-          'Διάλεξε Ruru Chess αν θέλεις ένα πλήρες περιβάλλον μελέτης σε μία εφαρμογή',
-          'Ανοίγει .cbh, .cbv, .si4 και PGN (ακόμα και μέσα σε .7z/.zip), έχει ζωντανή κοινή ανάλυση σε browser με φωνή/κάμερα/βίντεο, βιβλία PDF & EPUB, τοπικό Game Review Coach χωρίς LLM και OTB τουρνουά.',
+          'ChessX: βασικός PGN viewer και editor',
+          'Απλό περιβάλλον Qt για άνοιγμα αρχείων PGN, δέντρο ανοιγμάτων και βασική ανάλυση με μηχανή UCI, χωρίς υποστήριξη .cbh/.cbv, εργαλεία βιβλίων ή κοινή ανάλυση.',
         ],
       ],
-      featuresEyebrow: 'Πού ξεχωρίζει το καθένα',
-      featuresTitle: 'Τέσσερα δωρεάν open-source προγράμματα, τέσσερις διαφορετικές προσεγγίσεις',
+      featuresEyebrow: 'Συνοπτική εικόνα',
+      featuresTitle: 'Τέσσερα δωρεάν open-source προγράμματα με διαφορετικό εύρος',
       featuresLead:
-        'Κανένα από τα τέσσερα δεν έχει συνδρομή και όλα εξάγουν στάνταρ PGN, οπότε οι παρτίδες σου μένουν πάντα δικές σου. Το Ruru Chess είναι ανεξάρτητο έργο και δεν σχετίζεται με τα En Croissant, Scid vs. PC, ChessX ή την ChessBase GmbH.',
+        'Και τα τέσσερα είναι δωρεάν, ανοιχτού κώδικα και εξάγουν στάνταρ PGN, οπότε οι παρτίδες σου μένουν πάντα δικές σου. Το Ruru Chess είναι ανεξάρτητο έργο και δεν σχετίζεται με τα En Croissant, Scid vs. PC, ChessX ή την ChessBase GmbH.',
       cards: [
         {
+          tag: 'Ruru Chess 4.1',
+          title: 'Τοπική βάση μαζί με κοινή ανάλυση, βιβλία, Screen Snip, Coach & OTB',
+          text: 'Συνδυάζει τοπικές βάσεις SQLite και ανάγνωση <a href="../open-cbh-cbv-files/">.cbh, .cbv και .si4</a> με <a href="../live-chess-analysis/">ζωντανή κοινή ανάλυση</a> (φωνή, κάμερα, συγχρονισμένο βίντεο), <a href="../pdf-chess-book-to-pgn/">βιβλία PDF &amp; EPUB</a>, <a href="../chess-screen-scanner-fen-pgn/">Παγκόσμιο Απόκομμα Οθόνης</a>, <a href="../free-chess-game-review/">τοπικό Ruru Coach</a> και <a href="../otb-chess-tournaments/">OTB τουρνουά</a>.',
+        },
+        {
           tag: 'Scid vs. PC',
-          title: 'Δοκιμασμένο κλασικό για εγγενείς βάσεις .si4',
-          text: 'Ιδανικό αν διατηρείς ήδη μεγάλες συλλογές .si4 και θέλεις εγγενή εγγραφή σε .si4, ελάχιστες απαιτήσεις και παιχνίδι στο FICS. Δεν διαθέτει ενσωματωμένα δωμάτια ζωντανής ανάλυσης, μετατροπή PDF/EPUB βιβλίων ή κατάλογο OTB τουρνουά.',
+          title: 'Κλασικό Tk περιβάλλον για εγγενείς βάσεις .si4',
+          text: 'Εστιάζει σε εγγενείς συλλογές .si4 (ανάγνωση/εγγραφή), φίλτρα αναζήτησης και FICS με μικρές απαιτήσεις μνήμης. Δεν διαθέτει ενσωματωμένα δωμάτια ζωντανής ανάλυσης, μετατροπή PDF/EPUB, Screen Snip ή κατάλογο OTB τουρνουά.',
         },
         {
           tag: 'En Croissant',
-          title: 'Μοντέρνο Rust/Tauri περιβάλλον για παρτίδες & ρεπερτόριο',
-          text: 'Δημοφιλής open-source εφαρμογή με γρήγορο μοντέρνο UI, βάσεις SQLite, λήψη μηχανών/βάσεων, εξάσκηση ρεπερτορίου και αναφορές παρτίδων. Εστιάζει στη σόλο μελέτη χωρίς WebRTC δωμάτια, ανάγνωση .cbh/.cbv, βιβλία PDF/EPUB ή scouting τουρνουά.',
+          title: 'Περιβάλλον Rust/Tauri για σόλο παρτίδες & ρεπερτόριο',
+          text: 'Εστιάζει στη σόλο μελέτη με βάσεις SQLite, λήψη μηχανών, εξάσκηση ρεπερτορίου και αναφορές παρτίδων. Δεν περιλαμβάνει ανάγνωση .cbh/.cbv, WebRTC δωμάτια, βιβλία PDF/EPUB ή OTB scouting.',
         },
         {
           tag: 'ChessX',
-          title: 'Απλό, στοχευμένο εργαλείο PGN',
-          text: 'Πρακτικό αν χρειάζεσαι ένα κλασικό Qt πρόγραμμα για άνοιγμα συλλογών PGN, σχολιασμό και βασική ανάλυση Stockfish. Δεν ανοίγει αρχεία ChessBase .cbh/.cbv και δεν έχει ζωντανή συνεργατική ανάλυση.',
-        },
-        {
-          tag: 'Ruru Chess 4.0',
-          title: 'Τοπική βάση μαζί με κοινή ανάλυση, βιβλία, Coach & OTB',
-          text: 'Συνδυάζει τοπικές βάσεις SQLite και ανάγνωση <a href="../open-cbh-cbv-files/">.cbh, .cbv και .si4</a> με <a href="../live-chess-analysis/">ζωντανή κοινή ανάλυση</a> (φωνή, κάμερα, συγχρονισμένο βίντεο), <a href="../pdf-chess-book-to-pgn/">βιβλία PDF &amp; EPUB</a>, <a href="../free-chess-game-review/">τοπικό Ruru Coach</a> και <a href="../otb-chess-tournaments/">OTB τουρνουά</a>.',
+          title: 'Βασικός PGN viewer σε Qt',
+          text: 'Κλασικό Qt πρόγραμμα για άνοιγμα συλλογών PGN, σχολιασμό και βασική ανάλυση Stockfish. Πιο περιορισμένο σε εύρος, χωρίς υποστήριξη .cbh/.cbv ή ζωντανή συνεργατική ανάλυση.',
         },
       ],
       compareEyebrow: 'Πίνακας Σύγκρισης',
       compareTitle: 'Ruru Chess, En Croissant, Scid vs. PC & ChessX',
-      compareCols: ['Δυνατότητα', 'Scid vs. PC', 'En Croissant', 'ChessX', 'Ruru Chess 4.0'],
+      compareCols: ['Δυνατότητα', 'Scid vs. PC', 'En Croissant', 'ChessX', 'Ruru Chess 4.1'],
       compareRows: [
         ['Λειτουργικά', 'Windows, macOS, Linux', 'Windows, macOS, Linux', 'Windows, macOS, Linux', 'Windows, macOS (ARM/Intel), Linux (.AppImage/.deb)'],
         ['Κόστος & Άδεια', 'Δωρεάν (GPL-2.0)', 'Δωρεάν (GPL-3.0)', 'Δωρεάν (GPL-2.0)', 'Δωρεάν (GPL-3.0 / AGPL-3.0), μηδέν τηλεμετρία'],
         ['Μορφές Βάσεων', 'Εγγενές .si4 (ανάγνωση/εγγραφή), PGN', 'SQLite (.db3), PGN', 'PGN', 'Τοπικό SQLite + ανάγνωση .pgn, .cbh, .cbv, .si4 (.7z/.zip) + εξαγωγή PGN'],
         ['Μηχανές UCI & Tablebases', 'Stockfish, UCI, Syzygy', 'Stockfish, Lc0, UCI', 'Stockfish, UCI', 'Stockfish, Lc0, Maia, 2η μηχανή, 7-piece Syzygy'],
         ['Ζωντανή Κοινή Ανάλυση (Browser, Φωνή & Βίντεο)', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'Ενσωματωμένη (χωρίς λογαριασμό, βελάκια, WebRTC φωνή/κάμερα, συγχρονισμένο βίντεο)'],
-        ['Μελέτη & Εισαγωγή Βιβλίων PDF / EPUB', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'PDF & EPUB χωρίς DRM δίπλα στη σκακιέρα + Βιβλίο σε Βάση τοπικά (OCR σκαναρισμένων σε Windows)'],
+        ['Βιβλία PDF/EPUB & Απόκομμα Οθόνης', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'Όχι ενσωματωμένη', 'PDF & EPUB δίπλα στη σκακιέρα, Βιβλίο σε Βάση, τοπικό OCR/Scan Pack (Win/Mac/Linux) & Παγκόσμιο Screen Snip'],
         ['Πλήρης Ανάλυση Παρτίδας & Coach Offline', 'Σχολιασμός μηχανής & έλεγχος λαθών', 'Αναφορά παρτίδας & γράφημα ακρίβειας', 'Ανάλυση παρτίδας με μηχανή', 'Παράλληλος Stockfish 2 περασμάτων, Ruru Coach χωρίς LLM, Ιστορία Παρτίδας, εξάσκηση λαθών'],
         ['OTB Τουρνουά & Scouting Chess-Results .xlsx', 'Όχι ενσωματωμένο', 'Όχι ενσωματωμένο', 'Όχι ενσωματωμένο', 'Ζωντανός κατάλογος (κυρίως Ευρώπη), προσωπικά παράβολα/προσφορές, 79 νομίσματα, .ics & τοπικό .xlsx'],
         ['Προετοιμασία, Προπόνηση & Bots', 'Τακτικά, στατιστικά δέντρου, παιχνίδι με μηχανή', 'Ρεπερτόριο SRS, ασκήσεις, Lichess/Chess.com sync', 'Δέντρο ανοιγμάτων, βασική εξάσκηση', 'Προετοιμασία FIDE + Lichess/Chess.com, Glicko-2 τακτικά, 86 μαθήματα, 10 bots + Maia, Watch Live'],
@@ -2090,7 +2091,7 @@ export default [
         ],
         [
           'Πώς συγκρίνεται το Ruru Chess με το Scid vs. PC;',
-          'Το Scid vs. PC είναι εξαιρετική επιλογή αν χρειάζεσαι συγκεκριμένα εγγενή εγγραφή σε αρχεία .si4 ή ένα πολύ ελαφρύ παραδοσιακό περιβάλλον. Το Ruru Chess διαβάζει αρχεία .si4 μαζί με .cbh, .cbv και PGN σε μοντέρνο περιβάλλον και προσθέτει κοινή ανάλυση, εργαλεία βιβλίων PDF/EPUB, τοπικό Game Review Coach, Προετοιμασία Αντιπάλου (FIDE/Lichess/Chess.com), Watch Live και OTB τουρνουά.',
+          'Το Scid vs. PC εστιάζει στην εγγενή εγγραφή αρχείων .si4 μέσα σε παραδοσιακό περιβάλλον Tk. Το Ruru Chess διαβάζει αρχεία .si4 μαζί με .cbh, .cbv και PGN σε μοντέρνο περιβάλλον και προσθέτει κοινή ανάλυση, εργαλεία βιβλίων PDF/EPUB, Παγκόσμιο Απόκομμα Οθόνης, τοπικό Game Review Coach, Προετοιμασία Αντιπάλου (FIDE/Lichess/Chess.com), Watch Live και OTB τουρνουά.',
         ],
         [
           'Ποια δωρεάν βάση σκακιού ανοίγει αρχεία .cbh και .cbv σε Mac και Linux;',
@@ -2098,7 +2099,7 @@ export default [
         ],
         [
           'Τι ΔΕΝ κάνει το Ruru Chess σε σχέση με πληρωμένες εμπορικές βάσεις;',
-          'Το Ruru Chess δεν γράφει σε ιδιόκτητα αρχεία .cbh ή .cbz (οι αλλαγές αποθηκεύονται τοπικά σε SQLite ή εξάγονται σε στάνταρ PGN), δεν περιλαμβάνει εμπορικές mega-βάσεις με πνευματικά δικαιώματα και το OCR για σκαναρισμένα βιβλία λειτουργεί προς το παρόν μόνο στα Windows (τα ψηφιακά PDF και EPUB χωρίς DRM δουλεύουν και στα 3 λειτουργικά).',
+          'Το Ruru Chess δεν γράφει σε ιδιόκτητα αρχεία .cbh ή .cbz (οι αλλαγές αποθηκεύονται τοπικά σε SQLite ή εξάγονται σε στάνταρ PGN), δεν περιλαμβάνει εμπορικές mega-βάσεις με πνευματικά δικαιώματα και οι εγκαταστάτες Windows/macOS δεν έχουν ακόμη ψηφιακή υπογραφή (αναμένεται υπογραφή SignPath και δίνονται SHA-256 checksums σε κάθε έκδοση).',
         ],
         [
           'Μπορώ να δοκιμάσω πολλά προγράμματα χωρίς να χάσω τις παρτίδες μου;',
@@ -2107,6 +2108,212 @@ export default [
       ],
       ctaTitle: 'Δοκίμασε το Ruru Chess δίπλα στις υπάρχουσες βάσεις σου.',
       ctaLead: '100% δωρεάν και ανοιχτού κώδικα σε Windows, macOS και Linux. Τα πρωτότυπα αρχεία .pgn, .cbh, .cbv και .si4 μένουν ανέπαφα.',
+    },
+  },
+
+  {
+    slug: 'chess-screen-scanner-fen-pgn',
+    img: 'book',
+    insetImg: 'bookpage.webp',
+    homeSection: 'books',
+    ctaDownloads: true,
+    en: {
+      navLabel: 'Chess Screen Scanner (FEN & PGN)',
+      title: 'Free Chess Board & Move Scanner from Screen: YouTube, Kindle & PDF to FEN / PGN | Ruru Chess',
+      description:
+        'Scan any chess diagram or multi-page move list directly from your screen (YouTube, Kindle, PDF, Lichess, Chess.com, dark or light mode) into FEN, PGN, and Stockfish analysis. 100% free, open source, and offline on Windows, macOS, and Linux.',
+      keywords:
+        'chess board scanner from screen, scan chess board from YouTube to FEN, chess diagram scanner free offline, extract chess moves from screen to PGN, chess OCR screen snip, Kindle chess book to PGN, free Chessvision alternative offline, scan chessboard screenshot to Stockfish',
+      eyebrow: 'Global Desktop Screen Snip · Free & Offline',
+      h1: 'Scan chess boards &amp; move lists from anywhere on your screen.',
+      lead: 'See an interesting position in a YouTube video, a Kindle chess book, a PDF, or a web article? With <strong>Ruru Chess Global Screen Snip</strong>, drag a rectangle over any board diagram or move list on any monitor to capture it directly into an interactive board with Stockfish, variations, and clean PGN export. Runs 100% locally on Windows, macOS, and Linux with zero cloud uploads.',
+      cta: 'Download Ruru Chess Free',
+      ctaSub: 'v{version} · Windows, macOS & Linux · 100% Offline',
+      imgAlt: 'Chess position and move list captured from screen into Ruru Chess for Stockfish analysis and PGN export',
+      insetAlt: 'Chess page scanned with Ruru Chess Global Screen Snip',
+      pdfTag: 'Screen Snip',
+      stepsEyebrow: 'How it works',
+      stepsTitle: 'From any screen to FEN, PGN & Stockfish in 4 steps',
+      steps: [
+        [
+          'Click Screen Snip in Ruru Chess',
+          'Trigger Global Desktop Screen Snip across any monitor or application, including YouTube, Twitch, Kindle, browser tabs, PDFs, Lichess, or Chess.com.',
+        ],
+        [
+          'Drag over a diagram or move text',
+          'Draw a box over a chessboard to recognize the exact FEN position, or over move notation (including 2-column Lichess/Chess.com tables, figurines, and dark-mode pages with automatic inversion).',
+        ],
+        [
+          'Scroll across up to 8 pages with the floating bar',
+          'Enable “Multiple pages” to keep a small always-on-top toolbar while you scroll your book or webpage, capturing up to 8 consecutive snips into one continuous game.',
+        ],
+        [
+          'Analyze with Stockfish & save to PGN',
+          'Step through the lines on the board, run multi-line Stockfish or Ruru Coach analysis, save to your local SQLite database, or copy/export clean FEN and PGN.',
+        ],
+      ],
+      featuresEyebrow: 'More than a single-board FEN grabber',
+      featuresTitle: 'Scans both board positions and full multi-page move trees offline',
+      featuresLead:
+        'Browser extensions only grab a single board image and often upload screenshots to remote servers. Ruru Chess runs locally on your desktop and captures both diagrams and multi-page game notation straight into a real database.',
+      cards: [
+        {
+          tag: 'Any Window or Monitor',
+          title: 'YouTube, Kindle, PDF, Lichess & Chess.com',
+          text: 'Works over any application on multi-monitor setups, handling light themes, dark themes (auto-invert), thin 1080p book figurines, and 2-column web move tables.',
+        },
+        {
+          tag: 'Multi-Page Floating Bar',
+          title: 'Capture up to 8 pages into one game',
+          text: 'Instead of losing context on page turns, the small always-on-top floating bar lets you scroll to the next page, add another snip, undo, or finish whenever ready.',
+        },
+        {
+          tag: 'Local OCR & Figurine AI',
+          title: '100% offline on Windows, macOS & Linux',
+          text: 'Uses local diagram recognition, an ONNX figurine classifier, Windows OCR, native macOS Vision OCR, and optional in-app Scan Packs for Windows, Linux (x64 & arm64), and Apple Silicon macOS.',
+        },
+        {
+          tag: 'Full Chess Workspace',
+          title: 'Direct to Stockfish, Reference DB & PGN',
+          text: 'Captured positions and games land directly inside your chess database, ready for Stockfish/Lc0/Maia lines, opening reference lookups, Live Shared Analysis, and standard PGN export.',
+        },
+      ],
+      compareEyebrow: 'Comparison',
+      compareTitle: 'Browser-only FEN scanners vs. Ruru Chess Global Screen Snip',
+      compareCols: ['Capability', 'Browser FEN extension / web tool', 'Ruru Chess (Free Desktop)'],
+      compareRows: [
+        ['Scan board from YouTube or browser', 'Single diagram to FEN', 'Board diagram to FEN plus full move notation to PGN'],
+        ['Scan from desktop apps (Kindle, PDF readers, video players)', 'Usually limited to browser tabs', 'Works over any window on any monitor'],
+        ['Capture multi-page games across page turns', 'Not supported', 'Floating mini-toolbar for up to 8 consecutive pages'],
+        ['Dark mode & 2-column move tables', 'Varies / FEN only', 'Auto dark-mode invert & 2-column Lichess/Chess.com support'],
+        ['Privacy & limits', 'Often cloud-processed or daily scan limits', '100% local offline processing, zero scan limits, zero telemetry'],
+        ['Save into local database & analyze offline', 'Copy FEN to another site', 'Direct into local SQLite DB, Stockfish, Ruru Coach & PGN export'],
+      ],
+      faqEyebrow: 'Questions & Answers',
+      faqTitle: 'Chess screen scanner & Screen Snip FAQ',
+      faq: [
+        [
+          'Can I scan a chessboard from a YouTube video or livestream?',
+          'Yes. Pause the video on any 2D board, click Global Screen Snip in Ruru Chess, and draw a box around the board. Ruru recognizes the pieces locally and opens the FEN position directly for Stockfish analysis.',
+        ],
+        [
+          'Does it also read chess moves from screen, not just diagrams?',
+          'Yes. You can snip move notation from e-books, Kindle, web articles, PDFs, or 2-column Lichess/Chess.com tables, and combine up to 8 consecutive pages using the floating multi-page toolbar.',
+        ],
+        [
+          'Does Global Screen Snip upload my screenshots to a server?',
+          'No. All screen capture, diagram recognition, figurine classification, and OCR run 100% locally on your computer with zero telemetry.',
+        ],
+        [
+          'Which operating systems are supported?',
+          'Global Desktop Screen Snip works on Windows, macOS (with built-in Apple Vision OCR and optional Apple Silicon Scan Pack), and Linux (with optional x64 and arm64 Scan Packs installed in one click inside the app).',
+        ],
+        [
+          'How is this different from Book to Database?',
+          'Use <a href="../pdf-chess-book-to-pgn/">Book to Database / Study a PDF</a> when you have a local PDF or DRM-free EPUB file on disk. Use Global Screen Snip when the position or moves are in another app, a YouTube video, a website, or an e-reader on your screen.',
+        ],
+      ],
+      ctaTitle: 'Scan any chess position or game from your screen, free and offline.',
+      ctaLead: 'Free, open source (GPL / AGPL) on Windows, macOS, and Linux, together with local chess databases, Stockfish, Ruru Coach, and live shared study.',
+    },
+    el: {
+      navLabel: 'Σαρωτής Σκακιέρας Οθόνης (FEN & PGN)',
+      title: 'Δωρεάν Σάρωση Σκακιέρας & Κινήσεων από Οθόνη (YouTube, Kindle, PDF σε FEN/PGN) | Ruru Chess',
+      description:
+        'Σάρωσε οποιοδήποτε σκακιστικό διάγραμμα ή κινήσεις πολλών σελίδων απευθείας από την οθόνη σου (YouTube, Kindle, PDF, Lichess, Chess.com) σε FEN, PGN και ανάλυση Stockfish. 100% δωρεάν, ανοιχτού κώδικα και offline σε Windows, macOS και Linux.',
+      keywords:
+        'σάρωση σκακιέρας από οθόνη, διάγραμμα σκακιού από YouTube σε FEN, αναγνώριση σκακιέρας screenshot, κινήσεις σκακιού από οθόνη σε PGN, δωρεάν εναλλακτική Chessvision offline, Ruru Chess Screen Snip',
+      eyebrow: 'Παγκόσμιο Απόκομμα Οθόνης · Δωρεάν & Offline',
+      h1: 'Σάρωσε σκακιέρες &amp; κινήσεις από οπουδήποτε στην οθόνη σου.',
+      lead: 'Βλέπεις μια ενδιαφέρουσα θέση σε βίντεο YouTube, βιβλίο Kindle, PDF ή ιστοσελίδα; Με το <strong>Παγκόσμιο Απόκομμα Οθόνης του Ruru Chess</strong>, μαρκάρεις οποιοδήποτε διάγραμμα ή λίστα κινήσεων σε όποια οθόνη θέλεις και περνάει αμέσως στη σκακιέρα με Stockfish, βαριάντες και εξαγωγή PGN. Τρέχει 100% τοπικά σε Windows, macOS και Linux χωρίς να ανεβαίνει τίποτα στο internet.',
+      cta: 'Κατέβασε το Ruru Chess Δωρεάν',
+      ctaSub: 'v{version} · Windows, macOS & Linux · 100% Offline',
+      imgAlt: 'Θέση και κινήσεις σκακιού που σαρώθηκαν από την οθόνη στο Ruru Chess για ανάλυση Stockfish και εξαγωγή PGN',
+      insetAlt: 'Σελίδα σκακιού που σαρώθηκε με το Παγκόσμιο Απόκομμα Οθόνης του Ruru Chess',
+      pdfTag: 'Απόκομμα Οθόνης',
+      stepsEyebrow: 'Πώς λειτουργεί',
+      stepsTitle: 'Από κάθε οθόνη σε FEN, PGN & Stockfish σε 4 βήματα',
+      steps: [
+        [
+          'Πάτα Απόκομμα Οθόνης στο Ruru Chess',
+          'Ενεργοποίησε το Παγκόσμιο Απόκομμα Οθόνης πάνω από οποιοδήποτε παράθυρο ή οθόνη (YouTube, Twitch, Kindle, browser, PDF, Lichess, Chess.com).',
+        ],
+        [
+          'Μάρκαρε διάγραμμα ή κείμενο κινήσεων',
+          'Τράβα πλαίσιο γύρω από μια σκακιέρα για άμεση αναγνώριση θέσης (FEN) ή γύρω από κινήσεις (και πίνακες 2 στηλών Lichess/Chess.com, φιγουρίνια, ελληνικά/γερμανικά γράμματα και dark mode με αυτόματη αντιστροφή).',
+        ],
+        [
+          'Σκρόλαρε έως 8 σελίδες με την αιωρούμενη μπάρα',
+          'Ενεργοποίησε το «Πολλές σελίδες» ώστε μια μικρή always-on-top μπάρα να μένει μπροστά καθώς αλλάζεις σελίδα, ενώνοντας έως 8 διαδοχικά αποκόμματα σε μία ενιαία παρτίδα.',
+        ],
+        [
+          'Ανάλυση με Stockfish & αποθήκευση σε PGN',
+          'Δες αμέσως γραμμές Stockfish ή Ruru Coach, αποθήκευσε στη τοπική σου βάση SQLite ή κάνε εξαγωγή σε καθαρό FEN και PGN.',
+        ],
+      ],
+      featuresEyebrow: 'Πέρα από έναν απλό σαρωτή FEN',
+      featuresTitle: 'Αναγνωρίζει και διαγράμματα και ολόκληρες παρτίδες πολλών σελίδων offline',
+      featuresLead:
+        'Τα browser extensions διαβάζουν συνήθως μόνο μία εικόνα σκακιέρας και συχνά στέλνουν screenshots σε servers. Το Ruru Chess τρέχει εντελώς τοπικά και φέρνει τόσο διαγράμματα όσο και κινήσεις πολλών σελίδων κατευθείαν στη βάση σου.',
+      cards: [
+        {
+          tag: 'Οποιοδήποτε Παράθυρο',
+          title: 'YouTube, Kindle, PDF, Lichess & Chess.com',
+          text: 'Δουλεύει πάνω από κάθε εφαρμογή και σε πολλές οθόνες, με αυτόματη αντιστροφή dark mode, βελτίωση λεπτών φιγουρινιών 1080p και υποστήριξη πινάκων 2 στηλών.',
+        },
+        {
+          tag: 'Αιωρούμενη Μπάρα Πολλών Σελίδων',
+          title: 'Έως 8 σελίδες σε μία παρτίδα',
+          text: 'Χωρίς να πηγαινοέρχεσαι στο Ruru σε κάθε αλλαγή σελίδας: σκρολάρεις κανονικά, πατάς «Προσθήκη», έχεις Αναίρεση και στο τέλος «Εισαγωγή».',
+        },
+        {
+          tag: 'Τοπικό OCR & ONNX AI',
+          title: '100% offline σε Windows, macOS & Linux',
+          text: 'Χρησιμοποιεί τοπική αναγνώριση διαγραμμάτων, ταξινομητή φιγουρινιών ONNX, Windows OCR, εγγενές macOS Vision OCR και προαιρετικό Scan Pack για Windows, Linux (x64 & arm64) και Apple Silicon macOS.',
+        },
+        {
+          tag: 'Πλήρης Βάση Σκακιού',
+          title: 'Απευθείας σε Stockfish, Βάση Αναφοράς & PGN',
+          text: 'Κάθε θέση ή παρτίδα ανοίγει έτοιμη για Stockfish/Lc0/Maia, έλεγχο στη Βάση Αναφοράς, Ζωντανή Κοινή Ανάλυση και εξαγωγή PGN.',
+        },
+      ],
+      compareEyebrow: 'Σύγκριση',
+      compareTitle: 'Browser FEN extensions vs. Παγκόσμιο Απόκομμα Οθόνης Ruru Chess',
+      compareCols: ['Δυνατότητα', 'Browser FEN extension / online tool', 'Ruru Chess (Δωρεάν Desktop)'],
+      compareRows: [
+        ['Σάρωση σκακιέρας από YouTube ή browser', 'Μόνο ένα διάγραμμα σε FEN', 'Διάγραμμα σε FEN + ολόκληρες κινήσεις σε PGN'],
+        ['Σάρωση από desktop εφαρμογές (Kindle, PDF readers, βίντεο)', 'Συνήθως μόνο μέσα στον browser', 'Δουλεύει πάνω από κάθε παράθυρο και οθόνη'],
+        ['Συνεχόμενες κινήσεις πολλών σελίδων', 'Δεν υποστηρίζεται', 'Αιωρούμενη μπάρα για έως 8 συνεχόμενες σελίδες'],
+        ['Dark mode & πίνακες 2 στηλών', 'Περιορισμένα / μόνο FEN', 'Αυτόματη αντιστροφή dark mode & πίνακες Lichess/Chess.com'],
+        ['Απόρρητο & όρια', 'Συχνά cloud ή ημερήσιο όριο σαρώσεων', '100% τοπικά offline, χωρίς όριο, μηδέν τηλεμετρία'],
+        ['Αποθήκευση σε βάση & ανάλυση offline', 'Αντιγραφή FEN σε άλλο site', 'Απευθείας σε τοπική βάση SQLite, Stockfish, Ruru Coach & PGN'],
+      ],
+      faqEyebrow: 'Συχνές Ερωτήσεις',
+      faqTitle: 'Απορίες για τη σάρωση σκακιέρας και κινήσεων από οθόνη',
+      faq: [
+        [
+          'Μπορώ να σαρώσω μια σκακιέρα από βίντεο στο YouTube ή livestream;',
+          'Ναι. Κάνεις παύση σε οποιαδήποτε 2D σκακιέρα, πατάς Απόκομμα Οθόνης στο Ruru Chess και μαρκάρεις τη σκακιέρα. Το Ruru αναγνωρίζει τη θέση τοπικά και την ανοίγει αμέσως για ανάλυση με Stockfish.',
+        ],
+        [
+          'Διαβάζει και κινήσεις από την οθόνη, όχι μόνο διαγράμματα;',
+          'Ναι. Μπορείς να μαρκάρεις κινήσεις από e-books, Kindle, ιστοσελίδες, PDF ή πίνακες 2 στηλών (Lichess/Chess.com), και να ενώσεις έως 8 σελίδες με την αιωρούμενη μπάρα.',
+        ],
+        [
+          'Ανεβαίνουν τα screenshots μου σε κάποιον server;',
+          'Όχι. Όλη η αναγνώριση διαγραμμάτων, φιγουρινιών και το OCR τρέχουν 100% τοπικά στον υπολογιστή σου, χωρίς τηλεμετρία.',
+        ],
+        [
+          'Σε ποια λειτουργικά δουλεύει;',
+          'Σε Windows, macOS (με ενσωματωμένο Apple Vision OCR και προαιρετικό Apple Silicon Scan Pack) και Linux (με προαιρετικά Scan Pack για x64 και arm64 μέσα από την εφαρμογή).',
+        ],
+        [
+          'Ποια η διαφορά από το «Βιβλίο σε Βάση»;',
+          'Χρησιμοποίησε το <a href="../pdf-chess-book-to-pgn/">Βιβλίο σε Βάση / Μελέτη με PDF</a> όταν έχεις τοπικό αρχείο PDF ή EPUB στον δίσκο σου. Χρησιμοποίησε το Παγκόσμιο Απόκομμα Οθόνης όταν η θέση ή οι κινήσεις βρίσκονται σε άλλη εφαρμογή, βίντεο YouTube, ιστοσελίδα ή e-reader.',
+        ],
+      ],
+      ctaTitle: 'Σάρωσε οποιαδήποτε θέση ή παρτίδα από την οθόνη σου, δωρεάν και offline.',
+      ctaLead: 'Δωρεάν και ανοιχτού κώδικα (GPL / AGPL) σε Windows, macOS και Linux, μαζί με τοπικές βάσεις, Stockfish, Ruru Coach και ζωντανή κοινή ανάλυση.',
     },
   },
 ];

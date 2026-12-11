@@ -4,7 +4,7 @@
 
 # Ruru Chess
 
-**Free, open-source chess database, analysis, opponent prep, OTB tournaments, and live shared study app for Windows, macOS, and Linux.**
+**Free, open-source chess database, live shared analysis, PDF/EPUB book study, screen scanner, and offline game review for Windows, macOS, and Linux.**
 
 [![Latest Release](https://img.shields.io/github/v/release/RuruChess/ruru-chess?color=175cd3&label=Release)](https://github.com/RuruChess/ruru-chess/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b)](https://ruruchess.com/#download)
@@ -13,7 +13,7 @@
 
 [Download (Windows / macOS / Linux)](https://github.com/RuruChess/ruru-chess/releases/latest) · [Website (English)](https://ruruchess.com/) · [Ιστοσελίδα (Ελληνικά)](https://ruruchess.com/el/) · [Shared Live Analysis](https://ruruchess.com/live-chess-analysis/)
 
-[Video Tour — Part 1 (YouTube)](https://youtu.be/YMHT8N0o0So) · [Live Analysis, Play a Friend & Teams — Part 2 (YouTube)](https://youtu.be/x8G3wYcd5SQ) · [Books, PDF Study & EPUB — Part 3 (YouTube)](https://youtu.be/92ygwaQ056g) · [Opponent Prep & OTB Tournaments, Part 4 (YouTube)](https://youtu.be/kjeWCzy4kdY)
+[Video Tour, Part 1 (YouTube)](https://youtu.be/YMHT8N0o0So) · [Live Analysis, Play a Friend & Teams, Part 2 (YouTube)](https://youtu.be/x8G3wYcd5SQ) · [Books, PDF Study & EPUB, Part 3 (YouTube)](https://youtu.be/92ygwaQ056g) · [Opponent Prep & OTB Tournaments, Part 4 (YouTube)](https://youtu.be/kjeWCzy4kdY)
 
 </div>
 
@@ -23,17 +23,16 @@
   <img src="site/src/img/analysis-en.webp" alt="Ruru Chess multi-line Stockfish analysis with board arrows, evaluation bar, and figurine notation" width="960">
 </p>
 
-**Ruru Chess** opens **PGN**, **ChessBase (`.cbh`, `.cbv`)**, and **Scid (`.si4`)** databases directly on your computer (read-only, even inside `.7z` or `.zip` archives) and brings Stockfish/Lc0/Maia analysis, Full Game Review with Ruru Coach, OTB Tournaments & scouting, live shared study with voice & video, opponent preparation, friends & study teams, Watch Live tournaments, tactics, lessons, and local PDF & EPUB chess book study/import into one fast standalone desktop app for **Windows, macOS, and Linux**. No ads, no subscriptions, and no telemetry.
+**Ruru Chess** is a fast, standalone desktop app for **Windows, macOS, and Linux** that combines a local SQLite chess database (opening **`.pgn`**, **`.cbh`**, **`.cbv`**, and **`.si4`** files read-only, even inside `.7z` or `.zip` archives; you bring your own files, not affiliated with ChessBase GmbH), **Live Shared Analysis** with voice and video, **PDF & DRM-free EPUB book study / Book to Database** with **Global Desktop Screen Snip**, an **Offline Full Game Review Coach** with Stockfish/Lc0/Maia, an **OTB Tournaments Finder with personal filters & Opponent Prep**, and built-in training. Zero ads, zero subscriptions, and zero telemetry.
 
-## What's New in v4.0.0
+## What's New in v4.1.0
 
-- **macOS & Linux support:** native macOS `.dmg` packages (Apple Silicon & Intel) with bundled Node 24, plus Linux `.AppImage` and `.deb` packages (x64 & arm64) with XDG folders, Stockfish download, system Lc0 support, and native file dialogs.
-- **OTB Tournaments & Scouting:** brand-new tab with a live tournament catalog (starting with Europe and expanding), personal entry fees with early-bird deadlines, “Offers for me” filter (free accommodation, hotel discounts, women’s prizes), 79 currencies, `.ics` calendar export, and local Chess-Results `.xlsx` scouting.
-- **Full Game Review & Ruru Coach:** moved right next to Reference in the analysis panel, up to 4× faster with a two-pass parallel engine pool, live Ruru Coach explanations verified on the board, per-phase Summary & Game Story, board quality badges (including teal `□` only-move), analysis arrows, and one-click “Practise my mistakes”.
-- **Books & EPUB Study:** open DRM-free EPUB books directly next to the board (converted locally to cached PDF), new bundled ONNX figurine classifier, Greek piece letters (`Ρ, Β, Π, Α, Ι`), major scanned-book OCR & Snip improvements, and manual “Sync Lichess / Chess.com” for “My Games”.
-- **Themes, GPU Board & Polish:** 5 new classic pattern themes (Velvet, Baroque, Chesterfield, Tartan, Argyle), new default textured wood board, optional Christmas theme with gentle falling snow (toggle via the top-right snowflake), GPU-accelerated board animations, visual column-aligned `↑` / `↓` notation navigation, and clock/eval display controls.
+- **Global Desktop Screen Snip (multi-page):** capture board diagrams (FEN) or move lists from anywhere on screen (YouTube, Kindle, PDF, Lichess, Chess.com, dark or light mode) with a small floating always-on-top toolbar so you can scroll and stitch up to 8 consecutive pages into one game.
+- **macOS Vision OCR, German Notation & Linux/Apple Silicon Scan Packs:** built-in Apple Vision OCR and German piece notation (credit: R. L.), optional in-app Scan Packs now available for Linux (`x64` & `arm64`) and Apple Silicon macOS in addition to Windows, plus 17 book and OCR parser fixes from `@DarcioAlberico`.
+- **Configurable Position Index Depth:** choose how deep each database position index goes (`12` moves up to whole game) with a live disk-size estimate right from the database or Reference tab.
+- **Reorganized Settings & UI Customization:** 9 clear sidebar categories, UI Zoom (`90%` to `150%`), notation styling, customizable top bar tabs, separate database and game window settings, and Linux Wayland/COSMIC fixes.
 
-Full notes: [v4.0.0 release](https://github.com/RuruChess/ruru-chess/releases/tag/v4.0.0).
+Full notes: [v4.1.0 release](https://github.com/RuruChess/ruru-chess/releases/tag/v4.1.0).
 
 ## Screenshots
 
@@ -60,16 +59,12 @@ Full notes: [v4.0.0 release](https://github.com/RuruChess/ruru-chess/releases/ta
 
 ## Features & Guides
 
-- **[Shared Live Analysis & Video](https://ruruchess.com/live-chess-analysis/):** Analyze games live with a link on `play.ruruchess.com` — guests join from their browser with no account and can move pieces, explore variations, draw arrows, and see your host engine in real time. Includes end-to-end encrypted WebRTC voice/camera, chat, and an embedded YouTube/Twitch/Kick video panel inside Ruru (“For everyone” or “Only for me”).
-- **[Local Databases & Search](https://ruruchess.com/free-chess-database-windows/):** Fast SQLite indexes for millions of games; search by player, Elo, ECO, year, exact position, pawn structure, material balance, or piece maneuvers; duplicate detection and database cleanup.
-- **[Open `.cbh`, `.cbv`, `.si4` & `.pgn` Files](https://ruruchess.com/open-cbh-cbv-files/):** Read `.pgn`, `.cbh` (with comments, variations, symbols, arrows), `.cbv`, and `.si4` files without modifying originals — even inside `.7z` or `.zip` archives — and export standard PGN anytime.
-- **[Offline Analysis & Stockfish GUI](https://ruruchess.com/stockfish-gui-windows/):** Multi-line UCI engine analysis (Stockfish, Lc0, Maia), second engine, threat display, evaluation bar, board arrows, full-game blunder check with accuracy & ACPL graph, opening reference tree, novelty finder, and optional 7-piece Syzygy endgame tablebases.
-- **[Opponent Preparation](https://ruruchess.com/chess-opponent-preparation/):** Combine local FIDE/OTB databases with public Lichess and Chess.com usernames you enter into one opponent dossier with White/Black scores, Elo chart, and an interactive opening repertoire tree.
-- **[Books: Study a PDF & Book to Database](https://ruruchess.com/pdf-chess-book-to-pgn/):** Study a PDF chess book next to the board, or import digital PDF and DRM-free EPUB chess books you own (plus Windows OCR or an optional improved scanned-book reader downloaded locally inside the app) into playable databases with variations, commentary, and exercise training mode — 100% locally on your PC.
-- **Friends & Study Teams:** Optional account (no email or password, 16+) for a permanent friends list and study teams with roles, live presence, chat, direct PGN file sharing with one-click import, and one-click invites to play or analyze together.
-- **Watch Live & Play a Friend:** Follow live chess tournaments with real clocks, open any live game for Stockfish analysis or one-click Shared analysis, or challenge a friend by link in any browser.
-- **Training & Bots:** Adaptive Glicko-2 tactics trainer with spaced repetition, timed runs, streaks, cycles, and daily puzzle; 50 interactive strategy lessons; 36 endgame lessons & engine drills; and 10 human-like bots (plus optional Maia networks).
-- **Languages, Sounds & Themes:** English and Greek UI, figurine / English / Greek notation, custom real-chessboard **Ruru** sounds (plus upload your own audio files), light & dark themes, multi-window or tabbed layout, and a built-in Feedback button.
+- **[Local Chess Database & `.cbh` / `.cbv` / `.si4` / `.pgn` Reader](https://ruruchess.com/open-cbh-cbv-files/):** Fast local SQLite indexes with configurable position index depth (`12` moves up to whole game), search by player, Elo, ECO, exact position, pawn structure, material, or maneuvers, read-only `.pgn`, `.cbh`, `.cbv`, and `.si4` support (even inside `.7z`/`.zip`, originals untouched; you bring your own files), Stockfish/Lc0/Maia analysis, 7-piece Syzygy tablebases, manual Lichess/Chess.com sync, and clean PGN export. ([Mac & Linux guide](https://ruruchess.com/chessbase-alternative-mac-linux/))
+- **[Live Shared Analysis & Video](https://ruruchess.com/live-chess-analysis/):** Host a live analysis room at `play.ruruchess.com` where guests join in any browser with no account. Includes real-time moves, variations, arrows, shared host engine, end-to-end encrypted WebRTC voice and camera, synced YouTube/Twitch/Kick video inside Ruru, plus optional Friends & Study Teams (16+) with direct PGN sharing.
+- **[Books: PDF/EPUB Study, Book to Database & Global Screen Snip](https://ruruchess.com/pdf-chess-book-to-pgn/):** Read digital PDF and DRM-free EPUB chess books you own beside the board, convert books locally into playable databases (with variations, commentary, exercise mode, Greek & German notation, native macOS Vision OCR, and optional Scan Packs for Windows, Linux, and Apple Silicon), or use **[Global Desktop Screen Snip](https://ruruchess.com/chess-screen-scanner-fen-pgn/)** to scan boards (FEN) and multi-page move lists from YouTube, Kindle, PDF, Lichess, or Chess.com, 100% locally.
+- **[Offline Full Game Review Coach & Bots](https://ruruchess.com/free-chess-game-review/):** Two-pass parallel Stockfish review with a deterministic board-verified Ruru Coach (no LLM), Game Story, accuracy per phase, quality badges (including `□` only-move), one-click “Practise my mistakes”, and 10 human-like bots plus Maia.
+- **[OTB Tournaments Finder (with Custom Filters) & Opponent Prep](https://ruruchess.com/otb-chess-tournaments/):** Browse European OTB tournaments with personalized filters (your exact entry fee by Elo/title/age, early-bird deadlines, “Offers for me” for hotel/free-stay/women’s prizes, 79 currencies, `.ics` export; always verify details in the official brochure), load Chess-Results `.xlsx` lists locally for 1-click **[Opponent Prep](https://ruruchess.com/chess-opponent-preparation/)** across FIDE/OTB, Lichess, and Chess.com.
+- **Training, Watch Live & Themes:** Adaptive Glicko-2 tactics trainer with spaced repetition, 50 interactive strategy lessons, 36 endgame lessons & engine drills, Watch Live tournament broadcasts, English and Greek UI, UI Zoom, customizable top tabs, classic pattern themes, and a textured wood board.
 
 ## Run from Source
 
