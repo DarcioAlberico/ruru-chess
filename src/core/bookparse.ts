@@ -3614,12 +3614,13 @@ function matchPlayerLine(line: string): RegExpExecArray | null {
 }
 
 /**
- * ό,τι διαβάζει ο αναγνώστης εικόνας στο κοκκώδες πάνω άκρο μιας μαύρης ταινίας («SAOIAN», «CHAEA TOFRET 微面»): σύντομη
- * γραμμή χωρίς πεζά γράμματα και χωρίς ψηφία. Μετρά μόνο πάνω από γραμμή με τους δύο παίκτες και γραμμή με τόπο και χρονιά
+ * ό,τι διαβάζει ο αναγνώστης εικόνας στο κοκκώδες πάνω άκρο μιας μαύρης ταινίας («SAOIAN», «CHAEA TOFRET 微面», και με
+ * πεζά ή ψηφία: «tmoanehronemsmertadamrknire me.mw.w», «RATMTEAEEA MIMEMR2EEFLNGEPE»): σύντομη γραμμή χωρίς κίνηση, που
+ * δεν τελειώνει πρόταση. Μετρά μόνο πάνω από γραμμή με τους δύο παίκτες και γραμμή με τόπο και χρονιά
  */
 function barJunk(line: string): boolean {
   const t = line.trim();
-  return t.length > 0 && t.length <= 30 && !/[\p{Ll}\d]/u.test(t);
+  return t.length > 0 && t.length <= 45 && !/[.!?:;,]$/.test(t) && !/\d\s?\.\s?(?:\.\.\.)?\s?[KQRBN]?x?[a-h][1-8]/.test(t);
 }
 
 /** Γραμμή μόνο με τους δύο παίκτες («V.Babula – M.Kaminski»), χωρίς τόπο και χρονιά. */
@@ -5635,7 +5636,9 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     // (όχι σε παράγραφο που έγινε ήδη κεφαλίδα παραπάνω, `head` ή `numbered`: το `p` είναι πια κομμένο, και η ίδια
     // κεφαλίδα ξανά άρχιζε δεύτερη παρτίδα και έκοβε από τις κινήσεις όσα γράμματα είχε η κεφαλίδα, «…4.d3 The Giuoco Pianis»)
     const stacked = !exercises && !inToc && !head && !numbered ? stackedGameHead(paragraphs, pi) : null;
-    if (stacked && startsGameOrDiagram(pi + stacked.skip)) {
+    // (και κάτω από διάγραμμα με κείμενο πριν από την πρώτη κίνηση, όπως η γραμμή παικτών παραπάνω, `underDiagram`:
+    // «RATMTEAEEA …» / «A.Nimzowitsch - V.Vukovic» / «Kecskemet 1927» / «The black queen on c6 is very active. … 1.♕h5!»)
+    if (stacked && (startsGameOrDiagram(pi + stacked.skip) || underDiagram(pi + stacked.skip))) {
       if (stacked.leadEnd > 0 && builder) {
         const introPart = p.text.slice(0, stacked.leadEnd).replace(/\s+/g, ' ').trim();
         if (introPart) (builder as Builder).note(normalizeBookText(introPart));

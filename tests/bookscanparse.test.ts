@@ -470,6 +470,18 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/1\. Bc3 f6 2\. Kf1 Kf7/);
   });
 
+  it('θόρυβος με πεζά και ψηφία πάνω από τους παίκτες κάτω από διάγραμμα, και κείμενο πριν από την πρώτη κίνηση («tmoane me.mw.w RA2» / «P.Keres - R.Fischer» / «Curacao 1962» / «White wins. 1.Bc3»)', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const lead = [heading('Chapter 1'), para('A.Old - B.Timer Rome 1800'), para('1.e4 e5 2.Nf3 Nc6', true)];
+    const bishop: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '6k1/5ppp/8/8/8/8/3B1PPP/6K1' } };
+    const text = 'tmoane me.mw.w RA2 P.Keres - R.Fischer Curacao 1962';
+    const lines: BookParagraph = { ...para(text), lineStarts: [text.indexOf('P.'), text.indexOf('Curacao')] };
+    const res = parseBook([...lead, bishop, lines, para('White wins easily. 1.Bc3 f6 2.Kf1 Kf7')], opts);
+    const g = res.games.find((x) => x.root.fen.startsWith('6k1/5ppp/8/8/8/8/3B1PPP/6K1 w '))!;
+    expect([g.headers.White, g.headers.Black, g.headers.Site, g.headers.Date]).toEqual(['P.Keres', 'R.Fischer', 'Curacao', '1962.??.??']);
+    expect(res.pgn).toMatch(/1\. Bc3 f6 2\. Kf1 Kf7/);
+  });
+
   it('η πρώτη κίνηση με αριθμό ορίζει τη θέση και όταν είναι στην επόμενη παράγραφο («weakness on b3…», «19...d4!»)', () => {
     const ex: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '5rk1/pb2q1pp/1r1bpn2/2ppNp2/2P5/PP2P1P1/1BQ2PBP/2R2RK1', turn: null } };
     // (σύμβολο κομματιού από εικόνα κάπου στο βιβλίο: κείμενο από τον αναγνώστη εικόνας)
