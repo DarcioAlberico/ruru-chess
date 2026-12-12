@@ -45,6 +45,11 @@ describe('βιβλία με κείμενο από OCR', () => {
     expect(flat(res.pgn)).toContain('2. Qf3 Nc6 3. Qxf7+ Kxf7');
   });
 
+  it('«0» κολλημένο μετά την κίνηση αντί για το σύμβολο του τσούγκτσβανγκ («1 7.b40»): η κίνηση και η γραμμή μένουν', () => {
+    const res = parseBook([...book, para('1 6.a3 h50 1 7.b40 lLlh7 1 8.cxd6 cxd6')], { title: 'OCR', author: '' });
+    expect(flat(res.pgn)).toContain('16. a3 h5 $22 17. b4 $23 Nh7 18. cxd6 cxd6');
+  });
+
   it('κείμενο χωρίς OCR: χωρίς αλλαγές', () => {
     const res = parseBook([para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 and it is 1 0 times better', true)], { title: 'Clean', author: '' });
     expect(flat(res.pgn)).toContain('3. Bb5 a6 {and it is 1 0 times better}');
