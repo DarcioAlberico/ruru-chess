@@ -430,6 +430,27 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(moves(g2)).toMatch(/^1\. Kf2 Kh1 2\. Kf1 h2 3\. Kf2/);
   });
 
+  it('και χωρίς ετικέτα: η ετικέτα, οι παίκτες και ο τόπος ως χωριστές παράγραφοι, η λύση, και μετά ο πίνακας', () => {
+    const image = para('');
+    const kp: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '8/8/3k4/8/3K4/8/3P4/8', turn: null, id: 1 } };
+    // λευκός βασιλιάς g2, μαύρος βασιλιάς h4 και πιόνι g5· παίζει ο μαύρος
+    const kg: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '8/8/8/6p1/7k/8/6K1/8', turn: null, id: 2 } };
+    const sol: BookParagraph = {
+      ...para(''),
+      runs: [
+        { text: 'A knight pawn is harder to win. ', main: false },
+        { text: '1...Kg4 ', main: true },
+        { text: 'Opposition. ', main: false },
+        { text: '2.Kh2 Kf3 3.Kh3 g4+ 4.Kh2 Kf2 5.Kh1 Kg3', main: true },
+      ],
+    };
+    sol.text = sol.runs.map((r) => r.text).join('');
+    const paras2 = [heading('Chapter 1'), kp, para('1.d3! Ke6 2.Kc5! Kd7', true), para('Diagram 4-2'), heading('A.Alpha – B.Beta'), para('Somewhere 1903'), sol, kg, para('6.Kg1 Kh3 7.Kh1 g3 8.Kg1 g2 9.Kf2 Kh2', true), image];
+    const gs = games(parseBook(paras2, { title: 'T', author: '', trusted: () => true, fixed: () => true }).pgn);
+    const g = gs.find((x) => x.includes('[FEN "8/8/8/6p1/7k/8/6K1/8 b')) ?? '';
+    expect(moves(g)).toMatch(/^1\.\.\. Kg4 2\. Kh2 Kf3 3\. Kh3 g4\+ 4\. Kh2 Kf2 5\. Kh1 Kg3 6\. Kg1 Kh3 7\. Kh1 g3 8\. Kg1 g2 9\. Kf2 Kh2/);
+  });
+
   it('κίνηση που χάθηκε πριν από διάγραμμα με λεζάντα: συμπληρώνεται από τη θέση του, με την επόμενη κίνηση μετά τη λεζάντα', () => {
     // «4...Nf6» διαβάστηκε «4...6»· το διάγραμμα δείχνει τη θέση μετά το 4...Nf6 και η λεζάντα το λέει
     const afterNf6: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R', turn: null } };
