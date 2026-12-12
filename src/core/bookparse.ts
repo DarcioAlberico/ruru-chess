@@ -5160,8 +5160,18 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
           // συνήθως σωστή, αλλά δείχνει και θέσεις βαριάντας)
           const keep = () => {
             const next: BookParagraph[] = [];
-            for (let j = pi + 1; j < paragraphs.length && next.length < 4; j++) if (!ex.consumed.has(j)) next.push(paragraphs[j]);
-            const { tip, diagram } = b.runsAfter(next, d.placement, d.turn);
+            // (ως την πρώτη αριθμημένη κίνηση, αν δεν ήρθε στις τέσσερις πρώτες παραγράφους, ως οκτώ: η ετικέτα, ο συνθέτης
+            // και η εισαγωγή μιας άσκησης, «7-12 W?» / «7/4. A.Kalinin» / «… by means of ♘e7 …», έφταναν για να «συνεχίσει» η
+            // προηγούμενη παρτίδα με το «♘e7» της πρόζας, και η λύση «1.♘g2!! ♗b4+» πήγαινε σε αυτήν)
+            let first = -1;
+            for (let j = pi + 1; j < paragraphs.length && (next.length < 4 || (first < 0 && next.length < 8)); j++) {
+              if (ex.consumed.has(j)) continue;
+              const q = paragraphs[j];
+              if (next.length >= 4 && (q.heading || q.diagram)) break;
+              if (first < 0 && !q.diagram && tokenize(q.runs, bare).some((x) => x.k === 'move' && x.num !== null)) first = next.length;
+              next.push(q);
+            }
+            const { tip, diagram } = b.runsAfter(first >= 4 ? next.slice(first) : next.slice(0, 4), d.placement, d.turn);
             return tip > diagram || (tip === diagram && tip > 0 && Math.min(squaresApart(at(b.mainTip), d.placement), squaresApart(at(b.cursor), d.placement)) <= 2);
           };
           // (κινήσεις που χάθηκαν λίγο πριν από το διάγραμμα: συμπληρώνονται, `bridge`)

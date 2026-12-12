@@ -570,6 +570,31 @@ describe('παρτίδες «Game N» μέσα στα κεφάλαια (αριθ
   });
 });
 
+describe('διάγραμμα-εικόνα μετά από παρτίδα, με τη λύση του μετά από ετικέτα και εισαγωγή', () => {
+  const diag = (id: number, placement: string): BookParagraph => ({ page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement, turn: 'w', label: null, caption: '', id } });
+  const first = 'k7/2K5/3P4/8/b7/8/8/1N6';
+  const second = '8/4KP1k/8/8/5N2/2b5/8/8';
+  it('η κίνηση της πρόζας που χωρά στην προηγούμενη παρτίδα («♘e7») δεν κρατά εκεί το νέο διάγραμμα', () => {
+    const res = parseBook(
+      [
+        heading('Chapter 1'),
+        diag(0, first),
+        para('1.Nc3 Bb5 2.Nd5 Ka7 3.Nb4 Be8 4.Nc6+ Ka6', true),
+        diag(1, second),
+        para('Exercise 7-12 W?'),
+        para('A.Composer 1974'),
+        para('The bishop watches the pawn, so the knight heads for e7 (Ne7) before the king comes back.'),
+        para('Only one route works.'),
+        para('1.Ng2!! Bb4+ 2.Ke8 Ba3 3.Nf4 Kg7 4.Nd5', true),
+      ],
+      { title: 'T', author: '', trusted: () => true, fixed: () => true },
+    );
+    const g = games(res.pgn).find((x) => x.includes(`[FEN "${second} w`)) ?? '';
+    expect(moves(g)).toMatch(/^1\. Ng2 \$3 Bb4\+ 2\. Ke8 Ba3 3\. Nf4 Kg7 4\. Nd5/);
+    expect(moves(games(res.pgn).find((x) => x.includes(`[FEN "${first} w`)) ?? '')).not.toMatch(/Ng2/);
+  });
+});
+
 describe('διαγράμματα-εικόνες με επεξήγηση, χωρίς κινήσεις', () => {
   const diag = (id: number, placement: string): BookParagraph => ({ page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement, turn: null, label: null, caption: '', id } });
   const ruy = 'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R';
