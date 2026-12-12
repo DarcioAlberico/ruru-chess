@@ -252,7 +252,10 @@ export function matchName(index: NameIndex, query: string): NameMatch {
   const ranked = [...scored.values()].filter((s) => s.score < 5).sort((a, b) => a.score - b.score || b.count - a.count);
   if (!ranked.length) return none;
   const [best, second] = ranked;
-  // ασφαλές: με όνομα ή αρχικά (μόνο επώνυμο: ίσως άλλος παίκτης με το ίδιο, «Aljechin»), επώνυμο ίδιο ή με ένα λάθος,
+  // μόνο επώνυμο, και ένας μόνο παίκτης του λεξικού το έχει (όπως γράφτηκε ή με λάθος του OCR): αυτός
+  const sole = given ? null : soleBearer(index, surname);
+  if (sole) return { query, best: sole.display, auto: true, suggestions: [sole.display] };
+  // ασφαλές: με όνομα ή αρχικά (μόνο επώνυμο με πολλούς παίκτες: μόνο προτάσεις), επώνυμο ίδιο ή με ένα λάθος,
   // όνομα που ταιριάζει, και κανένας άλλος τόσο κοντά (ή πολύ πιο σπάνιος)
   const auto =
     Boolean(given) &&
@@ -265,6 +268,19 @@ export function matchName(index: NameIndex, query: string): NameMatch {
 }
 
 /**
+ * Ο μόνος παίκτης του λεξικού με αυτό το επώνυμο (ίδιο, ή με τα συνηθισμένα λάθη του OCR), με μικρό όνομα· null αν είναι
+ * κανένας ή πολλοί. Τα βιβλία συχνά γράφουν μόνο επώνυμα («Schlechter» → «Schlechter, Carl»).
+ */
+function soleBearer(index: NameIndex, surname: string): NamePerson | null {
+  const key = nameKey(surname);
+  if (key.length < 3) return null;
+  const people = surnameCandidates(index, key, false)
+    .flatMap((c) => index.surnames.get(c.key) ?? [])
+    .filter((p) => p.given);
+  return people.length === 1 ? people[0] : null;
+}
+
+/**
  * Μια γραμμή με δύο παίκτες χωρίς το διαχωριστικό τους («Max Euwe Paul Keres»: το OCR έχασε την παύλα). Δοκιμάζεται κάθε
  * σημείο κοπής· γίνεται δεκτό μόνο όταν και τα δύο μισά είναι σίγουρα («auto») στο λεξικό, και κρατιέται το πιο κοντινό.
  */
@@ -273,6 +289,8 @@ export function splitPair(index: NameIndex, line: string): { white: NameMatch; b
   if (words.length < 2 || words.length > 8 || /\d/.test(line)) return null;
   let best: { white: NameMatch; black: NameMatch; score: number } | null = null;
   for (let k = 1; k < words.length; k++) {
+    // (μισό με μία λέξη, μόνο επώνυμο: στο surnamePair, με τους ελέγχους του για τόπους και ετικέτες)
+    if (k === 1 || k === words.length - 1) continue;
     const white = matchName(index, playerName(words.slice(0, k).join(' ')));
     if (!white.auto) continue;
     const black = matchName(index, playerName(words.slice(k).join(' ')));
@@ -302,6 +320,9 @@ function surnamePair(index: NameIndex, a: string, b: string, line: string): { wh
     if (!people.length) return null;
     people.sort((x, y) => y.count - x.count);
     const surname = people[0].display.split(',')[0].trim();
+    // (ένας μόνο παίκτης με αυτό το επώνυμο: το πλήρες όνομά του)
+    const sole = soleBearer(index, w);
+    if (sole) return { query: surname, best: sole.display, auto: true, suggestions: [sole.display] };
     return { query: surname, best: people[0].display, auto: false, suggestions: people.slice(0, 8).map((p) => p.display) };
   };
   const white = one(a);

@@ -67,11 +67,16 @@ describe('Λεξικό ονομάτων', () => {
     expect(m('Kasparnv, Garry')).toMatchObject({ best: 'Kasparov, Garry', auto: true });
   });
 
-  it('δύο παίκτες με τα ίδια αρχικά, ή μόνο επώνυμο: μόνο προτάσεις', () => {
+  it('δύο παίκτες με τα ίδια αρχικά, ή επώνυμο με πολλούς παίκτες: μόνο προτάσεις', () => {
     expect(m('Kasparov, G.')).toMatchObject({ auto: false, suggestions: ['Kasparov, Garry', 'Kasparov, Gregory'] });
     expect(m('Euwe')).toMatchObject({ best: 'Euwe, Max', auto: false });
-    // (ίσως άλλος παίκτης με την ίδια γραφή: «Aljechin» για τον Alekhine)
-    expect(m('Aljechin')).toMatchObject({ best: 'Aljechin, Yuri', auto: false });
+  });
+
+  it('μόνο επώνυμο που έχει ένας μόνο παίκτης του λεξικού: το πλήρες όνομά του', () => {
+    expect(m('Aljechin')).toEqual({ query: 'Aljechin', best: 'Aljechin, Yuri', auto: true, suggestions: ['Aljechin, Yuri'] });
+    expect(m('KERES')).toMatchObject({ best: 'Keres, Paul', auto: true });
+    // (με τα συνηθισμένα λάθη του OCR, όχι με άλλα)
+    expect(m('Kerez')).toMatchObject({ auto: false });
   });
 
   it('άλλη διαίρεση του ονόματος: επώνυμο με δύο λέξεις, ανάποδη σειρά', () => {
@@ -105,7 +110,8 @@ describe('Δύο παίκτες χωρίς διαχωριστικό', () => {
   it('μόνο επώνυμα: το επώνυμο του λεξικού, όχι σίγουρο, με τους παίκτες του ως προτάσεις', () => {
     const r = splitPair(index, 'Euvve Keres');
     expect(r?.white).toEqual({ query: 'Euwe', best: 'Euwe, Max', auto: false, suggestions: ['Euwe, Max', 'Euwe, Willem'] });
-    expect([r?.black.query, r?.black.best, r?.black.auto]).toEqual(['Keres', 'Keres, Paul', false]);
+    // (ένας μόνο Keres στο λεξικό: το πλήρες όνομα)
+    expect([r?.black.query, r?.black.best, r?.black.auto]).toEqual(['Keres', 'Keres, Paul', true]);
     // (επώνυμο με λάθος που δεν είναι από τα συνηθισμένα του OCR: όχι· ένας παίκτης ολόκληρος, όχι δύο επώνυμα)
     expect(splitPair(index, 'Euwe Kcres')).toBeNull();
     // (λέξη ετικέτας, ίδια λέξη δύο φορές, αρχή ονόματος τόπου: «White Keres», «Baden Baden», «San Sebastian»)
