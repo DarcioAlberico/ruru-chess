@@ -1703,15 +1703,25 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
     for (const it of items) if (!it.diagram && !wide.includes(it) && it.str.trim() && it.size >= 1.3 * med) for (const o of items) if (!o.diagram && !wide.includes(o) && Math.abs(o.y - it.y) <= Math.max(2, 0.35 * Math.min(o.size, it.size))) wide.push(o);
   }
   const rest = items.filter((it) => !wide.includes(it));
-  const leftX = Math.min(...rest.filter((it) => it.x + it.w / 2 < mid).map((it) => it.x));
-  const rightX = Math.min(...rest.filter((it) => it.x + it.w / 2 >= mid).map((it) => it.x));
+  // λέξη μέσα στο κενό των στηλών, που δεν φτάνει στη δεξιά στήλη, ένα κενό λέξης μετά από λέξη της αριστερής στην ίδια
+  // γραμμή: το τέλος αυτής της γραμμής («26.♖xg6 ♕xf3», με το κενό των στηλών μετρημένο φαρδύ σε σελίδα με διαγράμματα
+  // αριστερά). Με το κέντρο της δεξιά από τη μέση πήγαινε στη δεξιά στήλη, και η κίνηση χανόταν από τη γραμμή της
+  const tail = new Set<Item>();
+  for (const it of [...rest].sort((p, q) => p.x - q.x)) {
+    if (it.diagram || it.x + it.w / 2 < mid || it.x + it.w > g.right || !it.str.trim()) continue;
+    const near = (o: Item) => !o.diagram && o !== it && Math.abs(o.y - it.y) <= Math.max(2, 0.35 * Math.min(o.size, it.size));
+    if (rest.some((o) => near(o) && (o.x + o.w / 2 < mid || tail.has(o)) && o.x < it.x && it.x - (o.x + o.w) >= -1 && it.x - (o.x + o.w) < 0.7 * it.size)) tail.add(it);
+  }
+  const isLeft = (it: Item) => it.x + it.w / 2 < mid || tail.has(it);
+  const leftX = Math.min(...rest.filter((it) => isLeft(it)).map((it) => it.x));
+  const rightX = Math.min(...rest.filter((it) => !isLeft(it)).map((it) => it.x));
   const out: Line[] = [];
   let top = Infinity;
   for (const w of [...groupLines(wide, page), null]) {
     const bottom = w ? w.y : -Infinity;
     const band = rest.filter((it) => it.y <= top && it.y > bottom);
-    out.push(...pageLines(band.filter((it) => it.x + it.w / 2 < mid), page, depth + 1, depth === 0 ? (hint?.sub?.[0] ?? undefined) : undefined));
-    const right = pageLines(band.filter((it) => it.x + it.w / 2 >= mid), page, depth + 1, depth === 0 ? (hint?.sub?.[1] ?? undefined) : undefined);
+    out.push(...pageLines(band.filter((it) => isLeft(it)), page, depth + 1, depth === 0 ? (hint?.sub?.[0] ?? undefined) : undefined));
+    const right = pageLines(band.filter((it) => !isLeft(it)), page, depth + 1, depth === 0 ? (hint?.sub?.[1] ?? undefined) : undefined);
     if (Number.isFinite(leftX) && Number.isFinite(rightX)) for (const l of right) l.x -= rightX - leftX;
     out.push(...right);
     if (w) out.push(w);

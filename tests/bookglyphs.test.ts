@@ -22,6 +22,23 @@ describe('βιβλία σε δύο στήλες', () => {
     expect(text.slice(13)).toEqual(Array.from({ length: 12 }, (_, k) => `right ${k}`));
   });
 
+  it('λέξη μέσα στο κενό των στηλών, ένα κενό λέξης μετά από την αριστερή στήλη: το τέλος της γραμμής της', () => {
+    // αριστερή στήλη ως x = 130 (διαγράμματα και σύντομες γραμμές), δεξιά από x = 300· μία γραμμή κινήσεων μπαίνει στο κενό
+    const items = [];
+    for (let k = 0; k < 12; k++) {
+      items.push(item(`left ${k}`, 20, 580 - k * 12));
+      items.push(item(`right ${k}`, 300, 580 - k * 12));
+    }
+    items.push(item('25.Rg1 Qf6', 20, 436, 110), item('26.Rxg6', 160, 436, 50), item('Qxf3', 214, 436, 26));
+    const text = pageLines(items as never, 1).map((l) => l.segs.map((s) => s.text).join(' '));
+    expect(text).toContain('25.Rg1 Qf6 26.Rxg6 Qxf3');
+    expect(text.indexOf('25.Rg1 Qf6 26.Rxg6 Qxf3')).toBeLessThan(text.indexOf('right 0'));
+    // (μακριά από την αριστερή, περισσότερο από ένα κενό λέξης: μένει στη δεξιά, όπως πριν)
+    const far = [...items.slice(0, 24), item('25.Rg1 Qf6', 20, 436, 110), item('26.Rxg6', 160, 436, 50), item('Qxf3', 230, 436, 26)];
+    const t2 = pageLines(far as never, 1).map((l) => l.segs.map((s) => s.text).join(' '));
+    expect(t2).toContain('Qxf3');
+  });
+
   it('μία στήλη: όπως πριν', () => {
     const items = Array.from({ length: 24 }, (_, k) => item(`line ${k} with words across the whole width`, 20, 600 - k * 12, 300));
     expect(pageLines(items as never, 1).map((l) => l.segs[0].text)).toEqual(items.map((i) => i.str));
