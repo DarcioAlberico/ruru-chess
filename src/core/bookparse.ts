@@ -14,7 +14,7 @@
  * μεγάλες κινήσεις της κύριας γραμμής και οι υπότιτλοι («Others:») δεν είναι επικεφαλίδες.
  */
 import { BLACK, F_CAPTURE, F_NULL, NULL_MOVE, Position, START_FEN, parseSquare } from './chess.ts';
-import { DESC_SRC, descriptiveMove, squeezeDescriptive } from './descriptive.ts';
+import { DESC_SRC, descriptiveMove, longMove, squeezeDescriptive } from './descriptive.ts';
 import { Game, GameNode, type Shape } from './game.ts';
 import { writeGame } from './pgn.ts';
 
@@ -232,6 +232,11 @@ let imageText = false;
  * (`hasShortCaptures`)· τότε «cd4» = cxd4.
  */
 let shortCaptures = false;
+/**
+ * Το βιβλίο γράφει τις κινήσεις σε πλήρη αλγεβρική σημειογραφία («1.d2–d4 d7–d5 2.♘g1–f3»). Το ορίζει η `parseBook`
+ * (`isLongNotation`)· στα άλλα βιβλία το «♘h5–f6» μέσα στο κείμενο είναι σχέδιο (βέλος), όχι κίνηση.
+ */
+let longNotation = false;
 const SHORT_CAPTURE_RE = /(^|[\s(.…,;:[])([a-h])([a-h][1-8])(?![a-z\d])/g;
 /** Για τη μέτρηση `hasShortCaptures`: μόνο γραμμές 2–7 (ή προαγωγή `=`), ώστε `Rbc8→bc8` / `Rbc1→bc1` να μη μετρούν ποτέ. */
 const SHORT_CAPTURE_COUNT_RE = /(^|[\s(.…,;:[])([a-h])([a-h](?:[2-7]|[18]=[QRBN-]))(?![a-z\d])/g;
@@ -241,6 +246,67 @@ const adjacentFiles = (f: string, to: string): boolean => Math.abs(f.charCodeAt(
  * Αιχμαλωσίες πιονιών χωρίς «x»: σε ολόκληρο βιβλίο τουλάχιστον 20 και τριπλάσιες από όσες γράφονται με «x»,
  * και σε αποσπάσματα λίγων διακριτών σελίδων (π.χ. Snip / εισαγωγή σελίδων) χαμηλότερο κατώφλι με αυστηρό έλεγχο `full`.
  */
+/** κινήσεις σε σύντομη σημειογραφία, για τη σύγκριση της `isLongNotation` */
+const SHORT_COUNT_RE = /(?:^|[\s(.…])(?:[KQRBN♔-♟]?[a-h]?[1-8]?x?[a-h][1-8]|O-O)(?![\w–—−-])/g;
+/** Οι κινήσεις σε πλήρη αλγεβρική (`LONG_RE`) είναι δύο τουλάχιστον και όχι λιγότερες από τις σύντομες. */
+function isLongNotation(paragraphs: BookParagraph[]): boolean {
+  let long = 0;
+  let short = 0;
+  for (const p of paragraphs) {
+    const n = p.text.match(LONG_RE)?.length ?? 0;
+    long += n;
+    short += (n ? p.text.replace(LONG_RE, ' ') : p.text).match(SHORT_COUNT_RE)?.length ?? 0;
+  }
+  return long >= 2 && long >= short;
+}
+
+/** μία λέξη της αρχής μιας γραμμής κινήσεων σε πλήρη αλγεβρική: αριθμός, κίνηση («3.♘b1–c3», «d2», «0–0»), σύμβολα */
+const LONG_WORD_RE = /^(?:\d{1,3}(?:\.{1,4}|…)|\.{2,4}|…)?(?:[^\s\d.…,;:()[\]]{0,2}[a-h][1-8lI](?:[-–—−x×:=][a-h][1-8lI](?:=?[QRBN])?)?|[0O][-–—−][0O](?:[-–—−][0O])?)?[+#†‡!?]*$/;
+const LONG_ONE_RE = /[a-h][1-8lI][-–—−x×:=][a-h][1-8lI]/;
+
+/**
+ * Βιβλίο σε πλήρη αλγεβρική χωρίς έντονα (OCR): οι κινήσεις της παρτίδας είναι σε πλήρη αλγεβρική και τα σχόλια σε
+ * σύντομη («modern theory prefers 7...c5», «16...♘xg5»). Η αρχή κάθε παραγράφου που είναι κινήσεις σε πλήρη αλγεβρική
+ * γίνεται κύρια γραμμή (`main`), όπως τα έντονα των άλλων βιβλίων· αλλιώς το «7...c5» του σχολίου έπαιρνε τη θέση της
+ * κίνησης του βιβλίου. Μόνο η αρχή της παραγράφου: διαδρομή μέσα στο κείμενο («σχέδιο ♘f3–h4–f5») μένει σχόλιο. Και
+ * όταν το OCR βρήκε έντονα μόνο σε λίγες γραμμές ή λέξεις: όταν οι μισές τουλάχιστον τέτοιες παράγραφοι δεν έχουν όλη
+ * την αρχή τους έντονη (σε ψηφιακό βιβλίο με έντονα, οι παράγραφοι χωρίς έντονα είναι λίγες βαριάντες).
+ */
+function longMainRuns(paragraphs: BookParagraph[]): void {
+  const marks: Array<{ p: BookParagraph; end: number }> = [];
+  let bold = 0;
+  for (const p of paragraphs) {
+    if (p.diagram || p.heading || p.runs.map((r) => r.text).join('') !== p.text) continue;
+    const words = [...p.text.matchAll(/\S+/g)];
+    let end = 0;
+    let long = false;
+    for (const w of words) {
+      // (κόμμα ή τελεία στο τέλος μιας κίνησης: το τέλος της γραμμής των κινήσεων)
+      const whole = LONG_WORD_RE.test(w[0]);
+      const word = whole ? w[0] : w[0].replace(/[,;.]$/, '');
+      if (!word || !LONG_WORD_RE.test(word)) break;
+      if (LONG_ONE_RE.test(word)) long = true;
+      end = w.index + w[0].length;
+      if (!whole) break;
+    }
+    if (!long) continue;
+    // (έντονη όλη η αρχή: όπως στα ψηφιακά βιβλία· έντονο μόνο ένα κομμάτι της, «1. d2-d4», είναι το OCR)
+    let at = 0;
+    let whole = true;
+    for (const r of p.runs) {
+      if (at < end && !r.main) whole = false;
+      at += r.text.length;
+    }
+    if (whole) bold++;
+    else marks.push({ p, end });
+  }
+  if (marks.length < bold) return;
+  for (const { p, end } of marks) {
+    const rest = p.text.slice(end);
+    p.runs = [{ text: p.text.slice(0, end), main: true }, ...(rest ? [{ text: rest, main: false }] : [])];
+  }
+}
+
 function hasShortCaptures(paragraphs: BookParagraph[], image = false): boolean {
   let short = 0;
   let full = 0;
@@ -417,6 +483,21 @@ function ocrRepair(s: string): string {
 const DESC_RE = new RegExp(String.raw`(^|[\s(\[.…,;:])(${DESC_SRC})(\s?(?:dis\.?\s?|dbl\.?\s?)?ch(?![a-z])|\+)?(?=$|[\s,;:.!?)\]])`, 'g');
 const descCode = new Map<string, string>();
 const descText = new Map<string, string>();
+/**
+ * Πλήρης αλγεβρική σημειογραφία («d2–d4», «♘g1–f3», «c4xd5», «e4:d5», «e7–e8Q»), με τον ίδιο τρόπο («@g1-f3» στο
+ * `descText`, η `sanIn` τη λύνει με τη `longMove`). Ό,τι προηγείται της αφετηρίας (το σύμβολο του κομματιού, ή ένα-δύο
+ * σημάδια όπου το OCR το διάβασε λάθος: «Acl—g5», «hg1—f3») δεν μετρά: το κομμάτι το λέει η αφετηρία (το γράμμα K/Q/R/B/N
+ * μένει μόνο για το κείμενο των σχολίων). Το «l»/«I» στη γραμμή είναι 1 («cl», «bI»), το «=» ανάμεσα στα τετράγωνα παύλα
+ * (PP-OCR: «c5=c4»). Όχι «η διαγώνιος a1–h8». Μόνο σε βιβλία σε πλήρη αλγεβρική (`longNotation`).
+ */
+const LONG_SRC = String.raw`(^|[\s(\[.…,;:])((?:[^\s\d.…,;:()[\]]{1,2})?)([a-h])([1-8lI])(SEP)([a-h])([1-8lI])(?:=?([QRBN]))?(?!\w)(?!\s*(?:diagonal|Diagonale|diagonale|diagonaal))`;
+const LONG_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?`), 'g');
+/**
+ * Στο κείμενο που έχει ήδη τρεις τουλάχιστον τέτοιες κινήσεις, και με κενό αντί για παύλα (το OCR των Windows τη χάνει
+ * κάποτε: «1. d2 d4 d7–d5»)· σε άλλο κείμενο το «e4 e5» είναι δύο κινήσεις.
+ */
+const LONG_SPACE_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?|\s`), 'g');
+const longDigit = (d: string) => (/[lI]/.test(d) ? '1' : d);
 
 function descChar(t: string): string | null {
   let c = descCode.get(t);
@@ -472,7 +553,7 @@ const SHOWN_RE = new RegExp(PUA_RE.source + '(?:a1)?', 'g');
 const glyphShown = (s: string): string =>
   s.replace(SHOWN_RE, (m) => {
     const desc = descText.get(m[0]);
-    if (desc) return desc;
+    if (desc) return desc.replace(/^@/, '');
     const g = glyphText.get(m[0]) ?? '';
     // (σύμβολο από εικόνα που το βιβλίο δεν έμαθε: «?», όχι ο εσωτερικός χαρακτήρας)
     return (glyphLetter(g) ?? (/^[-\uF100-\uF1FF]$/.test(g) ? '?' : g)) + m.slice(1);
@@ -561,7 +642,7 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
   }
   if (!ph) return imageText && far ? pick(sameSan(pos, san)) : pos.parseSan(san);
   const desc = descText.get(ph);
-  if (desc) return descriptiveMove(pos, desc);
+  if (desc) return desc[0] === '@' ? longMove(pos, desc.slice(1)) : descriptiveMove(pos, desc);
   const g = glyphText.get(ph) ?? '';
   const hint = glyphHint(g);
   const learned = learnedOf(g);
@@ -855,6 +936,11 @@ export function normalizeBookText(s: string): string {
     .replace(/(^|[\s([])[Il](?=\s?\.(?:\s?\.\.)?\s?(?:[KQRBN][a-h1-8x]|[a-h][1-8x]|O-O))/g, '$11')
     .replace(ocrText ? OCR_GLYPH_RE : GLYPH_RE, ocrText ? ocrGlyph : (all: string, pre: string, g: string) => (GLYPH_MARK_RE.test(g) ? pre + glyphChar(g) : all))
     // περιγραφική σημειογραφία: χαρακτήρας + «a1» (+ «+» για το «ch»)
+    .replace(!longNotation ? /(?!)/g : (s.match(LONG_RE)?.length ?? 0) >= 3 ? LONG_SPACE_RE : LONG_RE, (all, pre: string, pc: string, f1: string, r1: string, sep: string, f2: string, r2: string, promo: string | undefined) => {
+      // (το γράμμα του κομματιού μένει μόνο για το κείμενο των σχολίων: την κίνηση τη βρίσκει η αφετηρία)
+      const c = descChar(`@${/^[KQRBN]$/.test(pc) ? pc : ''}${f1}${longDigit(r1)}${/[x×:]/.test(sep) ? 'x' : '-'}${f2}${longDigit(r2)}${promo ?? ''}`);
+      return c ? `${pre}${c}a1` : all;
+    })
     .replace(DESC_RE, (all, pre: string, mv: string, ch: string | undefined) => {
       const c = descChar(mv.replace(/\s+/g, ''));
       return c ? `${pre}${c}a1${ch ? '+' : ''}` : all;
@@ -4123,7 +4209,7 @@ function addShapes(root: GameNode, bare: boolean): void {
  */
 /** Ό,τι έμαθε η πρώτη ανάγνωση ενός βιβλίου (η `parseWithBoards` το διαβάζει ως 3 φορές). */
 const IMAGE_GLYPH_RE = /[\ue000-\ue0ff]/;
-const learned = new WeakMap<BookParagraph[], { ocr: boolean; letters: boolean; image: boolean; shortx: boolean; pieces: Map<string, string[]> | null }>();
+const learned = new WeakMap<BookParagraph[], { ocr: boolean; letters: boolean; image: boolean; shortx: boolean; long: boolean; pieces: Map<string, string[]> | null }>();
 const GLYPHY_RE = /[iIlLtJD:'’*r�@%>W!"\\<;]\s?[a-h]?[1-8]?x?[a-h][1-8lIS]|[-\uF100-\uF1FF]/;
 
 /**
@@ -4603,12 +4689,19 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
     }
     const ocr = isOcrText(paragraphs);
     const image = paragraphs.some((p) => IMAGE_GLYPH_RE.test(p.text));
-    book = { ocr, letters: !ocr && isLetterCipher(paragraphs), image, shortx: hasShortCaptures(paragraphs, image), pieces: null };
+    if (descCode.size > 0x600) {
+      descCode.clear();
+      descText.clear();
+    }
+    const long = isLongNotation(paragraphs);
+    if (long) longMainRuns(paragraphs);
+    book = { ocr, letters: !ocr && isLetterCipher(paragraphs), image, shortx: hasShortCaptures(paragraphs, image), long, pieces: null };
     if (book.ocr || book.letters || paragraphs.some((p) => GLYPHY_RE.test(p.text))) {
       ocrText = book.ocr;
       letterCipher = book.letters;
       imageText = book.image;
       shortCaptures = book.shortx;
+      longNotation = book.long;
       glyphVotes = new Map();
       try {
         // (με τις έμπιστες θέσεις των διαγραμμάτων: σε βιβλία με παραδείγματα από διαγράμματα-εικόνες,
@@ -4634,6 +4727,7 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
         letterCipher = false;
         imageText = false;
         shortCaptures = false;
+        longNotation = false;
       }
     }
     learned.set(paragraphs, book);
@@ -4642,6 +4736,7 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
   letterCipher = book.letters;
   imageText = book.image;
   shortCaptures = book.shortx;
+  longNotation = book.long;
   boldless = !paragraphs.some((p) => p.runs.some((r) => r.main && r.text.trim()));
   glyphPieces = book.pieces;
   try {
@@ -4651,6 +4746,7 @@ export function parseBook(paragraphs: BookParagraph[], opts: BookOptions): BookR
     letterCipher = false;
     imageText = false;
     shortCaptures = false;
+    longNotation = false;
     boldless = false;
     glyphPieces = null;
   }

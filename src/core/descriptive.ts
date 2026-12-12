@@ -6,7 +6,7 @@
  * προορισμός (σε «-») ή το κομμάτι που αιχμαλωτίζεται (σε «x»)· όταν ταιριάζουν πολλές, αποφασίζουν οι διευκρινίσεις
  * («KR», «QBP», «(Q1)»).
  */
-import { BISHOP, F_CASTLE, F_EP, KING, KNIGHT, PAWN, Position, QUEEN, ROOK, WHITE, moveFrom, movePromo, moveTo, pieceType } from './chess.ts';
+import { BISHOP, F_CASTLE, F_EP, KING, KNIGHT, PAWN, Position, QUEEN, ROOK, WHITE, moveFrom, movePromo, moveTo, parseSquare, pieceType } from './chess.ts';
 
 const SIDE = String.raw`(?:K|Q)`;
 const KIND = String.raw`(?:R|Kt|N|B)`;
@@ -115,4 +115,27 @@ export function squeezeDescriptive(s: string): string {
     const target = b.replace(/\s/g, '').replace(/[Il]$/, '1');
     return `${pre}${a.replace(/\s/g, '')}${capture ? 'x' : '-'}${target}`;
   });
+}
+
+/**
+ * Πλήρης αλγεβρική σημειογραφία («1.d2–d4», «♘g1–f3», «c4xd5», «e4:d5», «e7–e8♕»): το τετράγωνο αφετηρίας λέει ποιο
+ * κομμάτι κινείται, οπότε το σύμβολο του κομματιού δεν χρειάζεται (και το OCR συχνά το χάνει ή το μπερδεύει). Το `text`
+ * είναι «g1-f3» (ή «Ng1-f3»: το γράμμα αγνοείται), «c4xd5», «e7-e8Q». Όταν από το τετράγωνο αφετηρίας δεν φεύγει καμία νόμιμη κίνηση προς τον προορισμό
+ * (το OCR διάβασε λάθος ένα ψηφίο ή ένα γράμμα της αφετηρίας), δεκτή η μόνη νόμιμη κίνηση προς τον προορισμό από την
+ * ίδια στήλη ή την ίδια γραμμή.
+ */
+export function longMove(pos: Position, text: string): number {
+  const m = /^[KQRBN]?([a-h][1-8])([-x])([a-h][1-8])([QRBN])?$/.exec(text);
+  if (!m) return 0;
+  const from = parseSquare(m[1]);
+  const to = parseSquare(m[3]);
+  const promo = m[4] ? TYPE[m[4]] : 0;
+  const pick = (c: number[]): number => {
+    const p = promo ? c.filter((x) => movePromo(x) === promo) : c.some((x) => movePromo(x)) ? c.filter((x) => !movePromo(x) || movePromo(x) === QUEEN) : c;
+    return p.length === 1 ? p[0] : 0;
+  };
+  const legal = pos.legalMoves().filter((x) => moveTo(x) === to);
+  const exact = pick(legal.filter((x) => moveFrom(x) === from));
+  if (exact) return exact;
+  return pick(legal.filter((x) => (moveFrom(x) & 7) === (from & 7) || moveFrom(x) >> 4 === from >> 4));
 }
