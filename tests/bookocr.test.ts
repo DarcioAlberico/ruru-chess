@@ -130,3 +130,24 @@ describe('χαμένη κίνηση που ξεχωρίζει μόνο από δ
     expect(gap).toContain('8. dxe4 Nxe4 $4 9. Ne5 Nd6 10. Bxb7 Nxb7 11. Qf3');
   });
 });
+
+describe('γραμμή παικτών με την παύλα διαβασμένη ενωτικό κολλημένο στο ένα όνομα', () => {
+  it('η παρτίδα παίρνει τους παίκτες, τον τόπο και τη χρονιά της', () => {
+    const book = [
+      para('Some text before the games.'),
+      para('A.Smith -B.Jones London 1900'),
+      para('1.e4 e5 2.Nf3 Nc6 3.Bb5 a6', true),
+      para('Brown- Green-White Paris 1910'),
+      para('1.d4 d5 2.c4 e6 3.Nc3 Nf6', true),
+    ];
+    const games = parseBook(book, { title: 'OCR', author: '' }).pgn.split(/\n(?=\[Event )/).map(flat);
+    const smith = games.find((g) => g.includes('1. e4 e5')) ?? '';
+    expect(smith).toContain('[White "A.Smith"]');
+    expect(smith).toContain('[Black "B.Jones"]');
+    expect(smith).toContain('[Site "London"] [Date "1900.??.??"]');
+    const brown = games.find((g) => g.includes('1. d4 d5')) ?? '';
+    expect(brown).toContain('[White "Brown"]');
+    expect(brown).toContain('[Black "Green-White"]');
+    expect(brown).toContain('[Site "Paris"] [Date "1910.??.??"]');
+  });
+});

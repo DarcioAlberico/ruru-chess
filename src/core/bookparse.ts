@@ -3478,10 +3478,13 @@ const CONCLUSION_RE = /^(?:conclusions?|summary|in conclusion|verdict|final rema
 // (και τα ευρετήρια και η βιβλιογραφία στο τέλος του βιβλίου)
 const TOC_RE = /^(table of contents|contents|spis treści|περιεχόμενα|inhalt|inhaltsverzeichnis|содержание|index of (?:games|players|variations|openings|names)|bibliography)\b/i;
 const SKIP_RE = /^(chapter guide|show in text mode|show\/hide solution|show\/hide|solution)$/i;
-/** Γραμμή παικτών πριν από παρτίδα: «Kochiev — Ivanov USSR 1976», «B. Schneider – Kirst, Porz 1992», «J. R. Capablanca – S. Tartakover», «F.J. Marshall – T. von Scheve» */
+/**
+ * Γραμμή παικτών πριν από παρτίδα: «Kochiev — Ivanov USSR 1976», «B. Schneider – Kirst, Porz 1992», «J. R. Capablanca – S. Tartakover», «F.J. Marshall – T. von Scheve».
+ * Και με την παύλα που ο αναγνώστης εικόνας διάβασε ενωτικό κολλημένο στο ένα όνομα («H.Pillsbury -G.Marco», «Karff- Graf-Stivenson»)
+ */
 const PLAYER_PARTICLE_SRC = String.raw`(?:(?:van|von|de|di|del|la|le)\s+(?:den\s+|der\s+|de\s+)?)?`;
 const PLAYERS_RE = new RegExp(
-  String.raw`^((?:(?:[A-Z]\.\s?){1,2}|[A-Z][\p{L}'.]+\s)?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?)((?:(?:[A-Z]\.\s?){1,2})?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$`,
+  String.raw`^((?:(?:[A-Z]\.\s?){1,2}|[A-Z][\p{L}'.]+\s)?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?|\s-(?=[A-Z])|(?<=\p{Ll})-\s)((?:(?:[A-Z]\.\s?){1,2})?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$`,
   'u',
 );
 /** Κεφαλίδα αριθμημένου παραδείγματος σε βιβλίο από εικόνα («6.1 Alpha-Beta City 1924», και με σφιχτή παύλα χωρίς κενά) */
@@ -3610,6 +3613,15 @@ function matchPlayerLine(line: string): RegExpExecArray | null {
   return m;
 }
 
+/**
+ * ό,τι διαβάζει ο αναγνώστης εικόνας στο κοκκώδες πάνω άκρο μιας μαύρης ταινίας («SAOIAN», «CHAEA TOFRET 微面»): σύντομη
+ * γραμμή χωρίς πεζά γράμματα και χωρίς ψηφία. Μετρά μόνο πάνω από γραμμή με τους δύο παίκτες και γραμμή με τόπο και χρονιά
+ */
+function barJunk(line: string): boolean {
+  const t = line.trim();
+  return t.length > 0 && t.length <= 30 && !/[\p{Ll}\d]/u.test(t);
+}
+
 /** Γραμμή μόνο με τους δύο παίκτες («V.Babula – M.Kaminski»), χωρίς τόπο και χρονιά. */
 function playersOnlyLine(line: string): RegExpExecArray | null {
   const m = line.length <= 80 ? PLAYERS_RE.exec(line) : null;
@@ -3677,8 +3689,9 @@ function stackedGameHead(
       }
       // (όταν η «γραμμή του Μαύρου» έχει τους δύο παίκτες, η γραμμή από πάνω της δεν είναι ο Λευκός: π.χ. ό,τι διάβασε ο
       // αναγνώστης εικόνας στο κοκκώδες πάνω άκρο της μαύρης ταινίας μιας κεφαλίδας, «SAOIAN» / «V.Babula – M.Kaminski» /
-      // «Lazne Bohdanec 1996». Η κεφαλίδα είναι οι δύο τελευταίες γραμμές, και η γραμμή από πάνω μένει κείμενο πριν από αυτήν)
-      const both = w && s ? playersOnlyLine(lineAt(i0 + 1)) : null;
+      // «Lazne Bohdanec 1996». Η κεφαλίδα είναι οι δύο τελευταίες γραμμές, και η γραμμή από πάνω μένει κείμενο πριν από αυτήν.
+      // Και όταν εκείνη δεν μοιάζει καν με όνομα, «CHAEA TOFRET 微面»: `barJunk`)
+      const both = (w || barJunk(lineAt(i0))) && s ? playersOnlyLine(lineAt(i0 + 1)) : null;
       if (both && s) {
         return { white: both[1], black: both[2], whiteElo: '', blackElo: '', site: s[1].trim(), year: s[2], round: s[3] ?? '', skip: 0, leadEnd: starts[i0], end: p.text.length };
       }
@@ -3695,8 +3708,8 @@ function stackedGameHead(
   const w = matchPlayerLine(t0);
   const b = matchPlayerLine(t1);
   const s = matchSiteLine(t2);
-  if (!w || !s) return null;
-  if (!b) {
+  if (!(w || barJunk(t0)) || !s) return null;
+  if (!w || !b) {
     // (το ίδιο σε τρεις παραγράφους: «HTEELT» / «A.Cramer – P.Zilverberg» / «Leeuwarden 1992». Η πρώτη μένει κείμενο)
     const both = playersOnlyLine(t1);
     return both ? { white: both[1], black: both[2], whiteElo: '', blackElo: '', site: s[1].trim(), year: s[2], round: s[3] ?? '', skip: 2, leadEnd: p.text.length, end: p.text.length } : null;

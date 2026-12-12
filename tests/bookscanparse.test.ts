@@ -434,6 +434,17 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(res.pgn).toMatch(/1\. Bc3 f6 2\. Kf1 Kf7/);
   });
 
+  it('θόρυβος χωρίς σχήμα ονόματος πάνω από τη γραμμή των παικτών, με την παύλα κολλημένη στον μαύρο («QWTRE ZXA 微面» / «A.Smith -B.Jones» / «Paris 1900»)', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const lead = [heading('Chapter 1'), para('1.e4 e5 2.Nf3 Nc6', true)];
+    const text = 'QWTRE ZXA 微面 A.Smith -B.Jones Paris 1900';
+    const lines: BookParagraph = { ...para(text), lineStarts: [text.indexOf('A.'), text.indexOf('Paris')] };
+    const res = parseBook([...lead, lines, para('1.d4 d5 2.c4 e6', true)], opts);
+    const g = res.games.find((x) => x.headers.Site === 'Paris')!;
+    expect([g.headers.White, g.headers.Black, g.headers.Date]).toEqual(['A.Smith', 'B.Jones', '1900.??.??']);
+    expect(res.pgn).toMatch(/1\. d4 d5 2\. c4 e6/);
+  });
+
   it('γραμμή παικτών κάτω από το διάγραμμα που ξεκίνησε την παρτίδα («P.Keres - R.Fischer» / «Curacao 1962»): οι κινήσεις από τη θέση του διαγράμματος', () => {
     const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
     const lead = [heading('Chapter 1'), para('1.e4 e5 2.Nf3 Nc6', true)];
