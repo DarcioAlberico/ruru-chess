@@ -185,3 +185,43 @@ describe('βιβλία ασκήσεων: διαγράμματα δίπλα δί�
     expect(moves).toBe('1. e4 e5 2. Nf3 (2. Nc3 Nf6 3. f4 d5 4. fxe5) 2... Nc6 *');
   });
 });
+
+describe('ασκήσεις με ετικέτα «Ex. 1-1» και σελίδα λύσεων', () => {
+  const book = () =>
+    parseBook(
+      [
+        para('Ex. 1-1', { page: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', turn: 'w' }),
+        para('>Ex. 1-2<', { page: 1 }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', turn: 'b' }),
+        para('Ex. 1-3 ★', { page: 1 }),
+        diagram({ placement: '7k/8/6K1/8/8/8/8/R7', turn: 'w' }),
+        para('Ex. 1-4', { page: 1 }),
+        diagram({ placement: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('A.Smith-B.Jones London 1900', { lineStarts: [16] }),
+        para('1.Ra8# (1 point)'),
+        para('Ex.1-2 1...Ra1# Mate. Ex. 1-3 C.Brown-D.Green Paris 1910 1.Ra8#'),
+        para('Ex. 1-4'),
+        para('1.e4 e5 2.Nf3 Nc6'),
+      ],
+      { title: 'Test', author: '' },
+    );
+
+  it('κάθε λύση πάει στο διάγραμμα με την ίδια ετικέτα, με παίκτες, τόπο και χρονιά· και όταν είναι κολλημένη στην προηγούμενη', () => {
+    const ex = book().games.filter((g) => g.headers.Exercise);
+    expect(ex.map((g) => [g.headers.Exercise, g.headers.White, g.headers.Black, g.headers.Site, g.headers.Date])).toEqual([
+      ['1-1', 'A.Smith', 'B.Jones', 'London', '1900.??.??'],
+      ['1-2', '?', '?', '?', '????.??.??'],
+      ['1-3', 'C.Brown', 'D.Green', 'Paris', '1910.??.??'],
+    ]);
+    expect(ex.map((g) => g.mainline().map((n) => n.san).join(' '))).toEqual(['Ra8#', 'Ra1#', 'Ra8#']);
+  });
+
+  it('λύση που είναι ολόκληρη η παρτίδα από την κίνηση 1 δεν παίζεται στο διάγραμμα και μένει στο κείμενο', () => {
+    const res = book();
+    expect(res.games.some((g) => g.headers.Exercise === '1-4')).toBe(false);
+    expect(res.games.some((g) => g.mainline().map((n) => n.san).join(' ') === 'e4 e5 Nf3 Nc6')).toBe(true);
+  });
+});

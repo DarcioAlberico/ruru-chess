@@ -3545,6 +3545,11 @@ const SOLUTION_RE = /^\s*(?:(?:exercise|ex\.|position|puzzle|problem|test|diagra
 /** Κωδικός άσκησης με γράμμα και κεφάλαιο («E3.01 **»): κάτω από το διάγραμμα, και στην αρχή της λύσης. */
 const CODE_LABEL_RE = /^\s*(?:[WB]\s+)?([A-Z]\d{1,2}\.\d{1,3})(?=[\s*/]|$)/;
 const CODE_SOLUTION_RE = /^\s*([A-Z]\d{1,2}\.\d{1,3})()\s+(\S.*)$/;
+// ετικέτα άσκησης «Ex. 6-7» (κεφάλαιο-αριθμός· από εικόνα με σκουπίδια γύρω της: «>Ex. 6-1<», «YEx. 6-4 ★»)
+const EX_LABEL_RE = /^\W{0,2}\p{Lu}?\W?Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
+const EX_LABEL_REST_RE = /^[\s<>★*.]*/;
+// «Ex. 6-11» κολλημένο στο τέλος της προηγούμενης λύσης (μετά από τέλος πρότασης ή σημείο αξιολόγησης)
+const EX_LABEL_MID_RE = /(?<=[.!?+#)–-]\s{0,2}|\b[01½]-[01½]\s)Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
 /** Ο αριθμός της άσκησης όπως τον κρατά η `diagram.label`: «07» = «7», ο κωδικός «E3.01» όπως είναι. */
 const labelOf = (s: string) => (/^\d+$/.test(s) ? String(Number(s)) : s);
 /** Η πρώτη κίνηση με αριθμό μέσα στο κείμενο (και με σύμβολα κομματιών). */
@@ -3844,6 +3849,18 @@ function runsUpTo(runs: BookRun[], to: number): BookRun[] {
 const WB_BLACK_RE = /\bBlack\b[^.;]{0,12}?\bto move\b[^.;]{0,40}?(?=\s?\b1\s?(?:\.\.\.|…)\s?\S)/;
 const WB_WHITE_RE = /\bWhite\b[^.;]{0,12}?\bto move\b[^.;]{0,40}?(?=\s?\b1\s?\.?\s?(?![.…\d])\S)/;
 
+/** Τα runs ως τη θέση `to` του κειμένου της παραγράφου (το αντίστροφο του `sliceRuns`). */
+function headRuns(runs: BookRun[], to: number): BookRun[] {
+  const out: BookRun[] = [];
+  let at = 0;
+  for (const r of runs) {
+    if (at >= to) break;
+    out.push(at + r.text.length <= to ? r : { ...r, text: r.text.slice(0, to - at) });
+    at += r.text.length;
+  }
+  return out;
+}
+
 function sliceRuns(runs: BookRun[], from: number): BookRun[] {
   const out: BookRun[] = [];
   for (const r of runs) {
@@ -3965,8 +3982,8 @@ function playersKey(text: string): string {
   return a.length >= 3 && b.length >= 3 ? `${a}|${b}` : '';
 }
 
-function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string }>; consumed: Set<number> } {
-  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string }>();
+function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>; consumed: Set<number> } {
+  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>();
   const consumed = new Set<number>();
   const byLabel = new Map<string, number[]>();
   // (και με τους παίκτες της λεζάντας: σε δύο στήλες διαγραμμάτων από εικόνα ο αριθμός πάει καμιά φορά στη διπλανή
@@ -3998,6 +4015,24 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     }
   });
   if (codes.length >= 3) for (const [i, code] of codes) paras[i] = { ...paras[i], diagram: { ...paras[i].diagram!, label: code } };
+  // «Ex. 6-7» μόνο του ακριβώς πάνω από το διάγραμμα: η ετικέτα του, όταν το βιβλίο έχει τουλάχιστον 3 τέτοιες (οι
+  // λύσεις είναι σε σελίδες λύσεων, χωρίς διάγραμμα, με την ίδια ετικέτα)
+  const exLabels: Array<[number, string, number]> = [];
+  paras.forEach((p, i) => {
+    if (!p.diagram || p.diagram.label || i === 0 || paras[i - 1].diagram) return;
+    const t = paras[i - 1].text;
+    const m = EX_LABEL_RE.exec(t);
+    if (m && t.length === m[0].length + EX_LABEL_REST_RE.exec(t.slice(m[0].length))![0].length) exLabels.push([i, `${m[1]}-${m[2]}`, i - 1]);
+  });
+  const exOnly = exLabels.length >= 3;
+  const exLabelAt = new Map<number, number>();
+  if (exOnly) {
+    for (const [i, label, j] of exLabels) {
+      paras[i] = { ...paras[i], diagram: { ...paras[i].diagram!, label } };
+      consumed.add(j);
+      exLabelAt.set(i, j);
+    }
+  }
   paras.forEach((p, i) => {
     if (p.diagram?.label) byLabel.set(p.diagram.label, [...(byLabel.get(p.diagram.label) ?? []), i]);
     // (διάγραμμα-εικόνα χωρίς λεζάντα: η σύντομη παράγραφος ακριβώς από πάνω του, «Nebolsina – N. Kosintseva, Moscow
@@ -4007,13 +4042,89 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     if (key) byPlayers.set(key, [...(byPlayers.get(key) ?? []), i]);
   });
   if (byLabel.size < 2) return { solutions, consumed };
-  let cur: { head: string; paras: BookParagraph[]; titled?: boolean; intro?: string; d?: number } | null = null;
+  let cur: { head: string; paras: BookParagraph[]; titled?: boolean; intro?: string; d?: number; ex?: number[] } | null = null;
   let lastLabel = -1;
+  // κεφαλίδα λύσης «Ex.» από τα κομμάτια της («S.Kindermann-A.Yusupov», «Bundesliga 1996»): «Λευκός – Μαύρος, Τόπος
+  // Χρόνος», όπως στις άλλες ασκήσεις· «Variation from the game» πάει στο σχόλιο της αρχής
+  const exHead = (c: NonNullable<typeof cur>, text: string) => {
+    let t = text.replace(/\s+/g, ' ').trim();
+    const v = /variation from the game/i.exec(t);
+    if (v) {
+      c.intro = [c.intro, v[0]].filter(Boolean).join(' ');
+      t = (t.slice(0, v.index) + t.slice(v.index + v[0].length)).trim();
+    }
+    // (λέξη ή γραμμή χωρίς πεζά γράμματα και χωρίς χρονιά, «TTREE»: θόρυβος από τη μαύρη λωρίδα του σκαναρισμένου
+    // τίτλου)
+    t = t.replace(/(?:^|\s)[\p{Lu}\d]{4,}(?=\s|$)/gu, (w) => (/^\s?(?:1[5-9]|20)\d\d$/.test(w) ? w : '')).trim();
+    if (!t || (!/\p{Ll}/u.test(t) && !/(?:1[5-9]|20)\d\d/.test(t))) return;
+    // «A.Name-B.Name Τόπος Χρόνος» σε μία γραμμή: κόμμα μετά τον δεύτερο παίκτη, όπως όταν ο τόπος είναι χωριστή γραμμή
+    t = t.replace(/(\p{L}[.']?)\s?[–—-]\s?(?=\p{Lu})/u, '$1 – ');
+    t = t.replace(/^([^,–]+ – \p{Lu}\.\s?\p{Lu}[\p{L}'’-]+) (?=\p{Lu}[^,]*\b(?:1[5-9]|20)\d\d$)/u, '$1, ');
+    c.head = [c.head, t].filter(Boolean).join(', ');
+  };
+  // κινήσεις της λύσης `cur`· όταν μέσα τους αρχίζει η επόμενη λύση («… 1-0 Ex. 6-11 P.Svidler-V.Anand … 1.h7»), το
+  // πρώτο μέρος μένει σε αυτήν και το υπόλοιπο ανοίγει την άλλη
+  const takeMoves = (q: BookParagraph, i: number) => {
+    for (;;) {
+      const mid = EX_LABEL_MID_RE.exec(q.text);
+      const at = mid ? (byLabel.get(`${mid[1]}-${mid[2]}`) ?? []).filter((d) => d < i && !solutions.has(d)) : [];
+      if (!mid || !at.length) {
+        if (q.text.trim()) cur!.paras.push(q);
+        return;
+      }
+      if (q.text.slice(0, mid.index).trim()) cur!.paras.push({ ...q, runs: headRuns(q.runs, mid.index), text: q.text.slice(0, mid.index) });
+      const after = mid.index + mid[0].length;
+      const mv = FIRST_MOVE_RE.exec(q.text.slice(after));
+      const from = mv ? after + mv.index + (/^\s/.test(mv[0]) ? 1 : 0) : q.text.length;
+      const next: NonNullable<typeof cur> = { head: '', paras: [], ex: [i], d: at[0] };
+      exHead(next, q.text.slice(after, from).replace(EX_LABEL_REST_RE, ''));
+      solutions.set(at[0], next);
+      cur = next;
+      q = { ...q, runs: sliceRuns(q.runs, from), text: q.text.slice(from) };
+    }
+  };
   for (let i = 0; i < paras.length; i++) {
     const p = paras[i];
-    // (όχι η ίδια η γραμμή του κωδικού κάτω από το διάγραμμα)
+    if (consumed.has(i)) continue;
+    // λύση «Ex. 6-7» στη σελίδα των λύσεων: η ετικέτα, μετά οι παίκτες, ο χρόνος, ο τόπος (κεφαλίδες ή σύντομες
+    // παράγραφοι χωρίς κινήσεις: η κεφαλίδα της λύσης), μετά οι κινήσεις
+    const ex = exOnly && !p.diagram ? EX_LABEL_RE.exec(p.text) : null;
+    const exAt = ex ? (byLabel.get(`${ex[1]}-${ex[2]}`) ?? []).filter((d) => d < i && !solutions.has(d)) : [];
+    if (ex && exAt.length) {
+      const rest = p.text.slice(ex[0].length).replace(EX_LABEL_REST_RE, '');
+      const from = p.text.length - rest.length;
+      const moves = FIRST_MOVE_RE.test(rest) || /^\d{1,3}\s?\./.test(rest);
+      cur = { head: '', paras: [], ex: [i], d: exAt[0] };
+      solutions.set(exAt[0], cur);
+      if (moves) takeMoves({ ...p, runs: sliceRuns(p.runs, from), text: rest, lineStarts: undefined }, i);
+      else if (rest.trim()) exHead(cur, rest);
+      consumed.add(i);
+      continue;
+    }
+    if (cur?.ex && !p.diagram && !cur.paras.length && !FIRST_MOVE_RE.test(p.text) && (p.heading || p.centered || p.text.length <= 80)) {
+      // (μία γραμμή, ένα κομμάτι: οι παίκτες και ο τόπος είναι συχνά δύο γραμμές της ίδιας παραγράφου)
+      const ls = p.lineStarts ?? [];
+      [0, ...ls].forEach((a, k) => exHead(cur!, p.text.slice(a, ls[k] ?? p.text.length)));
+      cur.ex.push(i);
+      consumed.add(i);
+      continue;
+    }
+    if (cur?.ex && !p.diagram && !p.heading && EX_LABEL_MID_RE.test(p.text)) {
+      cur.ex.push(i);
+      consumed.add(i);
+      takeMoves(p, i);
+      continue;
+    }
+    // (κινήσεις της λύσης γραμμένες ως κεφαλίδα, «2...g5»: η λύση συνεχίζει)
+    if (cur?.ex && p.heading && !p.diagram && /^\s*\d{1,3}\s?\./.test(p.text)) {
+      cur.paras.push(p);
+      cur.ex.push(i);
+      consumed.add(i);
+      continue;
+    }
+    // (όχι η ίδια η γραμμή του κωδικού κάτω από το διάγραμμα· σε βιβλίο με ετικέτες «Ex.» μόνο αυτές)
     const code = byLabel.size && !codeLines.has(i) && CODE_SOLUTION_RE.exec(p.text);
-    const m = code && byLabel.has(code[1]) ? code : SOLUTION_RE.exec(p.text);
+    const m = exOnly ? null : code && byLabel.has(code[1]) ? code : SOLUTION_RE.exec(p.text);
     const ds = m ? (byLabel.get(labelOf(m[1])) ?? []).filter((d) => d < i && !solutions.has(d)) : [];
     // λύση με επικεφαλίδα («3. Title Year»): δεκτή μόνο όταν επαναλαμβάνει τον τίτλο
     // πάνω από το διάγραμμα της άσκησης (όχι αριθμημένη επικεφαλίδα κεφαλαίου)
@@ -4097,7 +4208,24 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     }
     if (cur) {
       cur.paras.push(p);
+      cur.ex?.push(i);
       consumed.add(i);
+    }
+  }
+  // λύση «Ex.» που δεν παίζεται στη θέση του διαγράμματος (ολόκληρη παρτίδα από την αρχή, «1.♘f3 …»): μένει στη ροή
+  // του κειμένου, και το διάγραμμα χωρίς ετικέτα, όπως πριν
+  for (const [d, sol] of [...solutions]) {
+    const first = sol.ex && sol.paras.find((q) => FIRST_MOVE_RE.test(q.text) || /^\s*\d{1,3}\s?\./.test(q.text));
+    // (από την πρώτη αριθμημένη κίνηση: πριν από αυτήν η πρόζα έχει τετράγωνα, «a6, b6 και c6», που δεν είναι κινήσεις)
+    const at = first ? (FIRST_MOVE_RE.exec(first.text)?.index ?? 0) : 0;
+    if (!first || firstMoveFits(paras[d].diagram!, first.text.slice(at), bare) !== false) continue;
+    solutions.delete(d);
+    // (όχι η παράγραφος που μοιράζεται με την προηγούμενη λύση, όταν η ετικέτα ήταν κολλημένη μέσα της)
+    for (const k of sol.ex!) if (![...solutions.values()].some((o) => o.ex?.includes(k))) consumed.delete(k);
+    const j = exLabelAt.get(d);
+    if (j !== undefined) {
+      consumed.delete(j);
+      paras[d] = { ...paras[d], diagram: { ...paras[d].diagram!, label: null } };
     }
   }
   return { solutions, consumed };
