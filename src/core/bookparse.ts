@@ -485,6 +485,22 @@ function givesCheck(pos: Position, m: number, check: '+' | '#'): boolean {
 }
 
 /**
+ * Προαγωγή που έχασε το κομμάτι της («2...g1†» = 2...g1=♘†, «3.axb8†» = 3.axb8=♘†): το `parseSan` προάγει σε βασίλισσα,
+ * αλλά σαχ που δεν δίνει η βασίλισσα δεν το δίνουν ούτε ο πύργος ή ο αξιωματικός, άρα όταν το δίνει ο ίππος, είναι ο
+ * ίππος (αλλιώς 0).
+ */
+function knightPromotion(pos: Position, san: string, check: '+' | '#'): number {
+  try {
+    const q = pos.parseSan(san);
+    if (!q || givesCheck(pos, q, check)) return 0;
+    const n = pos.parseSan(`${san.replace(/[+#]$/, '')}=N`);
+    return n && givesCheck(pos, n, check) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * `parseSan`, και για κομμάτι με άγνωστο σύμβολο: τα κομμάτια που έμαθε το βιβλίο για τη μορφή του, αλλιώς το κομμάτι
  * της μορφής και μετά όποιο κάνει την κίνηση νόμιμη.
  */
@@ -530,6 +546,8 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
       try {
         const m = pos.parseSan(san);
         if (m && (!check || givesCheck(pos, m, check))) return m;
+        const n = m && check && rank18 ? knightPromotion(pos, san, check) : 0;
+        if (n) return n;
         pawn = m;
       } catch {
         // όχι πιόνι
@@ -566,6 +584,11 @@ function sanIn(pos: Position, san: string, ahead: string[] = [], far?: () => str
       } else if (cont < 2) return pawn;
     }
     return mv;
+  }
+  // OCR/εικόνα: και η αιχμαλωσία που προάγει έχασε κάποτε το κομμάτι της («3.axb8†» = 3.axb8=♘†)
+  if (!ph && (ocrText || imageText) && check && /^[a-h]x[a-h][18][+#]?$/.test(san)) {
+    const n = knightPromotion(pos, san, check);
+    if (n) return n;
   }
   if (!ph) return imageText && far ? pick(sameSan(pos, san)) : pos.parseSan(san);
   const desc = descText.get(ph);

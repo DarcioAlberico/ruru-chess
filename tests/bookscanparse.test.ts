@@ -114,6 +114,33 @@ describe('κείμενο από τον αναγνώστη εικόνας', () =>
     const res = parseBook([heading('Chapter 1'), para(`${checked} 6.Bd2 Bxd2+ 7.Qxd2`, true)], { title: 'T', author: '' });
     expect(moves(games(res.pgn)[0])).toMatch(/5\. c4 b4/);
   });
+
+  // προαγωγή από τη θέση ενός διαγράμματος
+  const promote = (placement: string, turn: 'w' | 'b', line: string) => {
+    const board: BookParagraph = { ...para(''), diagram: { placement, turn, label: null, caption: '', id: 0 } };
+    const res = parseBook([heading('Chapter 1'), board, para(line, true), para('The bishop \ue005 is strong.')], {
+      title: 'T',
+      author: '',
+      trusted: () => true,
+      fixed: () => true,
+    });
+    return moves(games(res.pgn).find((g) => g.includes(`[FEN "${placement} ${turn}`)) ?? '');
+  };
+
+  it('προαγωγή που έχασε το κομμάτι της, και με βασίλισσα δεν δίνει το σαχ του κειμένου: ίππος («1...g1+» = 1...g1=♘+)', () => {
+    // μαύρο πιόνι g2 και λευκός βασιλιάς h3: η βασίλισσα στο g1 δεν του δίνει σαχ (και θα έκανε παράνομο το 2.Kg4)
+    expect(promote('7k/8/8/8/8/7K/6p1/8', 'b', '1...g1+ 2.Kg4 Ne2 3.Kf3 Nc3')).toMatch(/^1\.\.\. g1=N\+ 2\. Kg4 Ne2 3\. Kf3 Nc3/);
+  });
+
+  it('και σε αιχμαλωσία («1.axb8+» = 1.axb8=♘+): ο ίππος πιάνει δίκρανο τον βασιλιά του a6 και τη βασίλισσα του d7', () => {
+    // με βασίλισσα στο b8 δεν υπάρχει σαχ, και το 1...Kb7 γίνεται παράνομο
+    expect(promote('1r6/P2q4/k7/8/8/8/8/K7', 'w', '1.axb8+ Kb7 2.Nxd7 Kc7 3.Ne5')).toMatch(/^1\. axb8=N\+ Kb7 2\. Nxd7 Kc7 3\. Ne5/);
+  });
+
+  it('όταν το σαχ το δίνει η βασίλισσα, μένει βασίλισσα', () => {
+    // λευκός βασιλιάς b1: η βασίλισσα στο g1 του δίνει σαχ στην πρώτη γραμμή
+    expect(promote('7k/8/8/8/8/8/6p1/1K6', 'b', '1...g1+ 2.Kc2 Qf2+')).toMatch(/^1\.\.\. g1=Q\+ 2\. Kc2 Qf2\+/);
+  });
 });
 
 describe('«W» / «B» αριστερά από τη σκακιέρα', () => {
