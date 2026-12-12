@@ -2792,6 +2792,10 @@ class Builder {
           const from = plyOf(t)! + (shift ? 1 : 0);
           // πρώτα η σειρά όπως είναι· αν δεν φτάνει για να ξεχωρίσει μία κίνηση, η γραμμή πέρα από σχόλια και βαριάντες
           let fill = this.gapMove(anchor, t.san, aheadOf(i, from, 12), t.main ? 1 : 3) || (ocrText || letterCipher ? this.gapMove(anchor, t.san, lineAhead(i, from), 4) : 0);
+          // κείμενο από εικόνα: η κύρια γραμμή που ακολουθεί, πέρα από σχόλια και βαριάντες («1...♘c5! (3 points) … 2...♘d3
+          // 3.♖b1 … 9.♔d1», όπου το OCR έχασε το «2.♔e2»: μόνο μετά από αυτό παίζονται όλες)· όχι όταν από την κίνηση έμεινε
+          // ένα κομμάτι, «18.♖f1† f5 19.♖xf5†» (το «♖f5» χωρίς το σύμβολο): εκεί η μόνη που ταιριάζει είναι συνήθως άλλη
+          if (!fill && imageText && t.main && !shift && !/(?:^|[^A-Za-z])[a-h][1-8]/.test(pending)) fill = this.gapMove(anchor, t.san, mainAhead(i), 3);
           // (μόνο οι λευκές κινήσεις του στησίματος, η καθεμιά με το σχόλιό της: «1.e4 Normal. 2.♘c3 … 3.f4 One of the key
           // moves… 4.♘f3»· ο μαύρος δεν έχει κίνηση στο βιβλίο, άρα κενή κίνηση «--», όχι μια τυχαία νόμιμη)
           if (!fill && t.main && !t.black && !shift && !ocrText && !letterCipher && !nextIsSeq(i) && this.nullFits(anchor, t.san)) fill = NULL_MOVE;

@@ -1024,6 +1024,18 @@ describe('λάθη του OCR που έσπαγαν ολόκληρες παρτ�
     expect(normal.pgn).not.toContain('bxc4');
   });
 
+  it('λευκή κίνηση που χάθηκε ολόκληρη ανάμεσα σε δύο κινήσεις της κύριας γραμμής: τη βρίσκει η συνέχειά της', () => {
+    // (το «2.Ke2» χάθηκε· μετά το «1...Nc5» το «2...Nd3» το επιτρέπουν πολλές κινήσεις, μόνο η 2.Ke2 και το 9.Kd1)
+    const board: BookParagraph = { page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement: '1r6/p1r1k1p1/4p2p/N2p1p2/nPp5/2P1PP2/P1R2KPP/4R3', turn: 'b', label: null, caption: '', id: 0 } };
+    const paras = [heading('Chapter 1'), board, para('1...Nc5!', true), para('A tactical idea: the knight heads for the weak square.'), para('2...Nd3 3.Rb1 Kd6 4.a4 g5 5.Rd2 Rbc8 6.b5 Rb8 7.Nb3 e5 8.Nc1 e4 9.Kd1 f4', true), image];
+    const res = parseBook(paras, { title: 'T', author: '', trusted: () => true, fixed: () => true });
+    expect(moves(games(res.pgn).find((g) => g.includes('[FEN')) ?? '')).toMatch(/^1\.{3} Nc5 \$1 2\. Ke2 Nd3 3\. Rb1 Kd6 .* 9\. Kd1 f4/);
+    // (όχι όταν από τη χαμένη κίνηση έμεινε κομμάτι, «c3» από το «Rc3»: τότε η μόνη που ταιριάζει είναι συνήθως άλλη)
+    const piece = [heading('Chapter 1'), board, para('1...Nc5! c3 2...Nd3 3.Rb1 Kd6 4.a4 g5 5.Rd2 Rbc8 6.b5 Rb8 7.Nb3 e5 8.Nc1 e4 9.Kd1 f4', true), image];
+    const res2 = parseBook(piece, { title: 'T', author: '', trusted: () => true, fixed: () => true });
+    expect(moves(games(res2.pgn).find((g) => g.includes('[FEN')) ?? '')).not.toMatch(/2\. Ke2/);
+  });
+
   it('κολλημένο σύμβολο αξιολόγησης πριν από αριθμό κίνησης («Nc6∞6.g3», «d5!=7.f4»): χωρίζει καθαρά στο imageRepair', () => {
     const res = parseBook(
       [
