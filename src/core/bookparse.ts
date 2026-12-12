@@ -5545,7 +5545,18 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       continue;
     }
     const players = !exercises && text.length <= 80 ? PLAYERS_RE.exec(text) : null;
-    if (players && startsGame(pi)) {
+    // (και γραμμή παικτών κάτω από διάγραμμα που δεν έχει ακόμη κινήσεις, όταν το κείμενο που ακολουθεί παίζεται από τη θέση
+    // του, και με πεζό κείμενο πριν από την πρώτη κίνηση: «Variation from the game» / «A.Dreev – A.Yusupov» / «Aeroflot Open,
+    // Moscow 2003» / «White can survive the double check. 1.g3!». Αλλιώς οι παίκτες έμεναν σχόλιο, και το διάγραμμα κρατούσε
+    // τους παίκτες της προηγούμενης παρτίδας)
+    const underDiagram = (at: number): boolean => {
+      const prev = builder as Builder | null;
+      if (!prev || prev.game.root.children.length || prev.exercise) return false;
+      const after: BookParagraph[] = [];
+      for (let j = at + 1; j < paragraphs.length && after.length < 4; j++) if (!ex.consumed.has(j)) after.push(paragraphs[j]);
+      return prev.playsFromDiagram(after);
+    };
+    if (players && (startsGame(pi) || underDiagram(pi))) {
       let site = players[3]?.trim() ?? '';
       let year = players[4] ?? '';
       let black = players[2];
@@ -5572,7 +5583,8 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       const after: BookParagraph[] = [];
       for (let j = pi + 1; j < paragraphs.length && after.length < 4; j++) if (!ex.consumed.has(j)) after.push(paragraphs[j]);
       if (reuseEmpty && prev!.playsFromDiagram(after)) {
-        Object.assign(prev!.game.headers, { White: pgnName(players[1]), Black: pgnName(black) });
+        // (ο τόπος και η χρονιά που πήρε το διάγραμμα από την προηγούμενη παρτίδα δεν είναι αυτής)
+        Object.assign(prev!.game.headers, { White: pgnName(players[1]), Black: pgnName(black), Site: '?', Date: '????.??.??' });
       } else {
         const lead = reuseEmpty ? prev!.game.root.comment : '';
         if (lead) prev!.game.root.comment = '';

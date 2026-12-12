@@ -460,6 +460,16 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(gameOf(res).root.fen.split(' ')[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
   });
 
+  it('γραμμή παικτών κάτω από διάγραμμα, με κείμενο πριν από την πρώτη κίνηση («Variation from the game» / «P.Keres - R.Fischer Curacao 1962» / «White wins. 1.Bc3»): οι παίκτες, ο τόπος και η χρονιά στην παρτίδα του διαγράμματος', () => {
+    const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+    const lead = [heading('Chapter 1'), para('A.Old - B.Timer Rome 1800'), para('1.e4 e5 2.Nf3 Nc6', true)];
+    const bishop: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '6k1/5ppp/8/8/8/8/3B1PPP/6K1' } };
+    const res = parseBook([...lead, bishop, para('Variation from the game'), para('P.Keres - R.Fischer Curacao 1962'), para('White wins easily. 1.Bc3 f6 2.Kf1 Kf7')], opts);
+    const g = res.games.find((x) => x.root.fen.startsWith('6k1/5ppp/8/8/8/8/3B1PPP/6K1 w '))!;
+    expect([g.headers.White, g.headers.Black, g.headers.Site, g.headers.Date]).toEqual(['P.Keres', 'R.Fischer', 'Curacao', '1962.??.??']);
+    expect(res.pgn).toMatch(/1\. Bc3 f6 2\. Kf1 Kf7/);
+  });
+
   it('η πρώτη κίνηση με αριθμό ορίζει τη θέση και όταν είναι στην επόμενη παράγραφο («weakness on b3…», «19...d4!»)', () => {
     const ex: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '5rk1/pb2q1pp/1r1bpn2/2ppNp2/2P5/PP2P1P1/1BQ2PBP/2R2RK1', turn: null } };
     // (σύμβολο κομματιού από εικόνα κάπου στο βιβλίο: κείμενο από τον αναγνώστη εικόνας)
