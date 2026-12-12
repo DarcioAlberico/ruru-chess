@@ -31,8 +31,8 @@ const H = 48;
 const BASE = 37; // γραμμή βάσης
 const LAG = (0.35 * 8 * H) / 48; // όσο δεξιότερα δίνει το μοντέλο κάθε χαρακτήρα
 
-type Kind = 'tall' | 'low' | 'dot' | 'wide' | 'knight' | 'bishop' | 'bold';
-const SIZE: Record<Kind, [number, number]> = { tall: [12, 28], low: [14, 19], dot: [4, 4], wide: [24, 28], knight: [28, 30], bishop: [28, 30], bold: [14, 28] };
+type Kind = 'tall' | 'low' | 'dot' | 'bigdot' | 'wide' | 'knight' | 'bishop' | 'bold';
+const SIZE: Record<Kind, [number, number]> = { tall: [12, 28], low: [14, 19], dot: [4, 4], bigdot: [11, 11], wide: [24, 28], knight: [28, 30], bishop: [28, 30], bold: [14, 28] };
 
 /** Γραμμή από σχήματα· `gap` το κενό πριν από το καθένα. Επιστρέφει την εικόνα και το κέντρο κάθε σχήματος. */
 function drawLine(items: Array<[Kind, number]>): { c: Gray; mid: number[]; x0: number[]; x1: number[] } {
@@ -51,7 +51,7 @@ function drawLine(items: Array<[Kind, number]>): { c: Gray; mid: number[]; x0: n
       for (let dx = 0; dx < gw; dx++) {
         const t = k === 'bold' ? 6 : k === 'wide' ? 4 : 3;
         let ink: boolean;
-        if (k === 'dot') ink = true;
+        if (k === 'dot' || k === 'bigdot') ink = true;
         else if (k === 'knight') ink = !(dx < 10 && dy < 10) && !(dx >= 12 && dx < 20 && dy >= 14 && dy < 22);
         else if (k === 'bishop') ink = Math.abs(dx - 13.5) * (gh / 14) <= dy + 1;
         else ink = dx < t || dx >= gw - t || dy < t || dy >= gh - t; // κούφιο πλαίσιο με πάχος t
@@ -140,6 +140,16 @@ describe('figurines: γλύφοι και στοίχιση', () => {
     expect(cands).toHaveLength(1);
     expect(cands[0]).toMatchObject({ glyph: 2, ch: '2', move: true });
     expect(cands[0].p).toBeCloseTo(0.4, 5);
+  });
+
+  it('σύμβολο κολλημένο στις έντονες τελείες του «1...»: υποψήφιος', () => {
+    // «1...♗e4»: 0 '1', 1–3 τελείες μεγαλύτερες από ένα τέταρτο του em, 4 αξιωματικός σχεδόν χωρίς κενό, 5 'e', 6 '4'
+    const { c, mid } = drawLine([['tall', 4], ['bigdot', 3], ['bigdot', 3], ['bigdot', 3], ['bishop', 3], ['low', 4], ['tall', 3]]);
+    const cands = analyseLine(c, chars(c, mid, [['1', 0], ['.', 1], ['.', 2], ['.', 3], ['e', 5], ['4', 6]]), BOX, 44, 1, 0).cands;
+    expect(cands.map((x) => x.glyph)).toEqual([4]);
+    // (το ίδιο σχήμα κολλημένο σε γράμμα, «a♗e4», δεν αρχίζει λέξη)
+    const w = drawLine([['tall', 4], ['low', 3], ['bishop', 3], ['low', 4], ['tall', 3]]);
+    expect(analyseLine(w.c, chars(w.c, w.mid, [['b', 0], ['a', 1], ['e', 3], ['4', 4]]), BOX, 44, 1, 1).cands).toHaveLength(0);
   });
 
   it('γλύφος που δεν ακολουθείται από κίνηση δεν είναι υποψήφιος', () => {

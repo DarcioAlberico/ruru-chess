@@ -467,7 +467,8 @@ export function analyseLine(c: Gray, chars: RecChar[], box: Box, em0: number, pa
     // σύμβολο κομματιού αρχίζει λέξη: πριν από αυτό κενό (στο μελάνι), τελεία, παρένθεση ή «=» (όχι κολλημένο στην
     // προηγούμενη κίνηση όπως το «†»)
     const prev = k0 > 0 ? glyphs[k0 - 1] : null;
-    const starts = !prev || g.x0 - prev.x1 >= 0.16 * em || (prev.y1 - prev.y0 + 1 < 0.25 * em && prev.x1 - prev.x0 + 1 < 0.25 * em) || /[(\[=…/]$/.test(before);
+    // (ή μετά από αριθμό κίνησης: οι τελείες του «1...♗e4!» σε έντονα είναι πιο μεγάλες από ένα τέταρτο του em)
+    const starts = !prev || g.x0 - prev.x1 >= 0.16 * em || (prev.y1 - prev.y0 + 1 < 0.25 * em && prev.x1 - prev.x0 + 1 < 0.25 * em) || /[(\[=…/]$|\.\.\.$|(?:^|\s)\d{1,3}\.$/.test(before);
     const strict = starts && (MOVE_AFTER.test(after) || (/=$/.test(before) && p < SURE));
     // (χαλαρά: και με έναν ψεύτικο χαρακτήρα ανάμεσα, που η στοίχιση έδωσε στον επόμενο γλύφο)
     const loose = starts && (MOVE_LOOSE.test(after) || MOVE_LOOSE.test(after.slice(1).trimStart()));
