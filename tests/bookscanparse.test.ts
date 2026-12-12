@@ -451,6 +451,21 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(moves(g)).toMatch(/^1\.\.\. Kg4 2\. Kh2 Kf3 3\. Kh3 g4\+ 4\. Kh2 Kf2 5\. Kh1 Kg3 6\. Kg1 Kh3 7\. Kh1 g3 8\. Kg1 g2 9\. Kf2 Kh2/);
   });
 
+  it('μία κίνηση πριν από τον πίνακα και η συνέχεια μετά από αυτόν: μετρούν μαζί, και η παρτίδα αρχίζει από αυτήν', () => {
+    const image = para('');
+    const kp: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '8/8/3k4/8/3K4/8/3P4/8', turn: null, id: 1 } };
+    // λευκός πύργος d1, βασιλιάς g1· μαύρος βασιλιάς g8, πιόνια a7, f7, g7, h7: 1.Rd7 a6 2.Rd8#
+    const rk: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: '6k1/p4ppp/8/8/8/8/5PPP/3R2K1', turn: null, id: 2 } };
+    const ahead: BookParagraph = { ...para(''), runs: [{ text: '1.Rd7!! ', main: true }, { text: 'Taking the seventh rank. The line 1.Rd8+ is even faster.', main: false }] };
+    ahead.text = ahead.runs.map((r) => r.text).join('');
+    const paras2 = [heading('Chapter 1'), para('Compare 1.e4 e5 2.f3 c6 3.b5 in the opening.'), kp, para('1.d3! Ke6 2.Kc5! Kd7', true), para('Diagram 4-2'), ahead, rk, para('1...a6 2.Rd8#', true), image];
+    const gs = games(parseBook(paras2, { title: 'T', author: '', trusted: () => true, fixed: () => true }).pgn);
+    const g = gs.find((x) => x.includes('[FEN "6k1/p4ppp/8/8/8/8/5PPP/3R2K1 w')) ?? '';
+    expect(moves(g)).toMatch(/^1\. Rd7 \$3 \( 1\. Rd8# \) 1\.\.\. a6 2\. Rd8#/);
+    // (η κίνηση δεν μένει στην προηγούμενη παρτίδα· τα σύμβολα στο «Compare» κάνουν το βιβλίο βιβλίο από εικόνα)
+    expect(gs.find((x) => x.includes('[FEN "8/8/3k4/8/3K4/8/3P4/8')) ?? '').not.toContain('Rd7');
+  });
+
   it('κίνηση που χάθηκε πριν από διάγραμμα με λεζάντα: συμπληρώνεται από τη θέση του, με την επόμενη κίνηση μετά τη λεζάντα', () => {
     // «4...Nf6» διαβάστηκε «4...6»· το διάγραμμα δείχνει τη θέση μετά το 4...Nf6 και η λεζάντα το λέει
     const afterNf6: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R', turn: null } };

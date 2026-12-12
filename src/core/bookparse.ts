@@ -5212,7 +5212,15 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       board.placement !== '8/8/8/8/8/8/8/8' &&
       !before.isCaption(p)
     ) {
-      const r = before.playsAhead(p, board.placement, board.turn);
+      let r = before.playsAhead(p, board.placement, board.turn);
+      // (λιγότερες από τρεις, αλλά η πρώτη παίζεται από το διάγραμμα: η λύση συνεχίζει στην παράγραφο μετά από τον πίνακα,
+      // «1.♖xg7!! …» πριν από αυτόν και «1...♗xc2 … 2.♖g6†! …» μετά. Μετρούν μαζί· αλλιώς η πρώτη κίνηση έμενε σχόλιο
+      // πριν από τον πίνακα, και η παρτίδα άρχιζε από το διάγραμμα με τον Μαύρο να παίζει)
+      const after = paragraphs[pi + 2];
+      if (r.diagram >= 1 && r.diagram < 3 && after && !after.diagram && !after.heading && !ex.consumed.has(pi + 2)) {
+        const both: BookParagraph = { ...p, runs: [...p.runs, { ...p.runs[p.runs.length - 1], text: ' ' }, ...after.runs], text: `${p.text} ${after.text}`, lineStarts: undefined };
+        r = before.playsAhead(both, board.placement, board.turn);
+      }
       if (r.diagram >= 3 && r.diagram > r.game) {
         aheadOfBoard.add(p);
         paragraphs[pi] = paragraphs[pi + 1];
