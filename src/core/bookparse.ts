@@ -261,20 +261,21 @@ function isLongNotation(paragraphs: BookParagraph[]): boolean {
 }
 
 /** μία λέξη της αρχής μιας γραμμής κινήσεων σε πλήρη αλγεβρική: αριθμός, κίνηση («3.♘b1–c3», «d2», «0–0»), σύμβολα */
-const LONG_WORD_RE = /^(?:\d{1,3}(?:\.{1,4}|…)|\.{2,4}|…)?(?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{0,2}[a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:[-–—−x×:=][a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:=?[QRBN])?\d{0,3})?|[0O][-–—−][0O](?:[-–—−][0O])?)?[+#†‡!?]*(?:(?<=[!?])\d{1,3})?$/;
-const LONG_ONE_RE = /[a-h][1-8lI¹²³⁴⁵⁶⁷⁸][-–—−x×:=][a-h][1-8lI¹²³⁴⁵⁶⁷⁸]/;
+const LONG_WORD_RE = /^(?:\d{1,3}(?:\.{1,4}|…)|\.{1,4}|…)?(?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{0,2}[a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:[-–—−x×:=←]?[a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:=?[QRBN]|(?<=[18])[^\s\d.…,;:!?！？+#()[\]=-])?\d{0,3})?|[0O][-–—−][0O](?:[-–—−][0O])?)?[+#†‡!?！？]*(?:(?<=[!?！？])\d{1,3})?$/;
+const LONG_ONE_RE = /[a-h][1-8lI¹²³⁴⁵⁶⁷⁸][-–—−x×:=←][a-h][1-8lI¹²³⁴⁵⁶⁷⁸]/;
 
 /**
  * Τα κομμάτια ενός κειμένου που είναι κινήσεις σε πλήρη αλγεβρική: λέξεις `LONG_WORD_RE` στη σειρά, με μία τουλάχιστον
  * κίνηση από τετράγωνο σε τετράγωνο. Στην αρχή της παραγράφου, ή μετά από τέλος πρότασης όταν αρχίζουν με αριθμό
  * κίνησης: το OCR ενώνει τη γραμμή των κινήσεων με το σχόλιο πριν ή μετά από αυτήν («…in later tournaments.
- * 5.f3xe5 c6-d4», «32.c1-c2 By covering the second rank… 32.... g8-f7»). Όχι «Better was 15.f3-f4»: εκεί είναι βαριάντα.
+ * 5.f3xe5 c6-d4», «32.c1-c2 By covering the second rank… 32.... g8-f7», και μετά από υποσημείωση: «…(Tarrasch).35
+ * 8. e2–e3»). Όχι «Better was 15.f3-f4»: εκεί είναι βαριάντα.
  */
 function longSpans(text: string): Array<[number, number]> {
   const spans: Array<[number, number]> = [];
   const words = [...text.matchAll(/\S+/g)];
   for (let i = 0; i < words.length; ) {
-    if (i > 0 && !(/[.!?"”»)]$/.test(words[i - 1][0]) && /^\d{1,3}(?:\.|…)/.test(words[i][0]))) {
+    if (i > 0 && !(/[.!?"”»)]\d{0,3}$/.test(words[i - 1][0]) && /^\d{1,3}(?:\.|…)/.test(words[i][0]))) {
       i++;
       continue;
     }
@@ -316,14 +317,44 @@ function longSpans(text: string): Array<[number, number]> {
  * γράμματα («15.... d4xe2», «35.g3-h4! Black resigned.», «play. 23.xg7+ xg7 24.hxg7 is even worse…»): γίνεται παράγραφος·
  * αλλιώς έκλεινε την παρτίδα στη μέση.
  */
+/**
+ * Πίνακας κινήσεων που το OCR διάβασε κατά στήλες: πρώτα οι κινήσεις του Λευκού με τους αριθμούς τους και μετά του Μαύρου
+ * χωρίς αριθμούς («26.. 27.b7xb8 28.b8-b7 29.c5-c6 30.e8xf7+ d8xa5 f8-d6 a5-b6 d6-b4 Black resigned.»): οι κινήσεις
+ * ξαναμπαίνουν στη σειρά («26...d8xa5 27.b7xb8 f8-d6 …»). Και χωρίς την αρχή του Μαύρου, με μία κίνηση του Μαύρου
+ * λιγότερη ή ίσες («26. d4xe5 27.f3–e3?! d5xe5» = «26.d4xe5 d5xe5 27.f3-e3?!»). Οι αριθμοί πρέπει να είναι διαδοχικοί
+ * και οι κινήσεις του Μαύρου να ακολουθούν αμέσως, ώστε το «1.d2-d4 2.c2-c4 and then e2-e3 f1-d3» να μένει όπως είναι.
+ */
+function longColumns(text: string): string {
+  const w = String.raw`[^\s\d.…]{0,2}[a-h][1-8][-–—−x×:][a-h][1-8][+#†‡!?]*`;
+  const m = new RegExp(String.raw`(^|\s)(?:(\d{1,3})\s?(?:\.{2,4}|…)\s+)?((?:\d{1,3}\.\s?${w}\s+){2,})((?:${w}(?:\s+|$))+)`, 'u').exec(text);
+  if (!m) return text;
+  const whites = [...m[3].matchAll(new RegExp(String.raw`(\d{1,3})\.\s?(${w})`, 'gu'))];
+  const blacks = m[4].trim().split(/\s+/);
+  const first = Number(whites[0][1]);
+  const lead = m[2] ? 1 : 0;
+  if ((lead && Number(m[2]) !== first - 1) || whites.some((x, k) => Number(x[1]) !== first + k)) return text;
+  if (blacks.length !== whites.length + lead && blacks.length !== whites.length + lead - 1) return text;
+  const out = lead ? [`${m[2]}...${blacks[0]}`] : [];
+  whites.forEach((x, k) => {
+    out.push(`${x[1]}.${x[2]}`);
+    if (blacks[k + lead]) out.push(blacks[k + lead]);
+  });
+  const rest = text.slice(m.index + m[0].length);
+  return `${text.slice(0, m.index)}${m[1]}${out.join(' ')}${rest ? ` ${rest}` : ''}`;
+}
+
 function longMainRuns(paragraphs: BookParagraph[]): void {
   const all: Array<{ p: BookParagraph; spans: Array<[number, number]> }> = [];
   let marks = 0;
   let bold = 0;
   for (const p of paragraphs) {
-    if (p.diagram || p.runs.map((r) => r.text).join('') !== p.text) continue;
-    if (p.heading && (/\d{1,3}\s?(?:\.{1,4}|…)\s?\S{0,2}[a-h][1-8]/.test(p.text) || /^\p{Ll}/u.test(p.text))) p.heading = false;
-    if (p.heading) continue;
+    if (p.diagram) continue;
+    if (!p.heading && p.runs.map((r) => r.text).join('') === p.text) {
+      const text = longColumns(p.text);
+      if (text !== p.text) Object.assign(p, { text, runs: [{ text, main: false }], lineStarts: undefined });
+    }
+    if (p.heading && (/\d{1,3}\s?(?:\.{1,4}|…)\s?\S{0,2}[a-h][1-8]/.test(p.text) || /^[\uE000-\uF8FF]?\p{Ll}/u.test(p.text.trimStart()))) p.heading = false;
+    if (p.heading || p.runs.map((r) => r.text).join('') !== p.text) continue;
     const spans = longSpans(p.text);
     all.push({ p, spans });
     if (!spans.length) continue;
@@ -536,13 +567,13 @@ const descText = new Map<string, string>();
  * (PP-OCR: «c5=c4»), ο εκθέτης ψηφίο («f1-g²»)· αριθμός υποσημείωσης κολλημένος στον προορισμό («d4xb528») φεύγει. Όχι
  * «η διαγώνιος a1–h8». Μόνο σε βιβλία σε πλήρη αλγεβρική (`longNotation`).
  */
-const LONG_SRC = String.raw`(^|[\s(\[.…,;:])((?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{1,2})?)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(SEP)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(?:=?([QRBN]))?(?:\d{1,3}(?=[\s,;.!?)]|$))?(?!\w)(?!\s*(?:diagonal|Diagonale|diagonale|diagonaal))`;
+const LONG_SRC = String.raw`(^|[\s(\[.…,;:])((?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{1,2})?)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(SEP)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(?:=?([QRBN])|(?<=[18])[^\s\d.…,;:!?！？+#()[\]=-](?=[\s,;.!?！？+#)]|$))?(?:\d{1,3}(?=[\s,;.!?)]|$))?(?!\w)(?!\s*(?:diagonal|Diagonale|diagonale|diagonaal))`;
 const LONG_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?`), 'g');
 /**
- * Στο κείμενο που έχει ήδη τρεις τουλάχιστον τέτοιες κινήσεις, και με κενό αντί για παύλα (το OCR των Windows τη χάνει
- * κάποτε: «1. d2 d4 d7–d5»)· σε άλλο κείμενο το «e4 e5» είναι δύο κινήσεις.
+ * Στο κείμενο που έχει ήδη τρεις τουλάχιστον τέτοιες κινήσεις, και με κενό ή τίποτα αντί για παύλα (το OCR τη χάνει
+ * κάποτε: «1. d2 d4 d7–d5», «40.c4c2»)· σε άλλο κείμενο το «e4 e5» είναι δύο κινήσεις.
  */
-const LONG_SPACE_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?|\s`), 'g');
+const LONG_SPACE_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?|\s|`), 'g');
 const longDigit = (d: string) => (/[lI]/.test(d) ? '1' : '¹²³⁴⁵⁶⁷⁸'.includes(d) ? String('¹²³⁴⁵⁶⁷⁸'.indexOf(d) + 1) : d);
 
 function descChar(t: string): string | null {
@@ -985,6 +1016,13 @@ export function normalizeBookText(s: string): string {
     // (αριθμός κίνησης «0.» είναι αριθμός που έχασε το πρώτο ψηφίο στο OCR, «0.0-0 c8-e6» = «10.0-0»: η κίνηση ακολουθεί
     // την κύρια γραμμή χωρίς αριθμό)
     .replace(!longNotation ? /(?!)/g : /(^|\s)0\s?\.\s?(?=[0O][-–—−][0O]|\S{0,2}[a-h][1-8]\s?[-–—−x×:=]\s?[a-h][1-8])/g, '$1')
+    // (και: «22. . . . e5xd3» και «23.. f4xh3» = «22...», το «！» του OCR = «!», υποσημείωση μετά από «!»/«?» φεύγει,
+    // «b3-d5!79» = «b3-d5!»)
+    .replace(!longNotation ? /(?!)/g : /(\d{1,3})\s?\.(?:\s?\.){2,3}(?=\s?[^\s.])|(\d{1,3})\.\.(?=\s?[^\s.])/g, (_, a: string | undefined, b: string | undefined) => `${a ?? b}...`)
+    .replace(!longNotation ? /(?!)/g : /[！？]/g, (c) => (c === '！' ? '!' : '?'))
+    // (το OCR διαβάζει κάποτε την παύλα ως βέλος: «f4←g4»)
+    .replace(!longNotation ? /(?!)/g : /([a-h][1-8])←(?=[a-h][1-8])/g, '$1-')
+    .replace(!longNotation ? /(?!)/g : /([a-h][1-8](?:=?[QRBN])?[+#]?[!?]{1,2})\d{1,3}(?=[\s,;.)]|$)/g, '$1')
     .replace(!longNotation ? /(?!)/g : (s.match(LONG_RE)?.length ?? 0) >= 3 ? LONG_SPACE_RE : LONG_RE, (all, pre: string, pc: string, f1: string, r1: string, sep: string, f2: string, r2: string, promo: string | undefined) => {
       // (το γράμμα του κομματιού μένει μόνο για το κείμενο των σχολίων: την κίνηση τη βρίσκει η αφετηρία)
       const c = descChar(`@${/^[KQRBN]$/.test(pc) ? pc : ''}${f1}${longDigit(r1)}${/[x×:]/.test(sep) ? 'x' : '-'}${f2}${longDigit(r2)}${promo ?? ''}`);
@@ -2739,9 +2777,10 @@ class Builder {
       // κείμενο από εικόνα: η απάντηση της κύριας γραμμής χωρίς αριθμό μετά από βαριάντα σε παρένθεση
       // («7.0-0 (7.f4 ♘d4 8.♕d4 ♗c5) ♘f6»)
       else if (afterVar && imageText && t.main && !stack.length) ply = this.cursor.ply + 1;
-      // πλήρης αλγεβρική: η κίνηση της κύριας γραμμής χωρίς αριθμό μετά από βαριάντα στο κείμενο (ο αριθμός χάθηκε στο OCR,
-      // «…more naturally. 0-0 c8-e6 11.f1-d1») συνεχίζει την κύρια γραμμή, όχι τη βαριάντα
-      else if (longNotation && t.main && !stack.length && this.cursor !== this.mainTip) ply = this.mainTip.ply + 1;
+      // πλήρης αλγεβρική: η κίνηση της κύριας γραμμής χωρίς αριθμό συνεχίζει την κύρια γραμμή, και μετά από βαριάντα στο
+      // κείμενο (ο αριθμός χάθηκε στο OCR, «…more naturally. 0-0 c8-e6 11.f1-d1») ή μόνη της σε παράγραφο μετά από σχόλιο
+      // («25....» / «A brilliant solution!» / «e6-e5!!»)
+      else if (longNotation && t.main && !stack.length) ply = this.mainTip.ply + 1;
       // η πρώτη κίνηση της παρτίδας χωρίς το «1» (OCR: «d4 ♘f6 2 ♘f3 g6»): στην αρχή της, από την
       // αρχική θέση, όταν η επόμενη κίνηση με αριθμό είναι η 2 του Λευκού και η σειρά παίζεται από εκεί
       else if ((ocrText || imageText) && t.main && !stack.length && this.cursor === this.game.root && !this.game.root.children.length && !this.base && !this.lazy) {
@@ -2885,7 +2924,7 @@ class Builder {
         // `spot` και η αναφορά είναι νέα γραμμή: «But 17...f5!? is trickier. White has three options: a) 18.♗h6?»)
         const sp = spot;
         const tie = near || Boolean(sp && sp.parent.children.some((c) => c.move === sp.move));
-        const fits = m0 && this.legalAfter(m0.parent, m0.move, t.san) && (!sp || this.fitsAfter(m0, sp, [t.san, ...lineAhead(i, ply + this.base)], tie));
+        const fits = m0 && !this.gaveUp(m0.parent, !last || last === this.mainTip ? pending.slice(0, mention.start) : '') && this.legalAfter(m0.parent, m0.move, t.san) && (!sp || this.fitsAfter(m0, sp, [t.san, ...lineAhead(i, ply + this.base)], tie));
         // (αναφορά σε κίνηση που υπάρχει ήδη, «9...Bd7 also clears the c-file, so that 10 Nc3? …»: μόνο η θέση της
         // συνέχειας· το κείμενο με την αναφορά μένει μπροστά της)
         const known = fits && sp && m0 ? m0.parent.children.find((c) => c.move === m0.move) : undefined;
@@ -2988,6 +3027,9 @@ class Builder {
       }
       // βαριάντα που ξεκινά από άλλο σημείο της ανάλυσης: εκεί όπου παίζονται τουλάχιστον 3 κινήσεις της στη σειρά
       if (!spot && t.num !== null) spot = this.anchor(ply, [t.san, ...aheadOf(i)]);
+      // η παρτίδα τελείωσε («40. a2-a3 Black resigned.»): η ανάλυση μετά («For instance: 40...Kf8 41.Kg6 …», «Black
+      // resigned in view of 42...Rxf2») δεν συνεχίζει την κύρια γραμμή, μένει κείμενο
+      if (spot && !t.main && this.gaveUp(spot.parent, !last || last === this.mainTip ? pending : '')) spot = null;
       if (!spot) {
         if (t.num !== null) this.unplaced.push({ page: p.page, text: snippet(text, t.raw) });
         pending += t.raw;
@@ -3218,8 +3260,10 @@ class Builder {
     // παρτίδα (με τόπο ή χρονιά) που τελειώνει σε ματ ή με εγκατάλειψη χωρίς γραμμένο αποτέλεσμα
     const h = this.game.headers;
     if (h.Result !== '*' || (h.Site === '?' && h.Date === '????.??.??') || this.exercise) return;
+    // (η γραμμή των κινήσεων του βιβλίου, `mainNodes`: η σειρά των παιδιών δεν είναι ακόμη η τελική, και το πρώτο μπορεί
+    // να είναι βαριάντα)
     let end = this.game.root;
-    while (end.children[0]) end = end.children[0];
+    while (end.children[0]) end = end.children.find((c) => this.mainNodes.has(c)) ?? end.children[0];
     if (end.isRoot) return;
     let mate = false;
     try {
@@ -3230,6 +3274,13 @@ class Builder {
     const resigned = /\b(white|black)\s+(?:resigned|resigns|gave up)\b/i.exec(end.comment);
     if (mate) h.Result = end.ply % 2 ? '1-0' : '0-1';
     else if (resigned) h.Result = resigned[1].toLowerCase() === 'black' ? '1-0' : '0-1';
+  }
+
+  /** Το τέλος της κύριας γραμμής μιας παρτίδας που τελείωσε με εγκατάλειψη ή συμφωνία ισοπαλίας («40.a3 Black resigned.»),
+   * στο σχόλιό του ή στο κείμενο `before` που ακολουθεί και δεν μπήκε ακόμη σε σχόλιο. Μόνο σε πλήρη αλγεβρική: σε άλλα
+   * βιβλία η συνέχεια μετά την εγκατάλειψη («White resigned, since … 5.Kc2 Kxb4 6.Kd3») μένει κινήσεις, όπως πριν. */
+  private gaveUp(n: GameNode, before = ''): boolean {
+    return longNotation && n === this.mainTip && !n.children.length && GAVE_UP_RE.test(`${n.comment} ${before}`);
   }
 
   /** Κείμενο στο τέλος της κύριας γραμμής (το συμπέρασμα ενός κεφαλαίου), χωρίς ανάγνωση κινήσεων. */
@@ -3861,6 +3912,8 @@ const EXERCISE_SOURCE_RE = /^(?:[a-hA-H]\s){0,8}(\p{Lu}[\p{L}'’. -]{1,40}?)\s?
 const NUMBERED_PAIR_RE = /^\d{1,3}\s?[.)]\s*(\p{Lu}[\p{L}'’. ]{1,30}?)\s[-–—]\s(\p{Lu}[\p{L}'’. ]{1,30})$/u;
 
 /** «No 12. Queen's Gambit Declined», «Nº 5.», «№ 7»: αριθμημένη παρτίδα με το άνοιγμα στον τίτλο */
+/** εγκατάλειψη ή συμφωνία ισοπαλίας στο σχόλιο της τελευταίας κίνησης: η παρτίδα τελείωσε */
+const GAVE_UP_RE = /\b(?:white|black)\s+(?:resigned|resigns|gave up)\b|\b(?:draw agreed|agreed (?:to )?a draw)\b/i;
 const NUMBERED_TITLE_RE = /^(?:N[oº°]\.?|№)\s?\d{1,3}\.?\s+\p{Lu}/u;
 const NOTES_BY_RE = /^Notes by\s+(\p{Lu}.{2,40}?)\.?$/iu;
 const PAIR_NAME = String.raw`\p{Lu}[\p{L}'’.\- ]{1,30}`;
@@ -3936,9 +3989,11 @@ export function numberedGameHead(
   next?: BookParagraph,
   after?: BookParagraph,
   third?: BookParagraph,
+  ...more: Array<BookParagraph | undefined>
 ): { white: string; black: string; site: string; year: string; end: number; skip: number; event?: string; annotator?: string } | null {
   const fromOne = (t: string) => /^1\s?\.\s?\S/.test(normalizeBookText(t.trimStart()));
-  const titled = titledGameHead(p, [next, after, third], fromOne);
+  // (με τίτλο το άνοιγμα: τίτλος, παίκτες, τόπος, εισαγωγή σε χωριστές παραγράφους, και οι κινήσεις πιο κάτω· `more`)
+  const titled = titledGameHead(p, [next, after, third, ...more], fromOne);
   if (titled) return titled;
   const starts = p.lineStarts ?? [];
   const line = (i: number) => p.text.slice(i ? starts[i - 1] : 0, starts[i] ?? p.text.length).trim();
@@ -5482,7 +5537,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       p = { ...p, runs, text: runs.map((r) => r.text).join(''), lineStarts: undefined };
     }
     // αριθμημένη ολόκληρη παρτίδα μέσα σε κεφάλαιο: νέα παρτίδα από την αρχή, με τους παίκτες της
-    const numbered = !head && !p.heading && !p.diagram && !inToc ? numberedGameHead(p, paragraphs[pi + 1], paragraphs[pi + 2], paragraphs[pi + 3]) : null;
+    const numbered = !head && !p.heading && !p.diagram && !inToc ? numberedGameHead(p, paragraphs[pi + 1], paragraphs[pi + 2], paragraphs[pi + 3], paragraphs[pi + 4], paragraphs[pi + 5], paragraphs[pi + 6]) : null;
     if (numbered) {
       // (η θεωρία του κεφαλαίου περιμένει: το κείμενο μετά τις παρτίδες συνεχίζει εκεί)
       if (!suspended && !numberedRun && builder && !(builder as Builder).empty) {
@@ -5972,7 +6027,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       for (let k = pi + 1; k < paragraphs.length && up.length < 12; k++) {
         const q = paragraphs[k];
         if (q.diagram) continue;
-        if (q.heading || PLAYERS_RE.test(q.text.trim()) || numberedGameHead(q, paragraphs[k + 1], paragraphs[k + 2], paragraphs[k + 3])) break;
+        if (q.heading || PLAYERS_RE.test(q.text.trim()) || numberedGameHead(q, paragraphs[k + 1], paragraphs[k + 2], paragraphs[k + 3], paragraphs[k + 4], paragraphs[k + 5], paragraphs[k + 6])) break;
         if (q.text.trim()) up.push(q);
       }
       builder!.upcoming = up;

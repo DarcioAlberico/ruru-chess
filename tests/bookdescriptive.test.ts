@@ -276,4 +276,72 @@ describe('πλήρης αλγεβρική: ολόκληρο βιβλίο από 
     expect(r.games[2].root.comment).toMatch(/played in Round 3/);
     expect(mainLine(r.pgn.split(/\n(?=\[Event )/)[1])).toBe('1. d4 d5 2. Nf3 e6 3. c4 Nf6 *');
   });
+
+  it('η ανάλυση μετά την εγκατάλειψη δεν συνεχίζει την παρτίδα', () => {
+    const r = parseBook(
+      [
+        p('1. e2-e4 e7-e5 2.g1-f3 b8-c6 3.f1-b5 a7-a6 4.b5-a4 Black resigned.'),
+        p('There is no hope. For instance: 4...Nf6 5.O-O Be7, with an easy game for White.'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(mainLine(r.pgn)).toBe('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 *');
+  });
+
+  it('κίνηση χωρίς αριθμό μόνη της σε παράγραφο μετά από σχόλιο, και πίνακας κινήσεων κατά στήλες', () => {
+    const r = parseBook(
+      [
+        p('1. e2-e4 e7-e5 2.g1-f3'),
+        p('2.. 3.f1-b5 4.b5-a4 b8-c6 a7-a6 g8-f6'),
+        p('5.b1-c3 6.d2-d3 f8-e7 b7-b5'),
+        p('7.a4-b3'),
+        p('7....'),
+        p('A brilliant solution!'),
+        p('d7-d6!!'),
+        p('8.c1-g5 e8-g8'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(mainLine(r.pgn)).toBe('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. Nc3 Be7 6. d3 b5 7. Bb3 d6 8. Bg5 O-O *');
+  });
+
+  it('λάθη του OCR στην πλήρη αλγεβρική: τελείες με κενά, «！», βέλος αντί για παύλα, τετράγωνα κολλητά, υποσημείωση μετά από «!»', () => {
+    const r = parseBook(
+      [
+        p('1. e2-e4 e7-e5 2.g1-f3 b8-c6 3.f1-b5 a7-a6 4.b5-a4 g8-f6'),
+        p('5. e1-g1 f8-e7'),
+        p('6. f1-e1！ b7-b5'),
+        p('7.a4-b3 d7-d6 8. c2-c3 e8-g8'),
+        p('9. h2-h3 c6-a5!79'),
+        p('10.b3c2 c7-c5 11.d2-d4 d8-c7 12.b1-d2 c5xd4'),
+        p('13.c3xd4'),
+        p('13. . . . a5←c6'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(mainLine(r.pgn)).toBe(
+      '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Na5 10. Bc2 c5 11. d4 Qc7 12. Nbd2 cxd4 13. cxd4 Nc6 *',
+    );
+  });
+
+  it('κεφαλίδα σε χωριστές παραγράφους με εισαγωγή, και η κίνηση της παρτίδας μετά από υποσημείωση στο σχόλιο', () => {
+    const r = parseBook(
+      [
+        p("Nº 12. Queen's Gambit Declined"),
+        p('Rubinstein - Em. Lasker'),
+        p('St. Petersburg 1909'),
+        p('This game was played in Round 3 and had a strong influence on the overall course of the tournament.'),
+        p('1. d2-d4 d7-d5 2.g1-f3 g8-f6 3. c2-c4 e7-e6 4.c1-g5 c7-c5'),
+        p('5. c4xd5 e6xd5 6.b1-c3 c5xd4'),
+        p('7.f3xd4 b8-c6'),
+        p('Now 8.Bxf6 Qxf6 9.Nxd5 Qxd4 10.Nc7+ Kd8 11.Nxa8 Bb4+ wins for Black, with an advantage to Black (Tarrasch).35 8. e2–e3 f8-e7'),
+        p('9.f1–b5!'),
+      ],
+      { title: 'T', author: '' },
+    );
+    expect(r.games).toHaveLength(1);
+    const h = r.games[0].headers;
+    expect([h.White, h.Black, h.Site, h.Date]).toEqual(['Rubinstein', 'Lasker, Em.', 'St. Petersburg', '1909.??.??']);
+    expect(mainLine(r.pgn)).toBe('1. d4 d5 2. Nf3 Nf6 3. c4 e6 4. Bg5 c5 5. cxd5 exd5 6. Nc3 cxd4 7. Nxd4 Nc6 8. e3 Be7 9. Bb5 *');
+  });
 });
