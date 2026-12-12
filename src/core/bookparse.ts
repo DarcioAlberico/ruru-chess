@@ -5713,7 +5713,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       // (όνομα συνθέτη τυπωμένο μεγαλύτερο σε βιβλίο από εικόνα, «S.Loyd», ανάμεσα στο διάγραμμα και στη λύση: κείμενο
       // της θέσης του, όχι ενότητα. Ως ενότητα έπαιρνε τη λύση από τη θέση της, και το διάγραμμα χανόταν)
       const composer = imageText && !!current?.fromImage && current.empty && COMPOSER_RE.test(text);
-      if (bare || inGame || composer) p = { ...p, heading: false };
+      // (και ο τίτλος του παραδείγματος κάτω από το διάγραμμα και την ετικέτα του, «Diagram 11-11» / «Example 1», σε μαύρη
+      // λωρίδα: ως ενότητα η νέα παρτίδα έμενε χωρίς τη θέση, και η λύση πήγαινε στο επόμενο διάγραμμα)
+      const boardTitle = imageText && !!current?.fromImage && current.empty && /^[A-Z][a-z]{2,10}\s?\d{1,3}$/.test(text) && [1, 2].some((k) => paragraphs[pi - k]?.diagram && (k === 1 || /^diagram\b/i.test(paragraphs[pi - 1].text.trim())));
+      if (bare || inGame || composer || boardTitle) p = { ...p, heading: false };
       else {
         // ενότητα κεφαλαίου («a) 3.Bc4») ή άλλος τίτλος: νέα παρτίδα· το «Variation Index» παίρνει τον
         // τίτλο του κεφαλαίου πριν από αυτό

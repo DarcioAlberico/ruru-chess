@@ -1570,4 +1570,14 @@ describe('οι παίκτες μιας παρτίδας μένουν στη δι
     expect(moves(g)).toMatch(/1\. Qg5 Kh7 2\. Qg7#/);
     expect(res.pgn).not.toContain('[Black "T.Author"]');
   });
+
+  it('τίτλος παραδείγματος («Example 1») κάτω από το διάγραμμα και την ετικέτα του: η λύση διαβάζεται στη θέση του', () => {
+    const mate2 = '7k/8/5K2/8/8/8/8/6Q1';
+    const other = '6k1/5ppp/8/8/8/8/5PPP/3R2K1';
+    for (const title of ['Example 1', 'Example1']) {
+      const res = parseBook([...chapter, diag(0, mate2), para('Diagram 3-4'), heading(title), para('1.Qg5 Kh7 2.Qg7#', true), diag(1, other), para('1.Rd8#', true)], opts);
+      const g = games(res.pgn).find((x) => x.includes(`[FEN "${mate2} w`))!;
+      expect(moves(g)).toMatch(/1\. Qg5 Kh7 2\. Qg7#/);
+    }
+  });
 });
