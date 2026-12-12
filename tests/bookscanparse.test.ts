@@ -1493,3 +1493,20 @@ describe('μάθηση συμβόλων εικόνας, αναμονές βαρ�
     expect(m).not.toContain('Qxf3');
   });
 });
+
+describe('το αποτέλεσμα μιας παρτίδας που τελειώνει σε ματ (βιβλίο από εικόνα)', () => {
+  const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+  const diag = (placement: string, turn: 'w' | 'b'): BookParagraph => ({ page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement, turn, label: null, caption: '', id: 0 } });
+  // (το κείμενο με τα σύμβολα κάνει το βιβλίο βιβλίο από εικόνα)
+  const chapter = [heading('Chapter 1'), heading('Simple endings'), para('Compare 1.e4 e5 2.f3 c6 3.b5 in the opening.')];
+  const result = (placement: string, turn: 'w' | 'b', line: string) => {
+    const res = parseBook([...chapter, para('Alpha One – Beta Two', true), para('North Town 2010'), diag(placement, turn), para(line, true)], opts);
+    return /\[Result "([^"]+)"\]/.exec(games(res.pgn).find((g) => g.includes(`[FEN "${placement} ${turn}`))!)?.[1];
+  };
+
+  it('από τη σειρά στη θέση του ματ, και όταν η παρτίδα αρχίζει με τον Μαύρο', () => {
+    // ο Μαύρος παίζει και κάνει ματ: 1...Ra1#· ο Λευκός: 1.Rd8#
+    expect(result('r5k1/5ppp/8/8/8/8/5PPP/6K1', 'b', '1...Ra1#')).toBe('0-1');
+    expect(result('6k1/5ppp/8/8/8/8/5PPP/3R2K1', 'w', '1.Rd8#')).toBe('1-0');
+  });
+});

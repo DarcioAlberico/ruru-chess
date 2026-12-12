@@ -3087,7 +3087,9 @@ class Builder {
       mate = false;
     }
     const resigned = /\b(white|black)\s+(?:resigned|resigns|gave up)\b/i.exec(end.comment);
-    if (mate) h.Result = end.ply % 2 ? '1-0' : '0-1';
+    // (έχασε η πλευρά που έχει σειρά στη θέση του ματ· όχι η ζυγότητα του `ply`, που μετρά από τη ρίζα: σε παρτίδα από
+    // διάγραμμα με τον Μαύρο να παίζει, «1...♕g2†!! … 3...♘h3#», έδινε 1-0)
+    if (mate) h.Result = end.fen.split(' ')[1] === 'b' ? '1-0' : '0-1';
     else if (resigned) h.Result = resigned[1].toLowerCase() === 'black' ? '1-0' : '0-1';
   }
 
