@@ -87,7 +87,7 @@ const HEAD_LABELS: Record<HeaderTag, [string, string]> = {
 const NAME_TAGS = ['White', 'Black', 'Annotator'] as const;
 type NameTag = (typeof NAME_TAGS)[number];
 /** η κατάσταση του λεξικού ονομάτων (GET /api/names) */
-type NamesStatus = { configured: boolean; name?: string; players?: number; error?: string };
+type NamesStatus = { configured: boolean; builtIn?: boolean; name?: string; players?: number; error?: string };
 /** «Κεφαλίδα»: όσα διαβάστηκαν, τα πεδία της φόρμας και οι αντιστοιχίες του λεξικού ανά όνομα */
 interface HeadForm {
   lines: string[];
@@ -796,7 +796,7 @@ export function PdfPanel({
     api
       .get<NamesStatus>('/api/names')
       .then((st) => alive && setNames(st))
-      .catch(() => alive && setNames({ configured: Boolean(namesPath), error: L('Το λεξικό δεν διαβάστηκε', 'The dictionary could not be read') }));
+      .catch(() => alive && setNames({ configured: true, error: L('Το λεξικό δεν διαβάστηκε', 'The dictionary could not be read') }));
     return () => {
       alive = false;
     };
@@ -810,7 +810,7 @@ export function PdfPanel({
     const tags = NAME_TAGS.filter((t) => form.read[t]?.trim());
     // χωρίς παίκτες: ίσως μια γραμμή τους έχει χωρίς διαχωριστικό («Max Euwe Paul Keres»: το OCR έχασε την παύλα)
     const pairs = form.read.White || form.read.Black ? [] : form.unused.slice(0, 4);
-    if ((!tags.length && !pairs.length) || !namesPath) return { ...form, values: baseValues(form.read), names: {}, paired: undefined };
+    if (!tags.length && !pairs.length) return { ...form, values: baseValues(form.read), names: {}, paired: undefined };
     const r = await api.post<{ matches: NameMatch[]; pairs?: Array<{ white: NameMatch; black: NameMatch } | null> }>('/api/names/match', {
       names: tags.map((t) => form.read[t]),
       pairs,
@@ -832,13 +832,13 @@ export function PdfPanel({
     return { ...form, values, names: { ...found, White: pair.white, Black: pair.black }, paired: pairs[i] };
   };
 
-  /** «Λεξικό ονομάτων»: ένα αρχείο κειμένου του χρήστη («Επώνυμο, Όνομα» ανά γραμμή)· κενό: χωρίς λεξικό. */
+  /** «Λεξικό ονομάτων»: ένα αρχείο κειμένου του χρήστη («Επώνυμο, Όνομα» ανά γραμμή)· κενό: το ενσωματωμένο. */
   const chooseNames = async (file?: string) => {
     const p = file ?? (await pickFiles('text').catch(() => []))[0];
     if (p === undefined) return;
     try {
       await saveSettings({ namesPath: p });
-      if (head) setHead(p ? await withNames({ ...head, values: baseValues(head.read) }) : { ...head, values: baseValues(head.read), names: {} });
+      if (head) setHead(await withNames({ ...head, values: baseValues(head.read) }));
     } catch (e) {
       setHeadNote(L(`Το λεξικό ονομάτων δεν διαβάστηκε: ${(e as Error).message}`, `The name dictionary could not be read: ${(e as Error).message}`));
     }
@@ -1223,12 +1223,15 @@ export function PdfPanel({
       <div className="pdf-imp-row pdf-head-names">
         <BookUser size={14} aria-hidden />
         <span className="pdf-imp-hint" title={namesPath || undefined}>
-          {!namesPath
-            ? L('Χωρίς λεξικό ονομάτων: τα ονόματα μένουν όπως διαβάστηκαν.', 'No name dictionary: names stay as they were read.')
-            : !names
-              ? L('Φόρτωση του λεξικού ονομάτων…', 'Loading the name dictionary…')
-              : names.error
-                ? L(`Λεξικό ονομάτων: ${names.name ?? ''} — ${names.error}`, `Name dictionary: ${names.name ?? ''} — ${names.error}`)
+          {!names
+            ? L('Φόρτωση του λεξικού ονομάτων…', 'Loading the name dictionary…')
+            : names.error
+              ? L(`Λεξικό ονομάτων: ${names.name ?? ''} — ${names.error}`, `Name dictionary: ${names.name ?? ''} — ${names.error}`)
+              : names.builtIn
+                ? L(
+                    `Λεξικό ονομάτων (${(names.players ?? 0).toLocaleString()} παίκτες): το ενσωματωμένο, από το Wikidata`,
+                    `Name dictionary (${(names.players ?? 0).toLocaleString()} players): the built-in one, from Wikidata`,
+                  )
                 : L(`Λεξικό ονομάτων (${(names.players ?? 0).toLocaleString()} παίκτες): ${names.name}`, `Name dictionary (${(names.players ?? 0).toLocaleString()} players): ${names.name}`)}
         </span>
         <button
@@ -1240,10 +1243,10 @@ export function PdfPanel({
           )}
           onClick={() => void chooseNames()}
         >
-          {namesPath ? L('Αλλαγή…', 'Change…') : L('Επιλογή λίστας…', 'Choose list…')}
+          {namesPath ? L('Αλλαγή…', 'Change…') : L('Δική σου λίστα…', 'Your own list…')}
         </button>
         {namesPath && (
-          <button type="button" className="bw-tb ic" title={L('Χωρίς λεξικό ονομάτων', 'No name dictionary')} onClick={() => void chooseNames('')}>
+          <button type="button" className="bw-tb ic" title={L('Πίσω στο ενσωματωμένο λεξικό', 'Back to the built-in dictionary')} onClick={() => void chooseNames('')}>
             <X size={14} />
           </button>
         )}

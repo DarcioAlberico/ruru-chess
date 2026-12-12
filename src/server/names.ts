@@ -1,11 +1,21 @@
 /**
- * Λεξικό ονομάτων παικτών της «Κεφαλίδας» (ρύθμιση `namesPath`): ένα αρχείο κειμένου του χρήστη, «Επώνυμο, Όνομα» ανά
- * γραμμή, διαβάζεται μία φορά (ξανά μόνο όταν αλλάξει) και το ευρετήριό του (nameMatch.ts) μένει στη μνήμη. Το αρχείο
- * μένει εκεί που είναι: η εφαρμογή δεν το αντιγράφει και δεν έχει δικό της.
+ * Λεξικό ονομάτων παικτών της «Κεφαλίδας»: «Επώνυμο, Όνομα» ανά γραμμή, διαβάζεται μία φορά (ξανά μόνο όταν αλλάξει)
+ * και το ευρετήριό του (nameMatch.ts) μένει στη μνήμη. Χωρίς ρύθμιση `namesPath` το ενσωματωμένο
+ * (src/data/players.txt: οι σκακιστές του Wikidata, CC0, από το scripts/players-from-wikidata.ts)· με ρύθμιση, ένα
+ * αρχείο κειμένου του χρήστη, που μένει εκεί που είναι (η εφαρμογή δεν το αντιγράφει).
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildNameIndex, matchName, splitPair, type NameIndex, type NameMatch } from '../core/nameMatch.ts';
+
+/** το ενσωματωμένο λεξικό */
+export const BUILTIN_NAMES = fileURLToPath(new URL('../data/players.txt', import.meta.url));
+
+/** Το αρχείο του λεξικού για τη ρύθμιση `namesPath` (κενή: το ενσωματωμένο). */
+export function namesFile(setting: string): string {
+  return setting || BUILTIN_NAMES;
+}
 
 /** το μεγαλύτερο αρχείο λεξικού που διαβάζεται */
 const MAX_NAMES_FILE = 64 * 1024 * 1024;
@@ -24,6 +34,8 @@ export function decodeText(buf: Buffer): string {
 
 export interface NamesStatus {
   configured: boolean;
+  /** το ενσωματωμένο λεξικό (χωρίς ρύθμιση) */
+  builtIn?: boolean;
   /** το όνομα του αρχείου */
   name?: string;
   /** πόσοι παίκτες */
@@ -45,26 +57,29 @@ export function namesIndex(file: string): NameIndex {
   return index;
 }
 
-/** Η κατάσταση του λεξικού της ρύθμισης (και το φορτώνει, για να είναι έτοιμο στην πρώτη αντιστοίχιση). */
-export function namesStatus(file: string): NamesStatus {
-  if (!file) return { configured: false };
+/**
+ * Η κατάσταση του λεξικού της ρύθμισης `setting` (κενή: το ενσωματωμένο), και το φορτώνει, για να είναι έτοιμο στην
+ * πρώτη αντιστοίχιση.
+ */
+export function namesStatus(setting: string): NamesStatus {
+  const file = namesFile(setting);
+  const which = setting ? { configured: true, name: path.basename(file) } : { configured: true, builtIn: true, name: 'Wikidata' };
   try {
-    return { configured: true, name: path.basename(file), players: namesIndex(file).size };
+    return { ...which, players: namesIndex(file).size };
   } catch (e) {
-    return { configured: true, name: path.basename(file), error: (e as Error).message };
+    return { ...which, error: (e as Error).message };
   }
 }
 
-/** Τα ονόματα στο λεξικό της ρύθμισης (κενή λίστα χωρίς λεξικό). */
-export function matchNames(file: string, names: readonly string[]): NameMatch[] {
-  if (!file) return [];
-  const index = namesIndex(file);
+/** Τα ονόματα στο λεξικό της ρύθμισης `setting` (κενή: το ενσωματωμένο). */
+export function matchNames(setting: string, names: readonly string[]): NameMatch[] {
+  const index = namesIndex(namesFile(setting));
   return names.map((n) => matchName(index, n));
 }
 
-/** Γραμμές με δύο παίκτες χωρίς διαχωριστικό (nameMatch.ts: `splitPair`), με το λεξικό του αρχείου `file`. */
-export function splitPairs(file: string, lines: readonly string[]): ReturnType<typeof splitPair>[] {
-  if (!file) return [];
-  const index = namesIndex(file);
+/** Γραμμές με δύο παίκτες χωρίς διαχωριστικό (nameMatch.ts: `splitPair`), με το λεξικό της ρύθμισης `setting`. */
+export function splitPairs(setting: string, lines: readonly string[]): ReturnType<typeof splitPair>[] {
+  if (!lines.length) return [];
+  const index = namesIndex(namesFile(setting));
   return lines.map((l) => splitPair(index, l));
 }
