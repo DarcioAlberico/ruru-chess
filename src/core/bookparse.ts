@@ -261,49 +261,94 @@ function isLongNotation(paragraphs: BookParagraph[]): boolean {
 }
 
 /** μία λέξη της αρχής μιας γραμμής κινήσεων σε πλήρη αλγεβρική: αριθμός, κίνηση («3.♘b1–c3», «d2», «0–0»), σύμβολα */
-const LONG_WORD_RE = /^(?:\d{1,3}(?:\.{1,4}|…)|\.{2,4}|…)?(?:[^\s\d.…,;:()[\]]{0,2}[a-h][1-8lI](?:[-–—−x×:=][a-h][1-8lI](?:=?[QRBN])?)?|[0O][-–—−][0O](?:[-–—−][0O])?)?[+#†‡!?]*$/;
-const LONG_ONE_RE = /[a-h][1-8lI][-–—−x×:=][a-h][1-8lI]/;
+const LONG_WORD_RE = /^(?:\d{1,3}(?:\.{1,4}|…)|\.{2,4}|…)?(?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{0,2}[a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:[-–—−x×:=][a-h][1-8lI¹²³⁴⁵⁶⁷⁸](?:=?[QRBN])?\d{0,3})?|[0O][-–—−][0O](?:[-–—−][0O])?)?[+#†‡!?]*(?:(?<=[!?])\d{1,3})?$/;
+const LONG_ONE_RE = /[a-h][1-8lI¹²³⁴⁵⁶⁷⁸][-–—−x×:=][a-h][1-8lI¹²³⁴⁵⁶⁷⁸]/;
 
 /**
- * Βιβλίο σε πλήρη αλγεβρική χωρίς έντονα (OCR): οι κινήσεις της παρτίδας είναι σε πλήρη αλγεβρική και τα σχόλια σε
- * σύντομη («modern theory prefers 7...c5», «16...♘xg5»). Η αρχή κάθε παραγράφου που είναι κινήσεις σε πλήρη αλγεβρική
- * γίνεται κύρια γραμμή (`main`), όπως τα έντονα των άλλων βιβλίων· αλλιώς το «7...c5» του σχολίου έπαιρνε τη θέση της
- * κίνησης του βιβλίου. Μόνο η αρχή της παραγράφου: διαδρομή μέσα στο κείμενο («σχέδιο ♘f3–h4–f5») μένει σχόλιο. Και
- * όταν το OCR βρήκε έντονα μόνο σε λίγες γραμμές ή λέξεις: όταν οι μισές τουλάχιστον τέτοιες παράγραφοι δεν έχουν όλη
- * την αρχή τους έντονη (σε ψηφιακό βιβλίο με έντονα, οι παράγραφοι χωρίς έντονα είναι λίγες βαριάντες).
+ * Τα κομμάτια ενός κειμένου που είναι κινήσεις σε πλήρη αλγεβρική: λέξεις `LONG_WORD_RE` στη σειρά, με μία τουλάχιστον
+ * κίνηση από τετράγωνο σε τετράγωνο. Στην αρχή της παραγράφου, ή μετά από τέλος πρότασης όταν αρχίζουν με αριθμό
+ * κίνησης: το OCR ενώνει τη γραμμή των κινήσεων με το σχόλιο πριν ή μετά από αυτήν («…in later tournaments.
+ * 5.f3xe5 c6-d4», «32.c1-c2 By covering the second rank… 32.... g8-f7»). Όχι «Better was 15.f3-f4»: εκεί είναι βαριάντα.
  */
-function longMainRuns(paragraphs: BookParagraph[]): void {
-  const marks: Array<{ p: BookParagraph; end: number }> = [];
-  let bold = 0;
-  for (const p of paragraphs) {
-    if (p.diagram || p.heading || p.runs.map((r) => r.text).join('') !== p.text) continue;
-    const words = [...p.text.matchAll(/\S+/g)];
+function longSpans(text: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  const words = [...text.matchAll(/\S+/g)];
+  for (let i = 0; i < words.length; ) {
+    if (i > 0 && !(/[.!?"”»)]$/.test(words[i - 1][0]) && /^\d{1,3}(?:\.|…)/.test(words[i][0]))) {
+      i++;
+      continue;
+    }
+    let j = i;
     let end = 0;
     let long = false;
-    for (const w of words) {
+    let castles = false;
+    while (j < words.length) {
+      const w = words[j++];
       // (κόμμα ή τελεία στο τέλος μιας κίνησης: το τέλος της γραμμής των κινήσεων)
       const whole = LONG_WORD_RE.test(w[0]);
       const word = whole ? w[0] : w[0].replace(/[,;.]$/, '');
-      if (!word || !LONG_WORD_RE.test(word)) break;
+      if (!word || !LONG_WORD_RE.test(word)) {
+        j--;
+        break;
+      }
       if (LONG_ONE_RE.test(word)) long = true;
+      if (/[0O][-–—−][0O]/.test(word)) castles = true;
       end = w.index + w[0].length;
       if (!whole) break;
     }
-    if (!long) continue;
-    // (έντονη όλη η αρχή: όπως στα ψηφιακά βιβλία· έντονο μόνο ένα κομμάτι της, «1. d2-d4», είναι το OCR)
+    // (και μόνο ροκέ, όταν η παράγραφος είναι μόνο κινήσεις: «10.... 0-0»)
+    if (castles && i === 0 && end === text.trimEnd().length) long = true;
+    if (long) spans.push([words[i].index, end]);
+    i = Math.max(j, i + 1);
+  }
+  return spans;
+}
+
+/**
+ * Βιβλίο σε πλήρη αλγεβρική χωρίς έντονα (OCR): οι κινήσεις της παρτίδας είναι σε πλήρη αλγεβρική και τα σχόλια σε
+ * σύντομη («modern theory prefers 7...c5», «16...♘xg5»). Τα κομμάτια κάθε παραγράφου που είναι κινήσεις σε πλήρη
+ * αλγεβρική (`longSpans`) γίνονται κύρια γραμμή (`main`), όπως τα έντονα των άλλων βιβλίων· αλλιώς το «7...c5» του
+ * σχολίου έπαιρνε τη θέση της κίνησης του βιβλίου. Διαδρομή μέσα στο κείμενο («σχέδιο ♘f3–h4–f5») μένει σχόλιο. Και
+ * όταν το OCR βρήκε έντονα μόνο σε λίγες γραμμές ή λέξεις: όταν οι μισές τουλάχιστον τέτοιες παράγραφοι δεν έχουν όλες
+ * τις κινήσεις τους έντονες (σε ψηφιακό βιβλίο με έντονα, οι παράγραφοι χωρίς έντονα είναι λίγες βαριάντες)· τότε τα
+ * έντονα του OCR αλλού δεν μετρούν.
+ * Επικεφαλίδα με αριθμημένη κίνηση ή που αρχίζει με πεζό γράμμα είναι γραμμή του κειμένου που το OCR είδε με μεγαλύτερα
+ * γράμματα («15.... d4xe2», «35.g3-h4! Black resigned.», «play. 23.xg7+ xg7 24.hxg7 is even worse…»): γίνεται παράγραφος·
+ * αλλιώς έκλεινε την παρτίδα στη μέση.
+ */
+function longMainRuns(paragraphs: BookParagraph[]): void {
+  const all: Array<{ p: BookParagraph; spans: Array<[number, number]> }> = [];
+  let marks = 0;
+  let bold = 0;
+  for (const p of paragraphs) {
+    if (p.diagram || p.runs.map((r) => r.text).join('') !== p.text) continue;
+    if (p.heading && (/\d{1,3}\s?(?:\.{1,4}|…)\s?\S{0,2}[a-h][1-8]/.test(p.text) || /^\p{Ll}/u.test(p.text))) p.heading = false;
+    if (p.heading) continue;
+    const spans = longSpans(p.text);
+    all.push({ p, spans });
+    if (!spans.length) continue;
+    // (έντονες όλες οι κινήσεις: όπως στα ψηφιακά βιβλία· έντονο μόνο ένα κομμάτι τους, «1. d2-d4», είναι το OCR)
     let at = 0;
     let whole = true;
     for (const r of p.runs) {
-      if (at < end && !r.main) whole = false;
+      if (!r.main && spans.some(([a, b]) => at < b && at + r.text.length > a)) whole = false;
       at += r.text.length;
     }
     if (whole) bold++;
-    else marks.push({ p, end });
+    else marks++;
   }
-  if (marks.length < bold) return;
-  for (const { p, end } of marks) {
-    const rest = p.text.slice(end);
-    p.runs = [{ text: p.text.slice(0, end), main: true }, ...(rest ? [{ text: rest, main: false }] : [])];
+  if (marks < bold) return;
+  // (και τα έντονα του OCR έξω από αυτά φεύγουν: «…would have been met by 7...c4!» δεν είναι η κίνηση της παρτίδας)
+  for (const { p, spans } of all) {
+    const runs: BookRun[] = [];
+    let at = 0;
+    for (const [a, b] of spans) {
+      if (a > at) runs.push({ text: p.text.slice(at, a), main: false });
+      runs.push({ text: p.text.slice(a, b), main: true });
+      at = b;
+    }
+    if (at < p.text.length) runs.push({ text: p.text.slice(at), main: false });
+    p.runs = runs;
   }
 }
 
@@ -488,16 +533,17 @@ const descText = new Map<string, string>();
  * `descText`, η `sanIn` τη λύνει με τη `longMove`). Ό,τι προηγείται της αφετηρίας (το σύμβολο του κομματιού, ή ένα-δύο
  * σημάδια όπου το OCR το διάβασε λάθος: «Acl—g5», «hg1—f3») δεν μετρά: το κομμάτι το λέει η αφετηρία (το γράμμα K/Q/R/B/N
  * μένει μόνο για το κείμενο των σχολίων). Το «l»/«I» στη γραμμή είναι 1 («cl», «bI»), το «=» ανάμεσα στα τετράγωνα παύλα
- * (PP-OCR: «c5=c4»). Όχι «η διαγώνιος a1–h8». Μόνο σε βιβλία σε πλήρη αλγεβρική (`longNotation`).
+ * (PP-OCR: «c5=c4»), ο εκθέτης ψηφίο («f1-g²»)· αριθμός υποσημείωσης κολλημένος στον προορισμό («d4xb528») φεύγει. Όχι
+ * «η διαγώνιος a1–h8». Μόνο σε βιβλία σε πλήρη αλγεβρική (`longNotation`).
  */
-const LONG_SRC = String.raw`(^|[\s(\[.…,;:])((?:[^\s\d.…,;:()[\]]{1,2})?)([a-h])([1-8lI])(SEP)([a-h])([1-8lI])(?:=?([QRBN]))?(?!\w)(?!\s*(?:diagonal|Diagonale|diagonale|diagonaal))`;
+const LONG_SRC = String.raw`(^|[\s(\[.…,;:])((?:[^\s\d.…,;:()[\]¹²³⁴⁵⁶⁷⁸]{1,2})?)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(SEP)([a-h])([1-8lI¹²³⁴⁵⁶⁷⁸])(?:=?([QRBN]))?(?:\d{1,3}(?=[\s,;.!?)]|$))?(?!\w)(?!\s*(?:diagonal|Diagonale|diagonale|diagonaal))`;
 const LONG_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?`), 'g');
 /**
  * Στο κείμενο που έχει ήδη τρεις τουλάχιστον τέτοιες κινήσεις, και με κενό αντί για παύλα (το OCR των Windows τη χάνει
  * κάποτε: «1. d2 d4 d7–d5»)· σε άλλο κείμενο το «e4 e5» είναι δύο κινήσεις.
  */
 const LONG_SPACE_RE = new RegExp(LONG_SRC.replace('SEP', String.raw`\s?[-–—−x×:=]\s?|\s`), 'g');
-const longDigit = (d: string) => (/[lI]/.test(d) ? '1' : d);
+const longDigit = (d: string) => (/[lI]/.test(d) ? '1' : '¹²³⁴⁵⁶⁷⁸'.includes(d) ? String('¹²³⁴⁵⁶⁷⁸'.indexOf(d) + 1) : d);
 
 function descChar(t: string): string | null {
   let c = descCode.get(t);
@@ -936,6 +982,9 @@ export function normalizeBookText(s: string): string {
     .replace(/(^|[\s([])[Il](?=\s?\.(?:\s?\.\.)?\s?(?:[KQRBN][a-h1-8x]|[a-h][1-8x]|O-O))/g, '$11')
     .replace(ocrText ? OCR_GLYPH_RE : GLYPH_RE, ocrText ? ocrGlyph : (all: string, pre: string, g: string) => (GLYPH_MARK_RE.test(g) ? pre + glyphChar(g) : all))
     // περιγραφική σημειογραφία: χαρακτήρας + «a1» (+ «+» για το «ch»)
+    // (αριθμός κίνησης «0.» είναι αριθμός που έχασε το πρώτο ψηφίο στο OCR, «0.0-0 c8-e6» = «10.0-0»: η κίνηση ακολουθεί
+    // την κύρια γραμμή χωρίς αριθμό)
+    .replace(!longNotation ? /(?!)/g : /(^|\s)0\s?\.\s?(?=[0O][-–—−][0O]|\S{0,2}[a-h][1-8]\s?[-–—−x×:=]\s?[a-h][1-8])/g, '$1')
     .replace(!longNotation ? /(?!)/g : (s.match(LONG_RE)?.length ?? 0) >= 3 ? LONG_SPACE_RE : LONG_RE, (all, pre: string, pc: string, f1: string, r1: string, sep: string, f2: string, r2: string, promo: string | undefined) => {
       // (το γράμμα του κομματιού μένει μόνο για το κείμενο των σχολίων: την κίνηση τη βρίσκει η αφετηρία)
       const c = descChar(`@${/^[KQRBN]$/.test(pc) ? pc : ''}${f1}${longDigit(r1)}${/[x×:]/.test(sep) ? 'x' : '-'}${f2}${longDigit(r2)}${promo ?? ''}`);
@@ -1939,6 +1988,9 @@ class Builder {
     // (το «x» μιας κίνησης που δεν είναι αλλαγή: όχι σε βιβλίο με καθαρό κείμενο, «♗xe6» δεν είναι «♗e6»· εκτός από
     // θέση διαγράμματος-εικόνας, όπου μπορεί να λείπει το κομμάτι που αλλάζεται)
     const strict = !ocrText && !letterCipher && !this.fromImage;
+    // (κίνηση σε πλήρη αλγεβρική: το «x» είναι στο κείμενό της, πίσω από το σύμβολο· «f4xe5» είναι αιχμαλωσία)
+    const long = descText.get(PUA_RE.exec(san)?.[0] ?? '');
+    const takes = long?.[0] === '@' ? long.includes('x') : san.includes('x');
     // πόσες από τις κινήσεις που ακολουθούν στη σειρά παίζονται μετά από αυτή
     const fit = (n: GameNode, m: number): number => {
       if (!this.seq.length) return 0;
@@ -1963,13 +2015,13 @@ class Builder {
           const m = this.legal(n, san, check);
           if (!m) continue;
           // (βιβλίο που δεν γράφει καθόλου το «x», «17…♖a8» = ♖xa8: η αιχμαλωσία χωρίς «x» είναι η κανονική του γραφή)
-          if (Boolean(m & F_CAPTURE) === san.includes('x') || (shortCaptures && !san.includes('x'))) {
+          if (Boolean(m & F_CAPTURE) === takes || (shortCaptures && !takes)) {
             const k = fit(n, m);
             if (k >= need && k > most) [best, most] = [{ parent: n, move: m }, k];
             if (best && most >= this.seq.length) break;
             continue;
           }
-          if (san.includes('x') && strict) continue;
+          if (takes && strict) continue;
           if (fit(n, m) >= need) loose ??= { parent: n, move: m };
         }
         return best ?? loose;
@@ -1985,7 +2037,7 @@ class Builder {
         if (++seen > max) break;
         const m = this.legal(n, san, check);
         if (!m) continue;
-        if (Boolean(m & F_CAPTURE) === san.includes('x') || (shortCaptures && !san.includes('x'))) {
+        if (Boolean(m & F_CAPTURE) === takes || (shortCaptures && !takes)) {
           const k = fit(n, m);
           if (k >= need) {
             if (k > maxK) {
@@ -1998,7 +2050,7 @@ class Builder {
           }
           continue;
         }
-        if (san.includes('x') && strict) continue;
+        if (takes && strict) continue;
         if (fit(n, m) >= need) loose ??= { parent: n, move: m };
       }
       if (!topCands.length) return loose;
@@ -2687,6 +2739,9 @@ class Builder {
       // κείμενο από εικόνα: η απάντηση της κύριας γραμμής χωρίς αριθμό μετά από βαριάντα σε παρένθεση
       // («7.0-0 (7.f4 ♘d4 8.♕d4 ♗c5) ♘f6»)
       else if (afterVar && imageText && t.main && !stack.length) ply = this.cursor.ply + 1;
+      // πλήρης αλγεβρική: η κίνηση της κύριας γραμμής χωρίς αριθμό μετά από βαριάντα στο κείμενο (ο αριθμός χάθηκε στο OCR,
+      // «…more naturally. 0-0 c8-e6 11.f1-d1») συνεχίζει την κύρια γραμμή, όχι τη βαριάντα
+      else if (longNotation && t.main && !stack.length && this.cursor !== this.mainTip) ply = this.mainTip.ply + 1;
       // η πρώτη κίνηση της παρτίδας χωρίς το «1» (OCR: «d4 ♘f6 2 ♘f3 g6»): στην αρχή της, από την
       // αρχική θέση, όταν η επόμενη κίνηση με αριθμό είναι η 2 του Λευκού και η σειρά παίζεται από εκεί
       else if ((ocrText || imageText) && t.main && !stack.length && this.cursor === this.game.root && !this.game.root.children.length && !this.base && !this.lazy) {
@@ -3805,13 +3860,86 @@ const EXAMPLE_PAIR_RE = new RegExp(String.raw`^(${EXAMPLE_NAME})(?:\s?[–—]\s
 const EXERCISE_SOURCE_RE = /^(?:[a-hA-H]\s){0,8}(\p{Lu}[\p{L}'’. -]{1,40}?)\s?[–—]\s?(\p{Lu}[\p{L}'’. -]{1,40}?),\s*([^\d,]{1,40}?),?\s*((?:1[5-9]|20)\d\d)\b\.?\s*/u;
 const NUMBERED_PAIR_RE = /^\d{1,3}\s?[.)]\s*(\p{Lu}[\p{L}'’. ]{1,30}?)\s[-–—]\s(\p{Lu}[\p{L}'’. ]{1,30})$/u;
 
+/** «No 12. Queen's Gambit Declined», «Nº 5.», «№ 7»: αριθμημένη παρτίδα με το άνοιγμα στον τίτλο */
+const NUMBERED_TITLE_RE = /^(?:N[oº°]\.?|№)\s?\d{1,3}\.?\s+\p{Lu}/u;
+const NOTES_BY_RE = /^Notes by\s+(\p{Lu}.{2,40}?)\.?$/iu;
+const PAIR_NAME = String.raw`\p{Lu}[\p{L}'’.\- ]{1,30}`;
+const PAIR_SPACED_RE = new RegExp(String.raw`^(${PAIR_NAME}?)(?:\s[-–—]|[-–—]\s)\s?(${PAIR_NAME})$`, 'u');
+const PAIR_TIGHT_RE = new RegExp(String.raw`^(${PAIR_NAME}?)[-–—](${PAIR_NAME})$`, 'u');
+
+/**
+ * Οι παίκτες σε μια γραμμή: «Rubinstein - Teichmann», και όπως τους αφήνει το OCR, «Rotlewi -Rubinstein»,
+ * «Spielmann- Rubinstein», «Schlechter-Rubinstein» (χωρίς κενά μόνο όταν η γραμμή έχει μία παύλα· «Rubinstein -
+ * Znosko-Borovsky» χωρίζεται στην παύλα με το κενό).
+ */
+function playerPair(t: string | undefined): { white: string; black: string } | null {
+  if (!t || t.length > 60 || /\d/.test(t)) return null;
+  const m = PAIR_SPACED_RE.exec(t) ?? ((t.match(/[-–—]/g)?.length ?? 0) === 1 ? PAIR_TIGHT_RE.exec(t) : null);
+  return m ? { white: m[1].trim(), black: m[2].trim() } : null;
+}
+
+/**
+ * Αριθμημένη παρτίδα με τίτλο το άνοιγμα, σε γραμμές της ίδιας παραγράφου ή σε διαδοχικές παραγράφους: «No 1. Queen's
+ * Gambit Declined» / «Rubinstein - Nikolaev» / διοργάνωση («3rd All-Russian Masters' Tournament», «Match (Game 4)»,
+ * ως δύο γραμμές) / «Kiev 1903» / ίσως «Notes by Akiba Rubinstein» / ίσως μία-δύο παράγραφοι εισαγωγής / και μετά οι
+ * κινήσεις από το «1.». Χωρίς αυτήν
+ * οι παρτίδες τέτοιου βιβλίου γίνονταν βαριάντες της προηγούμενης.
+ */
+function titledGameHead(
+  p: BookParagraph,
+  rest: Array<BookParagraph | undefined>,
+  fromOne: (t: string) => boolean,
+): { white: string; black: string; site: string; year: string; end: number; skip: number; event?: string; annotator?: string } | null {
+  const starts = p.lineStarts ?? [];
+  const lines: Array<{ text: string; para: number; end: number }> = [];
+  for (let i = 0; i <= starts.length; i++) lines.push({ text: p.text.slice(i ? starts[i - 1] : 0, starts[i] ?? p.text.length).trim(), para: 0, end: starts[i] ?? p.text.length });
+  if (!NUMBERED_TITLE_RE.test(lines[0].text) || lines[0].text.length > 70) return null;
+  for (let k = 0; k < rest.length; k++) {
+    const q = rest[k];
+    if (!q || q.heading || q.diagram) break;
+    lines.push({ text: q.text.trim(), para: k + 1, end: q.text.length });
+  }
+  const pair = playerPair(lines[1]?.text);
+  if (!pair) return null;
+  for (let s = 2; s <= 4 && s < lines.length; s++) {
+    const site = SITE_LINE_RE.exec(fixSplitYear(lines[s].text));
+    if (!site || site[1].length > 60) continue;
+    let k = s + 1;
+    const notes = lines[k] ? NOTES_BY_RE.exec(lines[k].text) : null;
+    if (notes) k++;
+    const last = lines[k - 1];
+    // (ως δύο παράγραφοι εισαγωγής πριν από τις κινήσεις, «This game was played in Round 3…»: μένουν σχόλιο της παρτίδας)
+    let m = k;
+    while (lines[m] && lines[m].para > last.para && lines[m].para - last.para <= 2 && !fromOne(lines[m].text) && !/^\d/.test(lines[m].text)) m++;
+    if (!lines[m] || !fromOne(lines[m].text) || (m > k && lines[m].para === 0)) return null;
+    const event = lines.slice(2, s).map((l) => l.text).join(' ');
+    return {
+      ...pair,
+      site: site[1].trim(),
+      year: site[2],
+      end: last.para === 0 ? last.end : p.text.length,
+      skip: last.para,
+      ...(event ? { event } : {}),
+      ...(notes ? { annotator: notes[1].trim() } : {}),
+    };
+  }
+  return null;
+}
+
 /**
  * Αριθμημένη ολόκληρη παρτίδα («Complete Games»): «1. Enklaar - Andersson» / «Amsterdam 1973» /
  * «1.e4 c5 …», σε μία παράγραφο (γραμμές) ή σε τρεις (`next`, `after`: οι επόμενες παράγραφοι). `end`: πού αρχίζουν οι
  * κινήσεις στην παράγραφο· `skip`: πόσες επόμενες παράγραφοι είναι ακόμη κεφαλίδα.
  */
-export function numberedGameHead(p: BookParagraph, next?: BookParagraph, after?: BookParagraph): { white: string; black: string; site: string; year: string; end: number; skip: number } | null {
+export function numberedGameHead(
+  p: BookParagraph,
+  next?: BookParagraph,
+  after?: BookParagraph,
+  third?: BookParagraph,
+): { white: string; black: string; site: string; year: string; end: number; skip: number; event?: string; annotator?: string } | null {
   const fromOne = (t: string) => /^1\s?\.\s?\S/.test(normalizeBookText(t.trimStart()));
+  const titled = titledGameHead(p, [next, after, third], fromOne);
+  if (titled) return titled;
   const starts = p.lineStarts ?? [];
   const line = (i: number) => p.text.slice(i ? starts[i - 1] : 0, starts[i] ?? p.text.length).trim();
   const pair = NUMBERED_PAIR_RE.exec(line(0));
@@ -5354,7 +5482,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       p = { ...p, runs, text: runs.map((r) => r.text).join(''), lineStarts: undefined };
     }
     // αριθμημένη ολόκληρη παρτίδα μέσα σε κεφάλαιο: νέα παρτίδα από την αρχή, με τους παίκτες της
-    const numbered = !head && !p.heading && !p.diagram && !inToc ? numberedGameHead(p, paragraphs[pi + 1], paragraphs[pi + 2]) : null;
+    const numbered = !head && !p.heading && !p.diagram && !inToc ? numberedGameHead(p, paragraphs[pi + 1], paragraphs[pi + 2], paragraphs[pi + 3]) : null;
     if (numbered) {
       // (η θεωρία του κεφαλαίου περιμένει: το κείμενο μετά τις παρτίδες συνεχίζει εκεί)
       if (!suspended && !numberedRun && builder && !(builder as Builder).empty) {
@@ -5365,10 +5493,14 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         builder = null;
       }
       numberedRun = true;
+      // (και πριν από το πρώτο κεφάλαιο: η παρτίδα αρχίζει εδώ, όχι στην πρώτη γραμμή κινήσεων με τον τίτλο του βιβλίου)
+      started = true;
       start(pgnName(numbered.white), pgnName(numbered.black));
       const h = (builder as Builder | null)!.game.headers;
       if (numbered.site) h.Site = numbered.site;
       if (numbered.year) h.Date = `${numbered.year}.??.??`;
+      if (numbered.event) h.Event = numbered.event;
+      if (numbered.annotator) h.Annotator = numbered.annotator;
       pi += numbered.skip;
       const runs = sliceRuns(p.runs, numbered.end);
       p = { ...p, runs, text: runs.map((r) => r.text).join(''), lineStarts: undefined };
@@ -5840,7 +5972,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       for (let k = pi + 1; k < paragraphs.length && up.length < 12; k++) {
         const q = paragraphs[k];
         if (q.diagram) continue;
-        if (q.heading || PLAYERS_RE.test(q.text.trim()) || numberedGameHead(q, paragraphs[k + 1], paragraphs[k + 2])) break;
+        if (q.heading || PLAYERS_RE.test(q.text.trim()) || numberedGameHead(q, paragraphs[k + 1], paragraphs[k + 2], paragraphs[k + 3])) break;
         if (q.text.trim()) up.push(q);
       }
       builder!.upcoming = up;
