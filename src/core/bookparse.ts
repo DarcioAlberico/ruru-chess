@@ -2997,6 +2997,53 @@ class Builder {
     return hit;
   }
 
+  /**
+   * Κείμενο διαγράμματος που διαβάστηκε πριν από τον πίνακά του: πόσες κινήσεις της `p` παίζονται η μία μετά την άλλη από
+   * τη θέση του διαγράμματος, και πόσες σε αυτή την παρτίδα, από όπου χωρά η πρώτη αριθμημένη. Όσες δεν συνεχίζουν τη
+   * γραμμή (οι εναλλακτικές «1.♔b2= 1.♔c2=» μετά από το «1.♔b4!?») ή δεν παίζονται παραλείπονται, χωρίς να τη σταματούν.
+   */
+  playsAhead(p: BookParagraph, placement: string, turn: 'w' | 'b' | null): { game: number; diagram: number } {
+    const all = upcomingTokens(p, this.bare).filter((t): t is Extract<Token, { k: 'move' }> => t.k === 'move');
+    const i0 = all.findIndex((t) => t.num !== null);
+    if (i0 < 0) return { game: 0, diagram: 0 };
+    const toks = all.slice(i0, i0 + 24);
+    const abs = (t: Extract<Token, { k: 'move' }>) => (t.num === null ? null : (t.num - 1) * 2 + (t.black ? 2 : 1));
+    const line = (fen: string, ply: number | null): number => {
+      let pos: Position;
+      try {
+        pos = Position.fromFen(fen);
+      } catch {
+        return 0;
+      }
+      let n = 0;
+      for (const t of toks) {
+        const at = abs(t);
+        if (at !== null && ply !== null && at !== ply + 1) {
+          if (!n) return 0;
+          continue;
+        }
+        const m = sanIn(pos, t.san);
+        if (!m) {
+          if (!n) return 0;
+          continue;
+        }
+        pos.makeMove(m);
+        ply = at ?? (ply === null ? null : ply + 1);
+        if (++n >= 12) break;
+      }
+      return n;
+    };
+    // (σε αυτή την παρτίδα: από κάθε κόμβο όπου ακολουθεί η πρώτη αριθμημένη κίνηση)
+    const want = abs(toks[0])! - 1 - this.base;
+    let game = 0;
+    const walk = (n: GameNode) => {
+      if (n.ply === want) game = Math.max(game, line(n.fen, n.ply + this.base));
+      else if (n.ply < want) for (const c of n.children) walk(c);
+    };
+    walk(this.game.root);
+    return { game, diagram: line(diagramFen(placement, turn ?? (toks[0].black ? 'b' : 'w')), null) };
+  }
+
   /** «Position after: 13.0-0»: η θέση του διαγράμματος· η ανάγνωση συνεχίζει από εκεί. */
   private caption(p: BookParagraph): void {
     const mv = captionMove(p, this.bare);
@@ -5136,9 +5183,41 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     return b;
   };
 
+  const aheadOfBoard = new Set<BookParagraph>();
   for (let pi = 0; pi < paragraphs.length; pi++) {
     if (ex.consumed.has(pi)) continue;
     let p = paragraphs[pi];
+    // κείμενο διαγράμματος που ο αναγνώστης εικόνας διάβασε πριν από τον πίνακά του (το κείμενο δίπλα στο διάγραμμα, με
+    // την ετικέτα κολλημένη στην πρώτη γραμμή, «Diagram 4-7 … 1.♔a6! ♔d7 2.♔b7 …», και μετά ο πίνακας): όταν οι κινήσεις
+    // του παίζονται από τη θέση του διαγράμματος που ακολουθεί περισσότερο απ' ό,τι σε αυτή την παρτίδα, πρώτα το
+    // διάγραμμα. Αλλιώς η λύση γινόταν σχόλιο της προηγούμενης παρτίδας, και το κείμενο του επόμενου διαγράμματος
+    // («Diagram 4-8 1.♔b4!? …») παιζόταν στον πίνακα αυτού. (Όχι το «Diagram 4-4 4.d4?? ♔d7», που συνεχίζει την
+    // προηγούμενη παρτίδα: στη θέση του 4-4 δεν παίζεται.)
+    const before = builder as Builder | null;
+    const board = paragraphs[pi + 1]?.diagram;
+    if (
+      imageText &&
+      before &&
+      board &&
+      !p.diagram &&
+      !p.heading &&
+      !aheadOfBoard.has(p) &&
+      !board.label &&
+      !exerciseRefs.has(board) &&
+      !ex.consumed.has(pi + 1) &&
+      board.placement !== '8/8/8/8/8/8/8/8' &&
+      DIAGRAM_LABEL_RE.test(p.text) &&
+      !before.isCaption(p)
+    ) {
+      const r = before.playsAhead(p, board.placement, board.turn);
+      if (r.diagram >= 3 && r.diagram > r.game) {
+        aheadOfBoard.add(p);
+        paragraphs[pi] = paragraphs[pi + 1];
+        paragraphs[pi + 1] = p;
+        pi--;
+        continue;
+      }
+    }
     if (p.heading || p.diagram) conclusion = null;
     const d = p.diagram;
     if (d) {
