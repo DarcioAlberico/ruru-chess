@@ -2306,6 +2306,35 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       seq = rest;
     }
   }
+  // διάγραμμα σε άλλη στήλη από το κείμενό του, με ετικέτα από πάνω («Diagram 10-2») που το κείμενο επαναλαμβάνει σε δική
+  // του γραμμή εκεί όπου ισχύει η θέση: ο πίνακας μπαίνει πριν από την αναφορά και όχι στο ύψος της κορυφής του, όπου
+  // έκοβε τη λύση στη μέση («2...♔c6 3.♔a7 ♔c7!» έμενε πριν από τον πίνακα και η κύρια γραμμή χανόταν). Η ετικέτα πάνω
+  // από τον πίνακα φεύγει (και από τη γραμμή όπου κόλλησε με το κείμενο της άλλης στήλης)· η αναφορά μένει.
+  {
+    const LABEL_RE = /^Diagram\s?(?:Ex\.\s?)?\d{1,3}\s?-\s?\d{1,3}/;
+    const squeeze = (t: string) => t.replace(/\s+/g, '');
+    for (const d of seq.filter((l) => l.diagram)) {
+      // (η ετικέτα στη στήλη του πίνακα, λίγο πάνω από αυτόν· ανάμεσα μπορεί να είναι γραμμές της άλλης στήλης)
+      const lab = seq.find((l) => l.page === d.page && !l.diagram && scannedLine(l) && Math.abs(l.x - d.x) <= 2 * base && l.y >= d.y && l.y - d.y <= 2.5 * base);
+      if (!lab) continue;
+      const m = LABEL_RE.exec(textOf(lab));
+      if (!m) continue;
+      const key = squeeze(m[0]);
+      const refs = seq.filter((l) => l !== lab && l.page === d.page && !l.diagram && scannedLine(l) && Math.abs(l.x - d.x) > 3 * base && squeeze(textOf(l)) === key);
+      if (refs.length !== 1) continue;
+      // τα κομμάτια της ετικέτας στην αρχή της γραμμής
+      let n = 0;
+      let got = '';
+      while (n < lab.segs.length && got.length < key.length) got += squeeze(lab.segs[n++].text);
+      if (got !== key) continue;
+      const rest = lab.segs.slice(n).filter((g, i) => i > 0 || g.text.trim());
+      const next = seq.filter((l) => l !== d);
+      if (rest.length) next[next.indexOf(lab)] = { ...lab, x: rest[0].x, segs: rest };
+      else next.splice(next.indexOf(lab), 1);
+      next.splice(next.indexOf(refs[0]), 0, d);
+      seq = next;
+    }
+  }
   const out: Paragraph[] = [];
   let cur: Paragraph | null = null;
   let prev: Line | null = null;

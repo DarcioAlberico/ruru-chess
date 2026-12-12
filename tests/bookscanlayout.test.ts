@@ -932,3 +932,46 @@ describe('πίνακας κινήσεων 2 στηλών σε σκαναρισμ
     expect(paras.map((p) => p.text)).toEqual(['9 Qe2!', '9 … Ne4']);
   });
 });
+
+describe('σελίδες από εικόνα: διάγραμμα σε άλλη στήλη από το κείμενό του', () => {
+  const ROLES = { ocr: 'prose', 'ocr-b': 'main' } as const;
+  const board = (page: number, x: number, y: number) => ({ page, x, y, size: 17, segs: [], diagram: { placement: 'K7/2k5/1p6/8/P1P5/8/8/8', turn: 'w', label: '', caption: '', x, y, id: 0 } });
+
+  it('ο πίνακας μπαίνει εκεί όπου το κείμενο επαναλαμβάνει την ετικέτα του («Diagram 3-2»), όχι στο ύψος της κορυφής του', () => {
+    const lines = [
+      row(1, 560, [seg('The opposition is the most important idea of pawn endings.', 220)]),
+      row(1, 548, [seg('It decides many positions with kings and pawns.', 220)]),
+      row(1, 512, [seg('1...Kc7!', 220, 'ocr-b')]),
+      row(1, 500, [seg('Diagram', 40, 'ocr-b'), seg('3-2', 80, 'ocr-b')]),
+      row(1, 497, [seg('2.Ka6', 220, 'ocr-b')]),
+      board(1, 38, 494),
+      row(1, 485, [seg('White goes around with the king.', 228)]),
+      row(1, 473, [seg('2...Kc6 3.Ka7 Kc7!', 220, 'ocr-b')]),
+      row(1, 460, [seg('Diagram', 290, 'ocr-b'), seg('3-2', 330, 'ocr-b')]),
+      row(1, 448, [seg('Black keeps the kings facing each other.', 228)]),
+      row(1, 436, [seg('4.Ka8 Kc8!=', 220, 'ocr-b')]),
+      row(1, 424, [seg('But not the other king move, which loses.', 228)]),
+    ];
+    const paras = toParagraphs(lines as never, ROLES as never);
+    const shape = paras.map((p) => (p.diagram ? 'D' : p.text.replace(/\s+/g, ' ').trim()));
+    const at = shape.indexOf('D');
+    expect(shape.slice(0, at).join(' ')).toMatch(/2\.\.\.Kc6 3\.Ka7 Kc7!$/);
+    expect(shape.slice(0, at).join(' ')).not.toMatch(/Diagram/);
+    expect(shape[at + 1]).toMatch(/^Diagram 3-2/);
+    expect(shape.slice(at + 1).join(' ')).toMatch(/4\.Ka8 Kc8!=/);
+  });
+
+  it('χωρίς την ετικέτα στο κείμενο ο πίνακας μένει στο ύψος του', () => {
+    const lines = [
+      row(1, 560, [seg('The opposition is the most important idea of pawn endings.', 220)]),
+      row(1, 548, [seg('It decides many positions with kings and pawns.', 220)]),
+      row(1, 500, [seg('Diagram', 40, 'ocr-b'), seg('3-2', 80, 'ocr-b')]),
+      row(1, 497, [seg('2.Ka6', 220, 'ocr-b')]),
+      board(1, 38, 494),
+      row(1, 485, [seg('White goes around with the king.', 228)]),
+      row(1, 473, [seg('2...Kc6 3.Ka7 Kc7!', 220, 'ocr-b')]),
+    ];
+    const shape = toParagraphs(lines as never, ROLES as never).map((p) => (p.diagram ? 'D' : p.text.replace(/\s+/g, ' ').trim()));
+    expect(shape.slice(shape.indexOf('D') + 1).join(' ')).toMatch(/2\.\.\.Kc6/);
+  });
+});
