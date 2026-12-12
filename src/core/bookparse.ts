@@ -3982,7 +3982,7 @@ function playersKey(text: string): string {
   return a.length >= 3 && b.length >= 3 ? `${a}|${b}` : '';
 }
 
-function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>; consumed: Set<number> } {
+function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>; consumed: Set<number>; breaks?: Map<number, { head: string; skip: boolean }> } {
   const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>();
   const consumed = new Set<number>();
   const byLabel = new Map<string, number[]>();
@@ -4025,12 +4025,10 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     if (m && t.length === m[0].length + EX_LABEL_REST_RE.exec(t.slice(m[0].length))![0].length) exLabels.push([i, `${m[1]}-${m[2]}`, i - 1]);
   });
   const exOnly = exLabels.length >= 3;
-  const exLabelAt = new Map<number, number>();
   if (exOnly) {
     for (const [i, label, j] of exLabels) {
       paras[i] = { ...paras[i], diagram: { ...paras[i].diagram!, label } };
       consumed.add(j);
-      exLabelAt.set(i, j);
     }
   }
   paras.forEach((p, i) => {
@@ -4056,7 +4054,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     // (λέξη ή γραμμή χωρίς πεζά γράμματα και χωρίς χρονιά, «TTREE»: θόρυβος από τη μαύρη λωρίδα του σκαναρισμένου
     // τίτλου)
     t = t.replace(/(?:^|\s)[\p{Lu}\d]{4,}(?=\s|$)/gu, (w) => (/^\s?(?:1[5-9]|20)\d\d$/.test(w) ? w : '')).trim();
-    if (!t || (!/\p{Ll}/u.test(t) && !/(?:1[5-9]|20)\d\d/.test(t))) return;
+    if (!t || (!/\p{Ll}/u.test(t) && !/(?:1[5-9]|20)\d\d/.test(t)) || (t.match(/\p{L}/gu)?.length ?? 0) < 4) return;
     // «A.Name-B.Name Τόπος Χρόνος» σε μία γραμμή: κόμμα μετά τον δεύτερο παίκτη, όπως όταν ο τόπος είναι χωριστή γραμμή
     t = t.replace(/(\p{L}[.']?)\s?[–—-]\s?(?=\p{Lu})/u, '$1 – ');
     t = t.replace(/^([^,–]+ – \p{Lu}\.\s?\p{Lu}[\p{L}'’-]+) (?=\p{Lu}[^,]*\b(?:1[5-9]|20)\d\d$)/u, '$1, ');
@@ -4101,6 +4099,9 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
       consumed.add(i);
       continue;
     }
+    // (ετικέτα λύσης χωρίς διάγραμμα, όταν η ετικέτα της άσκησης δεν διαβάστηκε: τέλος της προηγούμενης λύσης· η
+    // παρτίδα που ακολουθεί είναι του κειμένου)
+    if (ex) cur = null;
     if (cur?.ex && !p.diagram && !cur.paras.length && !FIRST_MOVE_RE.test(p.text) && (p.heading || p.centered || p.text.length <= 80)) {
       // (μία γραμμή, ένα κομμάτι: οι παίκτες και ο τόπος είναι συχνά δύο γραμμές της ίδιας παραγράφου)
       const ls = p.lineStarts ?? [];
@@ -4213,7 +4214,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     }
   }
   // λύση «Ex.» που δεν παίζεται στη θέση του διαγράμματος (ολόκληρη παρτίδα από την αρχή, «1.♘f3 …»): μένει στη ροή
-  // του κειμένου, και το διάγραμμα χωρίς ετικέτα, όπως πριν
+  // του κειμένου· το διάγραμμα μένει άσκηση χωρίς λύση
   for (const [d, sol] of [...solutions]) {
     const first = sol.ex && sol.paras.find((q) => FIRST_MOVE_RE.test(q.text) || /^\s*\d{1,3}\s?\./.test(q.text));
     // (από την πρώτη αριθμημένη κίνηση: πριν από αυτήν η πρόζα έχει τετράγωνα, «a6, b6 και c6», που δεν είναι κινήσεις)
@@ -4222,13 +4223,31 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     solutions.delete(d);
     // (όχι η παράγραφος που μοιράζεται με την προηγούμενη λύση, όταν η ετικέτα ήταν κολλημένη μέσα της)
     for (const k of sol.ex!) if (![...solutions.values()].some((o) => o.ex?.includes(k))) consumed.delete(k);
-    const j = exLabelAt.get(d);
-    if (j !== undefined) {
-      consumed.delete(j);
-      paras[d] = { ...paras[d], diagram: { ...paras[d].diagram!, label: null } };
-    }
   }
-  return { solutions, consumed };
+  // ετικέτα λύσης «Ex.» που μένει στο κείμενο (χωρίς ετικέτα της άσκησης ή με λύση που δεν παίζεται στο διάγραμμα):
+  // αρχή νέας παρτίδας, όχι βαριάντα της προηγούμενης
+  // (με την κεφαλίδα της από τις σύντομες γραμμές που ακολουθούν, όπως στις λύσεις· `skip`: η παράγραφος της ετικέτας
+  // δεν έχει τίποτε άλλο)
+  const breaks = new Map<number, { head: string; skip: boolean }>();
+  for (let k = 0; exOnly && k < paras.length; k++) {
+    const q = paras[k];
+    // (όχι η ετικέτα πάνω από το διάγραμμά της, που έμεινε χωρίς λύση)
+    const m = !consumed.has(k) && !q.diagram && !paras[k + 1]?.diagram ? EX_LABEL_RE.exec(q.text) : null;
+    if (!m) continue;
+    const c: NonNullable<typeof cur> = { head: '', paras: [] };
+    const rest = q.text.slice(m[0].length).replace(EX_LABEL_REST_RE, '');
+    const skip = !FIRST_MOVE_RE.test(rest) && !/^\d{1,3}\s?\./.test(rest);
+    if (skip) exHead(c, rest);
+    for (let j = k + 1; skip && j < paras.length; j++) {
+      const h = paras[j];
+      if (consumed.has(j) || h.diagram || FIRST_MOVE_RE.test(h.text) || EX_LABEL_RE.test(h.text) || !(h.heading || h.centered || h.text.length <= 80)) break;
+      const ls = h.lineStarts ?? [];
+      [0, ...ls].forEach((a, n) => exHead(c, h.text.slice(a, ls[n] ?? h.text.length)));
+      consumed.add(j);
+    }
+    breaks.set(k, { head: c.head, skip });
+  }
+  return { solutions, consumed, breaks };
 }
 
 function addShapes(root: GameNode, bare: boolean): void {
@@ -5238,6 +5257,17 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
 
   for (let pi = 0; pi < paragraphs.length; pi++) {
     if (ex.consumed.has(pi)) continue;
+    const brk = ex.breaks?.get(pi);
+    if (brk) {
+      const h = exerciseHeaders(brk.head);
+      if (h.white) {
+        start(h.white, h.black);
+        withPlayers.add(builder!);
+        if (h.site) builder!.game.headers.Site = h.site;
+        if (h.year) builder!.game.headers.Date = `${h.year}.??.??`;
+      } else finish();
+      if (brk.skip) continue;
+    }
     let p = paragraphs[pi];
     if (p.heading || p.diagram) conclusion = null;
     const d = p.diagram;

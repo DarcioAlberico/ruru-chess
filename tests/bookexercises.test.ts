@@ -204,6 +204,7 @@ describe('ασκήσεις με ετικέτα «Ex. 1-1» και σελίδα �
         para('1.Ra8# (1 point)'),
         para('Ex.1-2 1...Ra1# Mate. Ex. 1-3 C.Brown-D.Green Paris 1910 1.Ra8#'),
         para('Ex. 1-4'),
+        para('E.White-F.Black Rome 1950'),
         para('1.e4 e5 2.Nf3 Nc6'),
       ],
       { title: 'Test', author: '' },
@@ -215,13 +216,14 @@ describe('ασκήσεις με ετικέτα «Ex. 1-1» και σελίδα �
       ['1-1', 'A.Smith', 'B.Jones', 'London', '1900.??.??'],
       ['1-2', '?', '?', '?', '????.??.??'],
       ['1-3', 'C.Brown', 'D.Green', 'Paris', '1910.??.??'],
+      ['1-4', '?', '?', '?', '????.??.??'],
     ]);
-    expect(ex.map((g) => g.mainline().map((n) => n.san).join(' '))).toEqual(['Ra8#', 'Ra1#', 'Ra8#']);
+    expect(ex.map((g) => g.mainline().map((n) => n.san).join(' '))).toEqual(['Ra8#', 'Ra1#', 'Ra8#', '']);
   });
 
-  it('λύση που είναι ολόκληρη η παρτίδα από την κίνηση 1 δεν παίζεται στο διάγραμμα και μένει στο κείμενο', () => {
+  it('λύση που είναι ολόκληρη η παρτίδα από την κίνηση 1 δεν παίζεται στο διάγραμμα: χωριστή παρτίδα με την κεφαλίδα της', () => {
     const res = book();
-    expect(res.games.some((g) => g.headers.Exercise === '1-4')).toBe(false);
-    expect(res.games.some((g) => g.mainline().map((n) => n.san).join(' ') === 'e4 e5 Nf3 Nc6')).toBe(true);
+    const game = res.games.find((g) => g.mainline().map((n) => n.san).join(' ') === 'e4 e5 Nf3 Nc6');
+    expect(game && [game.headers.Exercise, game.headers.White, game.headers.Black, game.headers.Site, game.headers.Date]).toEqual([undefined, 'E.White', 'F.Black', 'Rome', '1950.??.??']);
   });
 });
