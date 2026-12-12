@@ -1212,6 +1212,17 @@ describe('μάθηση συμβόλων εικόνας, αναμονές βαρ�
     expect(g2).toMatch(/5\.\.\. b5 \(5\.\.\. Be7 6\. O-O O-O\)/);
   });
 
+  it('κείμενο εικόνας: λέξη κολλημένη στον αριθμό της κίνησης («instead of3.♗c4») δεν κρύβει τη βαριάντα', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    const res = parseBook([heading('Chapter 1'), para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 Instead of3.${B}c4 ${B}c5 White pins. 4.${B}a4 ${N}f6`, true)], { title: 'T', author: '' });
+    const g = moves(games(res.pgn)[0]);
+    expect(g).toMatch(/3\. Bb5 \( 3\. Bc4 Bc5 \) 3\.\.\. a6 4\. Ba4 Nf6/);
+    // (όχι η αιχμαλωσία πιονιού «exf4.»: είναι κίνηση)
+    const cap = parseBook([heading('Chapter 1'), para(`1.e4 e5 2.f4 exf4 3.${N}f3 g5`, true)], { title: 'T', author: '' });
+    expect(moves(games(cap.pgn)[0])).toMatch(/2\. f4 exf4 3\. Nf3 g5/);
+  });
+
   it('κείμενο εικόνας: κίνηση χωρίς αριθμό στην αρχή νέας παραγράφου συνεχίζει βαριάντα που κόπηκε σε αλλαγή γραμμής', () => {
     const N = '\uE000';
     const Q = '\uE002';
