@@ -1574,10 +1574,17 @@ describe('οι παίκτες μιας παρτίδας μένουν στη δι
   it('τίτλος παραδείγματος («Example 1») κάτω από το διάγραμμα και την ετικέτα του: η λύση διαβάζεται στη θέση του', () => {
     const mate2 = '7k/8/5K2/8/8/8/8/6Q1';
     const other = '6k1/5ppp/8/8/8/8/5PPP/3R2K1';
-    for (const title of ['Example 1', 'Example1']) {
+    // (και σκουπίδια της μαύρης λωρίδας, «CGEE», όταν η λύση από κάτω παίζεται στη θέση· όχι όταν δεν παίζεται)
+    for (const title of ['Example 1', 'Example1', 'CGEE']) {
       const res = parseBook([...chapter, diag(0, mate2), para('Diagram 3-4'), heading(title), para('1.Qg5 Kh7 2.Qg7#', true), diag(1, other), para('1.Rd8#', true)], opts);
       const g = games(res.pgn).find((x) => x.includes(`[FEN "${mate2} w`))!;
       expect(moves(g)).toMatch(/1\. Qg5 Kh7 2\. Qg7#/);
     }
+  });
+
+  it('σύντομη επικεφαλίδα κάτω από διάγραμμα που η λύση από κάτω δεν παίζεται σε αυτό: μένει ενότητα', () => {
+    const mate2 = '7k/8/5K2/8/8/8/8/6Q1';
+    const res = parseBook([...chapter, diag(0, mate2), heading('Other Section'), para('1.e4 e5 2.Nf3 Nc6', true)], opts);
+    expect(res.pgn).toContain('[Black "Other Section"]');
   });
 });

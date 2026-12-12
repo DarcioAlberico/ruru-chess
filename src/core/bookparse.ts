@@ -5714,8 +5714,16 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       // της θέσης του, όχι ενότητα. Ως ενότητα έπαιρνε τη λύση από τη θέση της, και το διάγραμμα χανόταν)
       const composer = imageText && !!current?.fromImage && current.empty && COMPOSER_RE.test(text);
       // (και ο τίτλος του παραδείγματος κάτω από το διάγραμμα και την ετικέτα του, «Diagram 11-11» / «Example 1», σε μαύρη
-      // λωρίδα: ως ενότητα η νέα παρτίδα έμενε χωρίς τη θέση, και η λύση πήγαινε στο επόμενο διάγραμμα)
-      const boardTitle = imageText && !!current?.fromImage && current.empty && /^[A-Z][a-z]{2,10}\s?\d{1,3}$/.test(text) && [1, 2].some((k) => paragraphs[pi - k]?.diagram && (k === 1 || /^diagram\b/i.test(paragraphs[pi - 1].text.trim())));
+      // λωρίδα, ή άλλος σύντομος τίτλος εκεί, και σκουπίδια της λωρίδας, όταν το κείμενο από κάτω παίζεται στη θέση: ως
+      // ενότητα η νέα παρτίδα έμενε χωρίς τη θέση, και η λύση πήγαινε στο επόμενο διάγραμμα)
+      const above = paragraphs[pi - 1]?.diagram ?? (/^diagram\b/i.test(paragraphs[pi - 1]?.text.trim() ?? '') ? paragraphs[pi - 2]?.diagram : undefined);
+      const playsHere = (d: BookDiagram): boolean => {
+        const next: BookParagraph[] = [];
+        for (let j = pi + 1; j < paragraphs.length && next.length < 4 && !paragraphs[j].diagram; j++) next.push(paragraphs[j]);
+        const { tip, diagram } = new Builder({}, bare).runsAfter(next, d.placement, d.turn);
+        return diagram > 0 && diagram >= tip;
+      };
+      const boardTitle = imageText && !!above && !!current?.fromImage && current.empty && (/^[A-Z][a-z]{2,10}\s?\d{1,3}$/.test(text) || (text.length <= 40 && !/\d\.\s?\S/.test(text) && playsHere(above)));
       if (bare || inGame || composer || boardTitle) p = { ...p, heading: false };
       else {
         // ενότητα κεφαλαίου («a) 3.Bc4») ή άλλος τίτλος: νέα παρτίδα· το «Variation Index» παίρνει τον
