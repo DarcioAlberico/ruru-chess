@@ -1571,3 +1571,40 @@ describe('οι παίκτες μιας παρτίδας μένουν στη δι
     expect(res.pgn).not.toContain('[Black "T.Author"]');
   });
 });
+
+describe('η πηγή μιας θέσης σε δική της γραμμή κάτω από το διάγραμμα (βιβλίο από εικόνα)', () => {
+  const N = '';
+  const B = '';
+  const opts = { title: 'T', author: '', trusted: () => true, fixed: () => true };
+  const diag = (id: number, placement: string, turn: 'w' | 'b' = 'w'): BookParagraph => ({ page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement, turn, label: null, caption: '', id } });
+  const end = '6k1/5ppp/8/8/8/8/5PPP/3R2K1';
+  // ο Μαύρος παίζει και κάνει ματ: 1...Ra1#
+  const mate = 'r5k1/5ppp/8/8/8/8/5PPP/6K1';
+  const header = (g: string) => g.split(/\n(?!\[)/)[0];
+  const chapter = [heading('Chapter 1'), heading('Simple endings'), para(`Compare 1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 in the opening.`)];
+  const game = [para('Alpha One – Beta Two', true), para('North Town 2010'), diag(0, end), para('1.Rd8#', true)];
+
+  for (const line of ['Gamma 1998', 'Gamma1998', 'C.Gamma 1998']) {
+    it(`«${line}» ανάμεσα στο διάγραμμα και στην πρώτη κίνηση: ο Λευκός και η χρονιά, όχι σχόλιο`, () => {
+      const res = parseBook([...chapter, ...game, diag(1, mate, 'b'), para(''), para(line), para('1...Ra1#', true)], opts);
+      const g = games(res.pgn).find((x) => x.includes(`[FEN "${mate} b`))!;
+      expect(header(g)).toContain(`[White "${line.replace(/\s?1998$/, '')}"]`);
+      expect(header(g)).toContain('[Black "?"]');
+      expect(header(g)).toContain('[Date "1998.??.??"]');
+      expect(header(g)).not.toMatch(/Alpha|Beta|North Town/);
+      expect(moves(g)).toMatch(/1\.\.\. Ra1#/);
+      expect(moves(g)).not.toContain('Gamma');
+    });
+  }
+
+  it('όχι μετά από κείμενο, ούτε πριν από κείμενο χωρίς κινήσεις', () => {
+    for (const body of [
+      [diag(1, mate, 'b'), para('Black to move wins.'), para('Gamma 1998'), para('1...Ra1#', true)],
+      [diag(1, mate, 'b'), para('Gamma 1998'), para('Black to move wins.'), para('1...Ra1#', true)],
+    ]) {
+      const g = games(parseBook([...chapter, ...game, ...body], opts).pgn).find((x) => x.includes(`[FEN "${mate} b`))!;
+      expect(header(g)).not.toContain('[White "Gamma"]');
+      expect(g).toContain('Gamma');
+    }
+  });
+});

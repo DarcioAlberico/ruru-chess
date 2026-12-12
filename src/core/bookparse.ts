@@ -3486,6 +3486,10 @@ const COMPOSER_RE = /^(?:\p{Lu}\.){1,2}\p{Lu}[\p{Ll}'’-]+(?:\s\p{Lu}[\p{Ll}'�
 /** Κεφαλίδα αριθμημένου παραδείγματος σε βιβλίο από εικόνα («6.1 Alpha-Beta City 1924», και με σφιχτή παύλα χωρίς κενά) */
 const DECIMAL_NAME_SRC = String.raw`(?:(?:[A-Z]\.){1,2}\s?)?(?:(?:Van|Von|De|Di|Del|La|Le|El)\s+(?:den\s+|der\s+|de\s+)?)?\p{Lu}[\p{L}'.]{1,22}`;
 const DECIMAL_EXAMPLE_RE = new RegExp(String.raw`^[▶▸•]?\s*(\d{1,3}\.\d{1,2})\s+(${DECIMAL_NAME_SRC})\s*[-–—]\s*(${DECIMAL_NAME_SRC})(?:\s+(.*?))?(?:,?\s*((?:1[89]|20)\d\d(?:\/\d\d)?))?\.?$`, 'u');
+/**
+ * όνομα και χρονιά μόνα τους, όλη η γραμμή, χωρίς δεύτερο παίκτη: η πηγή μιας θέσης («Chandler 1998», «N.Grigoriev 1921», και χωρίς το κενό που χάνει ο αναγνώστης εικόνας)
+ */
+const SOURCE_LINE_RE = /^((?:\p{Lu}\.\s?){0,2}\p{Lu}[\p{Ll}'’-]+(?:\s\p{Lu}[\p{Ll}'’-]+)?),?\s?((?:1[5-9]|20)\d\d)$/u;
 const NON_PLAYER_WORD_RE = /^(?:semi|anti|king|queen|rook|bishop|knight|pawn|white|black|open|closed|half|wave|counter|endgame|middlegame|opening|main|side|double|passed|isolated|hanging|backward|weak|strong|good|bad|light|dark|short|long|center|centre|file|rank|line|move|play|attack|defence|defense|structure|formation|technique|chapter|part|section|example|study|diagram|position)$/i;
 const EXERCISE_HEAD_RE =/^[^\d[\]]{2,40},\s?[A-ZΑ-Ω][^\d]{0,4}\s?[–-]\s?[^\d[\]]{2,40}(,\s?[A-ZΑ-Ω][^\d]{0,4})?$/;
 
@@ -5680,6 +5684,22 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         const runs = sliceRuns(p.runs, stacked.end);
         p = { ...p, runs, text: runs.map((r) => r.text).join(''), lineStarts: undefined };
       } else {
+        continue;
+      }
+    }
+    // η πηγή της θέσης ενός διαγράμματος-εικόνας σε δική της γραμμή, ανάμεσα στο διάγραμμα και στην πρώτη κίνηση
+    // («Chandler 1998» στη μαύρη ταινία, και μετά «1...♕g2†!!»): ο Λευκός και η χρονιά της παρτίδας του διαγράμματος. Ως
+    // κείμενο έμενε σχόλιο, και η θέση έπαιρνε το όνομα της ενότητας ή τους παίκτες της προηγούμενης παρτίδας
+    const source = !exercises && !inToc && imageText && !p.heading && text.length <= 40 ? SOURCE_LINE_RE.exec(text) : null;
+    if (source && !NON_NAME_HEAD_RE.test(source[1]) && !NON_PLAYER_WORD_RE.test(source[1].split(/\s+/)[0])) {
+      const cur = builder as Builder | null;
+      let k = pi - 1;
+      while (k >= 0 && !paragraphs[k].diagram && (!paragraphs[k].text.trim() || paragraphs[k].caption) && k > pi - 4) k--;
+      const { next } = nextLine(pi);
+      const m = FIRST_NUM_RE.exec(normalizeBookText(next));
+      if (cur && cur.fromImage && cur.empty && !cur.exercise && k >= 0 && paragraphs[k].diagram && m && m.index < 3) {
+        Object.assign(cur.game.headers, { White: pgnName(source[1]), Black: '?', Site: '?', Date: `${source[2]}.??.??` });
+        withPlayers.add(cur);
         continue;
       }
     }
