@@ -5,7 +5,10 @@
  * («Kcres» → «Keres», «Kasparnv» → «Kasparov»). Χωρίς εξαρτήσεις και χωρίς αρχεία: ο server διαβάζει τη λίστα.
  */
 
-import { playerName } from './headerSnip.ts';
+import { notNameWord, playerName } from './headerSnip.ts';
+
+/** πρώτη λέξη πολλών ονομάτων τόπων («San Remo», «Monte Carlo», «Bad Nauheim», «New York», «Mar del Plata») */
+const PLACE_START_RE = /^(?:san|santa|santo|s[ãa]o|saint|sankt|st\.?|monte|mont|mar|las|los|la|le|el|new|bad|port|porto|puerto|fort|grand|north|south|east|west|nord|s[üu]d|ost|lake|cape)$/i;
 
 /** Ένας παίκτης του λεξικού: πόσες φορές βρέθηκε στη λίστα (όλες οι γραφές του μαζί). */
 export interface NamePerson {
@@ -278,5 +281,30 @@ export function splitPair(index: NameIndex, line: string): { white: NameMatch; b
     const score = Number(white.best !== white.query) + Number(black.best !== black.query);
     if (!best || score < best.score) best = { white, black, score };
   }
-  return best && { white: best.white, black: best.black };
+  if (best) return { white: best.white, black: best.black };
+  return words.length === 2 ? surnamePair(index, words[0], words[1], line) : null;
+}
+
+/**
+ * «Rubinstein Schlechter»: δύο λέξεις, καθεμιά επώνυμο του λεξικού όπως είναι (ή με λάθος ανάγνωσης, «Spielrnann»), και
+ * όλη η γραμμή δεν είναι ένας παίκτης («Paul Keres»). Τα βιβλία συχνά γράφουν μόνο επώνυμα· το μικρό όνομα δεν είναι
+ * βέβαιο, οπότε `auto` μένει false: `query` είναι το επώνυμο του λεξικού και οι προτάσεις οι παίκτες του.
+ */
+function surnamePair(index: NameIndex, a: string, b: string, line: string): { white: NameMatch; black: NameMatch } | null {
+  // (όχι «White Rubinstein», «Baden Baden», «San Sebastian», «Monte Carlo»: τόποι χωρίς χρονιά μοιάζουν με δύο επώνυμα)
+  if (notNameWord(a) || notNameWord(b) || nameKey(a) === nameKey(b) || PLACE_START_RE.test(a)) return null;
+  if (matchName(index, playerName(line)).auto) return null;
+  const one = (w: string): NameMatch | null => {
+    if (!/^\p{Lu}/u.test(w)) return null;
+    const key = nameKey(w);
+    if (key.length < 3) return null;
+    const people = surnameCandidates(index, key, false).flatMap((c) => index.surnames.get(c.key) ?? []);
+    if (!people.length) return null;
+    people.sort((x, y) => y.count - x.count);
+    const surname = people[0].display.split(',')[0].trim();
+    return { query: surname, best: people[0].display, auto: false, suggestions: people.slice(0, 8).map((p) => p.display) };
+  };
+  const white = one(a);
+  const black = white && one(b);
+  return white && black ? { white, black } : null;
 }

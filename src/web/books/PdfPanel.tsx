@@ -826,8 +826,9 @@ export function PdfPanel({
     const i = (r.pairs ?? []).findIndex(Boolean);
     const pair = r.pairs?.[i];
     if (!pair) return { ...form, values, names: found, paired: undefined };
-    values.White = pair.white.best;
-    values.Black = pair.black.best;
+    // (μόνο επώνυμα, «Rubinstein Schlechter»: το επώνυμο του λεξικού, και το πλήρες όνομα στη λίστα του πεδίου)
+    values.White = pair.white.auto ? pair.white.best : pair.white.query;
+    values.Black = pair.black.auto ? pair.black.best : pair.black.query;
     return { ...form, values, names: { ...found, White: pair.white, Black: pair.black }, paired: pairs[i] };
   };
 

@@ -53,7 +53,23 @@ describe('Κεφαλίδα από απόκομμα', () => {
       Date: '1985.??.??',
     });
     expect(readHeaderText(['FISCHER vs SPASSKY']).headers).toEqual({ White: 'Fischer', Black: 'Spassky' });
-    expect(readHeaderText(['1. Enklaar - Andersson', 'Amsterdam 1973']).headers.Site).toBe('Amsterdam');
+    expect(readHeaderText(['1. Enklaar - Andersson', 'Amsterdam 1973']).headers).toEqual({ White: 'Enklaar', Black: 'Andersson', Site: 'Amsterdam', Date: '1973.??.??' });
+  });
+
+  it('σκαναρισμένη συλλογή παρτίδων: άνοιγμα, παύλα με ένα κενό, αγώνας με αριθμό παρτίδας', () => {
+    expect(readHeaderText(["No 5. Queen's Gambit Declined", 'Rubinstein -Teichmann', 'Match (Game 4)', 'Vienna 1908'])).toEqual({
+      headers: { White: 'Rubinstein', Black: 'Teichmann', Round: '4', Event: 'Match', Site: 'Vienna', Date: '1908.??.??' },
+      unused: ["No 5. Queen's Gambit Declined"],
+    });
+    // (το OCR των Windows: χωρίς παύλα και αριθμό· η γραμμή του ανοίγματος δεν είναι παίκτες, ο τόπος με χρονιά κερδίζει)
+    expect(readHeaderText(["NO Queen's Gambit Declined", 'Rubinstein Teichmann', 'Xlatch (Game 4)', 'Vienna 1908'])).toEqual({
+      headers: { Round: '4', Site: 'Vienna', Date: '1908.??.??', Event: 'Xlatch' },
+      unused: ["NO Queen's Gambit Declined", 'Rubinstein Teichmann'],
+    });
+    // (αριθμός άσκησης μπροστά, χρονιά κομμένη, «(ol)» ως «(01)», κόμμα χαμένο: σκαναρισμένο βιβλίο ασκήσεων)
+    expect(readHeaderText(['8. Gashimov — Navara, Wijk aan Zee 201 2']).headers).toEqual({ White: 'Gashimov', Black: 'Navara', Site: 'Wijk aan Zee', Date: '2012.??.??' });
+    expect(readHeaderText(['Ni Hua — Aagaardl Turin (01) 2006']).headers).toEqual({ White: 'Hua, Ni', Black: 'Aagaardl', Site: 'Turin', Event: 'ol', Date: '2006.??.??' });
+    expect(readHeaderText(['Jean-Pierre Dupont – Max Euwe']).headers).toEqual({ White: 'Dupont, Jean-Pierre', Black: 'Euwe, Max' });
   });
 
   it('πεδία με όνομα, σε πολλές γλώσσες, και ετικέτες PGN', () => {

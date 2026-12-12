@@ -25,6 +25,12 @@ const PARTICLE_RE = /^(?:van|von|de|der|den|da|di|du|le|la|ter|ten|dos|das|do|de
 const ANON_RE = /^(?:anonymous|anon\.?|NN|N\.\s?N\.?|unknown)$/i;
 /** λέξεις που ανοίγουν γραμμή αλλά δεν είναι όνομα παίκτη («Game 12», «Chapter 3») */
 const NOT_NAME_RE = /^(?:game|partida|partie|spiel|παρτίδα|chapter|cap[ií]tulo|kapitel|chapitre|κεφάλαιο|section|part|example|exercise|diagram|figure|position|white|black|brancas|pretas|negras|blancas|weiß|weiss|schwarz|blancs|noirs|λευκά|μαύρα|notes?|introduction|the|a|an|in|on|at|from|after|before)$/i;
+/** λέξεις ονόματος ανοίγματος: η γραμμή δεν είναι παίκτες («Queen's Gambit Declined», «Sicilian Defence») */
+const OPENING_WORD_RE = /^(?:gambit|gambito|gambitt?|defen[cs]e|defesa|defensa|d[ée]fense|verteidigung|opening|abertura|apertura|ouverture|er[öo]ffnung|attack|ataque|attaque|angriff|variation|varia[cç][aã]o|variante|declined|accepted|recusado|aceito|rehusado|aceptado|abgelehnt|angenommen|counter-?gambit|indian|sicilian|siciliana|queen'?s|king'?s)$/i;
+/** Λέξη που δεν ανήκει σε όνομα παίκτη («White», «Game», «Gambit», «Queen's»). */
+export function notNameWord(w: string): boolean {
+  return NOT_NAME_RE.test(w) || OPENING_WORD_RE.test(w.replace(/[’‘`]/g, "'"));
+}
 /** λέξεις που δείχνουν τουρνουά και όχι τόπο («USSR Championship», «Moscow ol») */
 const EVENT_WORD_RE = /\b(?:ch|chp|champ|championship|campeonato|meisterschaft|championnat|cup|copa|coupe|pokal|open|aberto|abierto|ol|olympiad|olimp[ií]ada|olympiade|tournament|torneio|torneo|turnier|tournoi|memorial|match|zt|izt|zonal|interzonal|candidates|candidatos|kandidaten|corr|simul|blitz|rapid|r[aá]pido|festival|congress|league|liga|bundesliga|team|world|mundial|wm|em|grand\s?prix|gp|τουρνουά|πρωτάθλημα|ολυμπιάδα)\b/i;
 
@@ -141,13 +147,16 @@ function looksLikeName(s: string): boolean {
   if (ANON_RE.test(s)) return true;
   const words = s.split(/[\s,]+/).filter(Boolean);
   if (!words.length || words.length > 5) return false;
-  if (NOT_NAME_RE.test(words[0])) return false;
+  if (NOT_NAME_RE.test(words[0]) || words.some((w) => OPENING_WORD_RE.test(w.replace(/[’‘`]/g, "'")))) return false;
   // (κάθε λέξη με κεφαλαίο ή μόριο ονόματος: «van der Wiel», «De Firmian», «M.»)
   return /^\p{Lu}/u.test(words.find((w) => !PARTICLE_RE.test(w)) ?? '') && words.every((w) => /^\p{Lu}/u.test(w) || PARTICLE_RE.test(w));
 }
 
-/** Διαχωριστικό ζευγαριού παικτών: παύλα με κενά, en/em dash (και χωρίς κενά), «vs», «v.», «x», «■». */
-const PAIR_SEP_RE = /\s+[-–—■]\s+|\s*[–—■]\s*|\s+(?:vs\.?|v\.|versus|x|×|gegen|contra|contre)\s+/giu;
+/**
+ * Διαχωριστικό ζευγαριού παικτών: παύλα με κενό τουλάχιστον από τη μία μεριά («Rubinstein -Teichmann»: το OCR έχασε το
+ * ένα κενό· χωρίς κενά είναι διπλό όνομα, «Jean-Pierre»), en/em dash (και χωρίς κενά), «vs», «v.», «x», «■».
+ */
+const PAIR_SEP_RE = /\s+-\s*|\s*-\s+|\s*[–—■]\s*|\s+(?:vs\.?|v\.|versus|x|×|gegen|contra|contre)\s+/giu;
 
 /**
  * Το δεξί κομμάτι του ζευγαριού: το όνομα του μαύρου (ίσως με Elo) και ό,τι ακολουθεί (τόπος, χρονιά). Το κόμμα ανήκει
@@ -164,7 +173,15 @@ function blackAndTail(s: string): { black: { name: string; elo: string }; tail: 
   const c = t.indexOf(',');
   if (c < 0) {
     const n = nameWithElo(t);
-    return n ? { black: n, tail: '' } : null;
+    if (n) return { black: n, tail: '' };
+    // (το κόμμα χάθηκε στο OCR, «Aagaardl Turin (ol) 2006»: το όνομα ως εκεί που ό,τι μένει είναι τόπος με χρονιά)
+    const w = t.split(' ');
+    for (let k = 1; k <= Math.min(3, w.length - 1); k++) {
+      const name = nameWithElo(w.slice(0, k).join(' '));
+      const tail = w.slice(k).join(' ');
+      if (name && readPlace(tail)?.Date) return { black: name, tail };
+    }
+    return null;
   }
   const head = t.slice(0, c);
   const rest = t.slice(c + 1).trim();
@@ -184,10 +201,10 @@ function blackAndTail(s: string): { black: { name: string; elo: string }; tail: 
   return n ? { black: n, tail: rest } : null;
 }
 
-/** Γύρος («(9)», «Rd 5», «round 3.2», «Rodada 7»)· `at`/`len`: πού βρέθηκε. */
+/** Γύρος («(9)», «Rd 5», «round 3.2», «Rodada 7», «Match (Game 4)»)· `at`/`len`: πού βρέθηκε. */
 function readRound(text: string): { round: string; at: number; len: number } | null {
   const m =
-    /\(\s*(?:rd\.?|round|r\.?|rodada|ronda|runde|ronde|γύρος)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*\)/i.exec(text) ??
+    /\(\s*(?:rd\.?|round|r\.?|rodada|ronda|runde|ronde|γύρος|game|partida|partie|jogo|spiel|παρτίδα)?\s*(\d{1,2}(?:\.\d{1,2})?)\s*\)/i.exec(text) ??
     /(?<!\p{L})(?:rd\.?|round|rodada|ronda|runde|ronde|γύρος)\s*(\d{1,2}(?:\.\d{1,2})?)\b/iu.exec(text);
   return m ? { round: m[1], at: m.index, len: m[0].length } : null;
 }
@@ -251,6 +268,9 @@ const clean = (line: string) =>
     .replace(/[‐‑‒―]/g, '-')
     .replace(/^[\s□☐]+/, '')
     .replace(/\s+/g, ' ')
+    // (λάθη του OCR σε σκαναρισμένο βιβλίο: χρονιά κομμένη στα δύο, «Konya 201 1»· «(ol)» διαβασμένο «(01)»)
+    .replace(/\b((?:1[5-9]|20)\d) (\d)\b/g, '$1$2')
+    .replace(/\((?:0[1lI]|o1)\)/g, '(ol)')
     .trim();
 
 /** Οι επικεφαλίδες από τις γραμμές που διαβάστηκαν μέσα στο ορθογώνιο (από πάνω προς τα κάτω). */
@@ -266,10 +286,15 @@ export function readHeaderText(lines: readonly string[]): HeaderRead {
     set('Black', black.name);
     set('BlackElo', black.elo);
   };
+  /** τόπος από γραμμή χωρίς χρονιά («Match (Game 4)»): μόνο αν καμία γραμμή με χρονιά δεν δώσει τόπο, αλλιώς τουρνουά */
+  const soft: string[] = [];
   const place = (text: string): boolean => {
     const p = readPlace(text);
     if (!p) return false;
-    for (const [k, v] of Object.entries(p)) set(k as HeaderTag, v);
+    for (const [k, v] of Object.entries(p)) {
+      if (k === 'Site' && !p.Date) soft.push(v);
+      else set(k as HeaderTag, v);
+    }
     return true;
   };
   /** γραμμές με ένα μόνο όνομα (για «Euwe» / «Keres» σε δύο γραμμές) */
@@ -325,9 +350,11 @@ export function readHeaderText(lines: readonly string[]): HeaderRead {
     }
     // ζευγάρι παικτών: η πρώτη θέση διαχωριστικού που δίνει δύο ονόματα
     if (!h.White && !h.Black) {
-      for (const sep of rest.matchAll(PAIR_SEP_RE)) {
-        const white = nameWithElo(rest.slice(0, sep.index));
-        const right = white && blackAndTail(rest.slice(sep.index! + sep[0].length));
+      // (χωρίς τον αριθμό της άσκησης ή της παρτίδας μπροστά: «8. Gashimov – Navara, Wijk aan Zee 2012», «№ 5 …»)
+      const pair = rest.replace(/^(?:(?:n[oº°]|№)\s*)?\d{1,4}\s*[.)]?\s+(?=\p{Lu})/iu, '');
+      for (const sep of pair.matchAll(PAIR_SEP_RE)) {
+        const white = nameWithElo(pair.slice(0, sep.index));
+        const right = white && blackAndTail(pair.slice(sep.index! + sep[0].length));
         if (!white || !right) continue;
         players(white, right.black);
         if (right.tail && !place(right.tail)) unused.push(right.tail);
@@ -352,6 +379,7 @@ export function readHeaderText(lines: readonly string[]): HeaderRead {
     }
   }
   for (const s of single) unused.push(all[s.i]);
+  for (const s of soft) set(h.Site ? 'Event' : 'Site', s);
   return { headers: h, unused };
 }
 

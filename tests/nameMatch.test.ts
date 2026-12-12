@@ -97,8 +97,19 @@ describe('Δύο παίκτες χωρίς διαχωριστικό', () => {
 
   it('χωρίς σίγουρους και τους δύο παίκτες, τίποτα', () => {
     expect(splitPair(index, 'Max Euwe Garry Smith')).toBeNull();
-    expect(splitPair(index, 'Euwe Keres')).toBeNull();
+    expect(splitPair(index, 'Euwe Smith')).toBeNull();
     expect(splitPair(index, 'Netherlands (9) 1940')).toBeNull();
     expect(splitPair(index, 'A Remarkable sacrifice')).toBeNull();
+  });
+
+  it('μόνο επώνυμα: το επώνυμο του λεξικού, όχι σίγουρο, με τους παίκτες του ως προτάσεις', () => {
+    const r = splitPair(index, 'Euvve Keres');
+    expect(r?.white).toEqual({ query: 'Euwe', best: 'Euwe, Max', auto: false, suggestions: ['Euwe, Max', 'Euwe, Willem'] });
+    expect([r?.black.query, r?.black.best, r?.black.auto]).toEqual(['Keres', 'Keres, Paul', false]);
+    // (επώνυμο με λάθος που δεν είναι από τα συνηθισμένα του OCR: όχι· ένας παίκτης ολόκληρος, όχι δύο επώνυμα)
+    expect(splitPair(index, 'Euwe Kcres')).toBeNull();
+    // (λέξη ετικέτας, ίδια λέξη δύο φορές, αρχή ονόματος τόπου: «White Keres», «Baden Baden», «San Sebastian»)
+    expect([splitPair(index, 'White Keres'), splitPair(index, 'Keres Keres'), splitPair(index, 'San Keres')]).toEqual([null, null, null]);
+    expect(splitPair(index, 'Paul Keres')).toBeNull();
   });
 });
