@@ -472,7 +472,7 @@ const MIN_BODY_LINES = 8;
 const isCoordLine = (line: PWord[]) => line.length > 0 && line.every((w) => /^(?:[a-h]+|[1-8]+)$/i.test(w.text));
 
 /** Λέξη μέσα στην περιοχή κάποιας σκακιέρας της σελίδας (κομμάτια/συντεταγμένες, όχι κείμενο της σελίδας). */
-function wordInBoard(h: PpHeld, w: PWord, coord = false): boolean {
+function wordInBoard(h: PpHeld, w: PWord, coord = false, moves = false): boolean {
   if (!h.boards.areas.length || !h.iw || !h.ih) return false;
   const sx = h.fr.w / h.iw;
   const sy = h.fr.h / h.ih;
@@ -487,7 +487,11 @@ function wordInBoard(h: PpHeld, w: PWord, coord = false): boolean {
     if (x < x0 || x > x1 || y < y0 || y > bot) return false;
     const mx = (x1 - x0) * 0.065;
     const my = (y1 - y0) * 0.065;
-    return (x >= x0 + mx && x <= x1 - mx && y >= y0 + my && y <= y1 - my) || w.text.length <= 2 || /^(?:[a-h]+|[1-8]+)$/i.test(w.text);
+    const inner = x >= x0 + mx && x <= x1 - mx && y >= y0 + my && y <= y1 - my;
+    // (κίνηση πιονιού στο περιθώριο, σε γραμμή κινήσεων, `moves`: «18.f4! e4 19.♘a3» κολλητά πάνω από τη σκακιέρα. Ως
+    // συντεταγμένη έφευγε, και η παρτίδα έπαιζε το 19.♘a3 χωρίς την απάντηση του Μαύρου)
+    if (!inner && moves && isOcrMove(w.text)) return false;
+    return inner || w.text.length <= 2 || /^(?:[a-h]+|[1-8]+)$/i.test(w.text);
   });
 }
 
@@ -727,6 +731,8 @@ export function ppItems(h: PpHeld, weight: number, bodyPt = 0, boldThr = 1.22): 
       }
     }
     const coord = isCoordLine(line);
+    // γραμμή με κίνηση με αριθμό («18.♗f4!», «12...c5») έξω από κάθε σκακιέρα: γραμμή κινήσεων, όχι σειρά συντεταγμένων
+    const moves = line.some((w) => /^\d{1,3}(?:\.|…|\.\.\.)\S/.test(w.text) && isOcrMove(w.text.replace(/^\d{1,3}(?:\.\.\.|…|\.)/, '')) && !wordInBoard(h, w, coord));
     const scale = body > 0 && em[li] < 0.7 * body ? '-s' : body > 0 && em[li] > 1.4 * body ? '-l' : '';
     // γραμμή κινήσεων σε βάρος επικεφαλίδας, μετρημένη ≥ 1,15·body (μέσα στο εύρος του snap, ως 1,28): ο τίτλος μιας
     // ενότητας με τις κινήσεις της («a) 9...♗e7 – Early Deviations», «c) 6.e5 ♘d5 7.♘xb5 ♘b6 8.a4»), τυπωμένος μεγαλύτερος
@@ -736,7 +742,7 @@ export function ppItems(h: PpHeld, weight: number, bodyPt = 0, boldThr = 1.22): 
     const titled = body > 0 && rawEm > em[li] && rawEm >= 1.15 * body && cls.every((c) => c === 2) && line.some((w) => /^\d/.test(w.text.trim()) && isOcrMove(w.text));
     const size = (titled ? rawEm : em[li]) * sy;
     line.forEach((w, i) => {
-      if (wordInBoard(h, w, coord)) return;
+      if (wordInBoard(h, w, coord, moves)) return;
       const x = h.fr.x0 + w.x0 * sx;
       items.push({ str: w.text, x, y: h.job.ph - (h.fr.y0 + base * sy), w: (w.x1 - w.x0) * sx, size, font: `ocr${['', '-b', '-h'][cls[i]]}${scale}` });
     });

@@ -463,6 +463,25 @@ describe('ppBodyPt / ppSizes: σταθερό μέγεθος σε αραιές σ
     const items = ppItems(h, 0.09, 12);
     expect(items.map((it) => it.str)).toEqual(['16.Nf3', 'Ne3']);
   });
+
+  it('κίνηση πιονιού δύο γραμμάτων σε γραμμή κινήσεων στο περιθώριο της σκακιέρας μένει· στο εσωτερικό της, ή χωρίς κίνηση με αριθμό, φεύγει', () => {
+    // σκακιέρα σε y 100–350 (περιθώριο 6,5%: ~16 px)· η γραμμή στο πάνω άκρο, κέντρο στο y = 104
+    const h = (line: Array<[string, number, number]>): PpHeld => ({
+      job: { page: 1, pw: 600, ph: 800, view: [1, 0, 0, 1, 0, 0], scanned: true },
+      fr: { x0: 0, y0: 0, w: 600, h: 800 },
+      iw: 600,
+      ih: 800,
+      boards: { items: [], areas: [[150, 100, 400, 350]] },
+      words: [line.map(([text, x0, y0]) => ({ text, x0, y0, x1: x0 + 10 * text.length, y1: y0 + 12, sw: 3 }))],
+      ems: [12],
+      pending: [],
+    });
+    expect(ppItems(h([['18.Bf4!', 60, 98], ['e4', 160, 98], ['19.Na3', 190, 98]]), 0.09, 12).map((it) => it.str)).toEqual(['18.Bf4!', 'e4', '19.Na3']);
+    // (χωρίς κίνηση με αριθμό έξω από τη σκακιέρα: συντεταγμένες ή σκουπίδια της)
+    expect(ppItems(h([['e4', 160, 98], ['d5', 190, 98]]), 0.09, 12).map((it) => it.str)).toEqual([]);
+    // (στο εσωτερικό της σκακιέρας φεύγει και σε γραμμή κινήσεων)
+    expect(ppItems(h([['18.Bf4!', 60, 200], ['e4', 200, 200]]), 0.09, 12).map((it) => it.str)).toEqual(['18.Bf4!']);
+  });
 });
 
 describe('ppWeight & fontRoles: bold-heavy απόκομμα vs πρόζα με χοντρό μελάνι vs πλήρες βιβλίο', () => {
