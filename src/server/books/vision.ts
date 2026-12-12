@@ -365,6 +365,97 @@ export function findBoards(img: Gray, minSide = 64, weak?: BoardBox[]): BoardBox
   return out.sort((p, q) => (Math.abs(p.y - q.y) < p.side / 2 ? p.x - q.x : p.y - q.y));
 }
 
+/**
+ * Η σειρά από το σήμα πάνω από τη δεξιά γωνία της σκακιέρας: ανοιχτό τρίγωνο με την κορυφή πάνω (△) = παίζει ο Λευκός,
+ * γεμάτο με την κορυφή κάτω (▼) = ο Μαύρος. Ο αναγνώστης εικόνας δεν το διαβάζει ως κείμενο. Και τα δύο μαζί (△▼:
+ * οποιοσδήποτε) ή κανένα: `null`. (Ό,τι άλλο βρεθεί εκεί, π.χ. οι συντεταγμένες της σκακιέρας από πάνω, δεν μετρά.)
+ */
+export function turnMark(img: Gray, b: BoardBox): 'w' | 'b' | null {
+  const c = b.side / 8;
+  const x0 = Math.max(0, Math.round(b.x + 5.5 * c));
+  const x1 = Math.min(img.w - 1, Math.round(b.x + b.side + 0.8 * c));
+  const y0 = Math.max(0, Math.round(b.y - 1.9 * c));
+  const y1 = Math.min(img.h - 1, Math.round(b.y - 0.12 * c));
+  if (x1 - x0 < c || y1 - y0 < c / 2) return null;
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  const ink = (x: number, y: number) => img.px[(y0 + y) * img.w + x0 + x] < 128;
+  // συνεκτικά κομμάτια (8 γείτονες)
+  const lab = new Int32Array(w * h);
+  const comps: Array<{ x0: number; y0: number; x1: number; y1: number; n: number; pts: number[] }> = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (lab[y * w + x] || !ink(x, y)) continue;
+      const k = { x0: x, y0: y, x1: x, y1: y, n: 0, pts: [] as number[] };
+      comps.push(k);
+      const stack = [y * w + x];
+      lab[y * w + x] = comps.length;
+      while (stack.length) {
+        const q = stack.pop()!;
+        const qx = q % w;
+        const qy = (q - qx) / w;
+        k.n++;
+        k.pts.push(q);
+        if (qx < k.x0) k.x0 = qx;
+        if (qx > k.x1) k.x1 = qx;
+        if (qy < k.y0) k.y0 = qy;
+        if (qy > k.y1) k.y1 = qy;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = qx + dx;
+            const ny = qy + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h || lab[ny * w + nx] || !ink(nx, ny)) continue;
+            lab[ny * w + nx] = comps.length;
+            stack.push(ny * w + nx);
+          }
+        }
+      }
+    }
+  }
+  const big = comps.filter((k) => k.n >= 4);
+  const shape = (k: (typeof comps)[number]): 'w' | 'b' | null => {
+    const kw = k.x1 - k.x0 + 1;
+    const kh = k.y1 - k.y0 + 1;
+    if (kh < 0.25 * c || kh > 0.8 * c || kw < 0.25 * c || kw > 0.95 * c || kw / kh < 0.8 || kw / kh > 1.6) return null;
+    // το πλάτος του μελανιού σε κάθε γραμμή: τρίγωνο = στενό στην κορυφή, φαρδύ στη βάση
+    const lo = new Array<number>(kh).fill(Infinity);
+    const hi = new Array<number>(kh).fill(-Infinity);
+    for (const q of k.pts) {
+      const qx = q % w;
+      const r = (q - qx) / w - k.y0;
+      if (qx < lo[r]) lo[r] = qx;
+      if (qx > hi[r]) hi[r] = qx;
+    }
+    const span = (r: number) => (hi[r] >= lo[r] ? hi[r] - lo[r] + 1 : 0);
+    const third = Math.max(1, Math.floor(kh / 3));
+    let top = 0;
+    let bottom = 0;
+    for (let r = 0; r < third; r++) {
+      top += span(r);
+      bottom += span(kh - 1 - r);
+    }
+    const fill = k.n / (kw * kh);
+    // (ανοιχτό: το εσωτερικό, στα δύο τρίτα του ύψους από την κορυφή, χωρίς μελάνι)
+    const cx = Math.round((k.x0 + k.x1) / 2);
+    const holeAt = (r: number) => !ink(cx, k.y0 + r);
+    if (bottom > 2.2 * top && fill < 0.42 && holeAt(Math.round(kh * 0.62))) return 'w';
+    if (top > 2.2 * bottom && fill > 0.38 && !holeAt(Math.round(kh * 0.35))) return 'b';
+    return null;
+  };
+  const shapes = new Map(big.map((k) => [k, shape(k)]));
+  const marks: Array<'w' | 'b'> = [];
+  for (const k of big) {
+    const m = shapes.get(k);
+    if (!m) continue;
+    // μόνο του στη γραμμή (ή δίπλα στο άλλο τρίγωνο): όχι σύμβολο μέσα σε κείμενο, π.χ. η ανοιχτή φιγούρα «♗» στο
+    // «33.♗f5» πάνω από τη σκακιέρα
+    const gap = 0.5 * (k.x1 - k.x0 + 1);
+    if (big.some((o) => o !== k && !shapes.get(o) && o.y1 >= k.y0 - gap && o.y0 <= k.y1 + gap && o.x0 <= k.x1 + gap && o.x1 >= k.x0 - gap)) continue;
+    marks.push(m);
+  }
+  return marks.length === 1 ? marks[0] : null;
+}
+
 /** Ένα τετράγωνο της σκακιέρας για την αναγνώριση: εικόνες N×N με τη διαφορά από το φόντο του τετραγώνου (0 = φόντο). */
 export interface Cell {
   /** σκούρο τετράγωνο */

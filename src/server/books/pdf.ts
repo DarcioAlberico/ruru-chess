@@ -26,7 +26,7 @@ import { retext } from './retext.ts';
 import { findVlm, VlmOcr, type VlmPack } from './vlm.ts';
 import { placements, readBoards, type BookBoards } from './pieces.ts';
 import { symbolOf } from './symbols.ts';
-import { boardCells, findBoards, readBmp, resize, writeBmp, type BoardBox, type Cell, type Gray } from './vision.ts';
+import { boardCells, findBoards, readBmp, resize, turnMark, writeBmp, type BoardBox, type Cell, type Gray } from './vision.ts';
 
 /** 'top': η κύρια γραμμή του κεφαλαίου, όταν το βιβλίο έχει και δεύτερη (των ενοτήτων) σε άλλη γραμματοσειρά */
 export type FontRole = 'prose' | 'main' | 'top' | 'piece' | 'caption' | 'other';
@@ -786,7 +786,7 @@ function imageBoards(
     // ως 0,6 τετραγώνου γύρω: οι συντεταγμένες (a–h, 1–8), που δεν είναι κείμενο της σελίδας
     areas.push([x - side * 0.075, top - side * 0.075, x + side * 1.075, top + high * 1.075]);
     const y = pageH - top;
-    items.push({ str: '\u0001', x, y, w: side, size: side / 8, font: '#diagram', diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label: null, caption: '', x, y, id } });
+    items.push({ str: '\u0001', x, y, w: side, size: side / 8, font: '#diagram', diagram: { placement: '8/8/8/8/8/8/8/8', turn: turnMark(img, b), label: null, caption: '', x, y, id } });
   }
   for (const b of weak) {
     const x = fr.x0 + b.x * sx;

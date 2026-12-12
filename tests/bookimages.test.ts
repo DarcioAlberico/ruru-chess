@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardCells, findBoards, readBmp, writeBmp, type Cell, type Gray } from '../src/server/books/vision.ts';
+import { boardCells, findBoards, readBmp, turnMark, writeBmp, type Cell, type Gray } from '../src/server/books/vision.ts';
 import { fillPolygons, pathPolygons, pieceTemplates, placements, readBoards, refine } from '../src/server/books/pieces.ts';
 import { annotateDiagrams, turnOf, type Item } from '../src/server/books/diagrams.ts';
 import { dropStrayLabels, pageLines, textQuality } from '../src/server/books/pdf.ts';
@@ -193,6 +193,36 @@ describe('διαγράμματα-εικόνες: αριθμός, λεζάντα,
     const d = board(100, 500);
     annotateDiagrams([d], [text('8', 100, 320), text('...', 110, 320), text('Nxe5', 130, 320), text('14', 100, 560), text('Nc5', 115, 560)]);
     expect(d.diagram!.label).toBeNull();
+  });
+
+  it('σειρά από το τρίγωνο πάνω από τη δεξιά γωνία: △ ο Λευκός, ▼ ο Μαύρος, και τα δύο ή τίποτα: καμία', () => {
+    // τρίγωνο πλάτους 28 και ύψους 25 με κέντρο το x και κορυφή (ή βάση) στο y = 80, πάνω από τη σκακιέρα (100, 150, 400)
+    const tri = (img: Gray, x: number, up: boolean, filled: boolean) => {
+      for (let r = 0; r < 25; r++) {
+        const half = (14 * (up ? r : 24 - r)) / 24;
+        for (let dx = -14; dx <= 14; dx++) {
+          const edge = Math.abs(Math.abs(dx) - half) < 1.5 || (up ? r >= 23 : r <= 1);
+          if (Math.abs(dx) <= half && (filled || edge)) img.px[(80 + r) * img.w + x + dx] = 0;
+        }
+      }
+    };
+    const mark = (draw: (img: Gray) => void) => {
+      const img = page({ e1: 'w', e8: 'b' });
+      draw(img);
+      const [b] = findBoards(img);
+      return turnMark(img, b);
+    };
+    expect(mark((img) => tri(img, 480, true, false))).toBe('w');
+    expect(mark((img) => tri(img, 480, false, true))).toBe('b');
+    expect(mark((img) => (tri(img, 450, true, false), tri(img, 485, false, true)))).toBeNull();
+    expect(mark(() => {})).toBeNull();
+    // ανοιχτό σύμβολο μέσα σε κείμενο (φιγούρα κολλημένη σε γράμματα): όχι σήμα
+    expect(
+      mark((img) => {
+        tri(img, 480, true, false);
+        for (let y = 82; y < 105; y++) for (let x = 498; x < 510; x++) img.px[y * img.w + x] = 0;
+      }),
+    ).toBeNull();
   });
 
   it('σειρά από λεζάντα παλιού βιβλίου', () => {
