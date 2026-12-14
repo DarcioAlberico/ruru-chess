@@ -30,6 +30,8 @@ interface Source {
   user: string;
   /** Lichess: createdAt της τελευταίας παρτίδας· Chess.com: end_time (ms) */
   last: number;
+  /** «Όλο το ιστορικό» σε εξέλιξη (και μετά από διακοπή): παραλείπει όσες είναι ήδη στη βάση */
+  history?: boolean;
 }
 
 interface State {
@@ -67,54 +69,86 @@ function writeState(s: State): void {
   }
 }
 
-/** Lichess: οι παρτίδες από το `since` (createdAt), μόνο κλασικές ταχύτητες, με ρολόγια και άνοιγμα. */
-async function fromLichess(user: string, since: number): Promise<{ pgn: string[]; last: number }> {
-  const q = new URLSearchParams({
-    since: String(since + 1),
-    max: '300',
-    pgnInJson: 'true',
-    clocks: 'true',
-    opening: 'true',
-    sort: 'dateAsc',
-    perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
-  });
-  const text = await lichessNdjson(`/api/games/user/${encodeURIComponent(user)}?${q}`);
-  const pgn: string[] = [];
-  let last = since;
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const g = JSON.parse(line) as { createdAt?: number; variant?: string; pgn?: string };
-      if (typeof g.createdAt === 'number') last = Math.max(last, g.createdAt);
-      if (g.variant === 'standard' && typeof g.pgn === 'string' && g.pgn.trim()) pgn.push(g.pgn.trim());
-    } catch {
-      /* μισή γραμμή */
+/** παρτίδες ανά αίτημα στο Lichess: ~13″ χωρίς λογαριασμό (μετρημένο), μακριά από το όριο του 1′ του αιτήματος */
+const LICHESS_PAGE = 100;
+/** Μία σελίδα: τα PGN της και ως πού φτάσαμε (ο συγχρονισμός συνεχίζει από εκεί, και μετά από διακοπή). */
+type Page = (pgn: string[], last: number) => void;
+
+/** Lichess: οι παρτίδες από το `since` (createdAt), μόνο κλασικές ταχύτητες, με ρολόγια και άνοιγμα· ανά σελίδα. */
+async function fromLichess(user: string, since: number, page: Page): Promise<void> {
+  for (;;) {
+    const q = new URLSearchParams({
+      since: String(since + 1),
+      max: String(LICHESS_PAGE),
+      pgnInJson: 'true',
+      clocks: 'true',
+      opening: 'true',
+      sort: 'dateAsc',
+      perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence',
+    });
+    const text = await lichessNdjson(`/api/games/user/${encodeURIComponent(user)}?${q}`);
+    const pgn: string[] = [];
+    let last = since;
+    let n = 0;
+    for (const line of text.split('\n')) {
+      if (!line.trim()) continue;
+      n++;
+      try {
+        const g = JSON.parse(line) as { createdAt?: number; variant?: string; pgn?: string };
+        if (typeof g.createdAt === 'number') last = Math.max(last, g.createdAt);
+        if (g.variant === 'standard' && typeof g.pgn === 'string' && g.pgn.trim()) pgn.push(g.pgn.trim());
+      } catch {
+        /* μισή γραμμή */
+      }
     }
+    page(pgn, last);
+    if (n < LICHESS_PAGE || last === since) return;
+    since = last;
   }
-  return { pgn, last };
 }
 
-/** Chess.com: από τα αρχεία του μήνα (και του προηγούμενου, αν χρειάζεται), όσες τελείωσαν μετά το `since`. */
-async function fromChesscom(user: string, since: number): Promise<{ pgn: string[]; last: number }> {
+const monthOf = (t: number): string => {
+  const d = new Date(t);
+  return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+/** Από τη λίστα αρχείων του Chess.com, οι μήνες «ΕΕΕΕ/ΜΜ» που μπορεί να έχουν παρτίδες μετά το `since`, με τη σειρά. */
+export function chesscomMonths(archives: string[], since: number): string[] {
+  const from = monthOf(since);
+  return archives
+    .map((a) => /(\d{4}\/\d{2})\/?$/.exec(a)?.[1] ?? '')
+    .filter((m) => m && m >= from)
+    .sort();
+}
+
+/**
+ * Chess.com: όσες τελείωσαν μετά το `since`, ένας μήνας τη φορά. Για τις πρόσφατες ο τρέχων (και ο προηγούμενος)
+ * μήνας· για παλαιότερες (π.χ. όλο το ιστορικό) οι μήνες από τη λίστα αρχείων του παίκτη.
+ */
+async function fromChesscom(user: string, since: number, page: Page): Promise<void> {
+  const u = user.toLowerCase();
   const now = new Date();
-  const months: string[] = [];
-  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-  if (since < monthStart) {
-    const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    months.push(`${prev.getUTCFullYear()}/${String(prev.getUTCMonth() + 1).padStart(2, '0')}`);
-  }
-  months.push(`${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`);
-  const pgn: string[] = [];
+  const prevStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
+  const months =
+    since < prevStart
+      ? chesscomMonths((await chesscomJson<{ archives?: string[] }>(`/player/${u}/games/archives`))?.archives ?? [], since)
+      : [...new Set([monthOf(since), monthOf(now.getTime())])];
   let last = since;
   for (const m of months) {
-    const d = await chesscomJson<{ games?: Array<{ end_time?: number; rules?: string; pgn?: string }> }>(`/player/${user.toLowerCase()}/games/${m}`);
+    const d = await chesscomJson<{ games?: Array<{ end_time?: number; rules?: string; pgn?: string }> }>(`/player/${u}/games/${m}`);
     const games = (d?.games ?? []).filter((g) => Number(g.end_time) * 1000 > since).sort((a, b) => Number(a.end_time) - Number(b.end_time));
+    const pgn: string[] = [];
     for (const g of games) {
       last = Math.max(last, Number(g.end_time) * 1000);
       if (g.rules === 'chess' && typeof g.pgn === 'string' && g.pgn.trim()) pgn.push(g.pgn.trim());
     }
+    page(pgn, last);
   }
-  return { pgn, last };
+}
+
+/** Το μοναδικό URL μιας online παρτίδας: Link (Chess.com) ή Site (Lichess). */
+export function gameUrl(pgn: string): string | null {
+  return /^\[Link "([^"]+)"\]/m.exec(pgn)?.[1] ?? /^\[Site "(https?:[^"]+)"\]/m.exec(pgn)?.[1] ?? null;
 }
 
 /** Δευτερόλεπτα ως τον επόμενο επιτρεπτό χειροκίνητο συγχρονισμό (0: τώρα). `lastStart` 0: δεν έγινε ακόμη κανένας. */
@@ -147,6 +181,7 @@ export function registerMyGames(r: Router, lib: Library): void {
     const cfg = myGamesOf(lib.settings.myGames);
     const target = lib.entries.find((e) => e.kind === 'mygames');
     if (!cfg || !target || !lib.addPgn) return 0;
+    const addPgn = lib.addPgn;
     const st = readState();
     let added = 0;
     let error: string | null = null;
@@ -156,13 +191,31 @@ export function registerMyGames(r: Router, lib: Library): void {
       const old = st[src];
       const cur: Source = old && old.user.toLowerCase() === user.toLowerCase() ? old : { user, last: Date.now() - FIRST };
       try {
-        const got = src === 'lichess' ? await fromLichess(user, cur.last) : await fromChesscom(user, cur.last);
-        if (got.pgn.length) added += lib.addPgn(target.id, got.pgn.join('\n\n'));
-        st[src] = { user, last: got.last };
+        // «Όλο το ιστορικό» περνά και από όσες ήρθαν με τους συγχρονισμούς: αυτές δεν ξαναμπαίνουν
+        const known = cur.history ? lib.handle(target.id).db.gameUrls() : null;
+        const page: Page = (pgn, last) => {
+          const fresh = !known
+            ? pgn
+            : pgn.filter((p) => {
+                const u = gameUrl(p);
+                if (!u) return true;
+                if (known.has(u)) return false;
+                known.add(u);
+                return true;
+              });
+          if (fresh.length) added += addPgn(target.id, fresh.join('\n\n'));
+          st[src] = cur;
+          cur.last = last;
+          st.added = added;
+          writeState(st);
+          r.broadcast('mygamesStatus', status());
+        };
+        await (src === 'lichess' ? fromLichess(user, cur.last, page) : fromChesscom(user, cur.last, page));
+        delete cur.history;
       } catch (e) {
         error = `${src}:${codeOf(e)}`;
-        st[src] = cur;
       }
+      st[src] = cur;
     }
     st.at = Date.now();
     st.added = added;
@@ -200,5 +253,21 @@ export function registerMyGames(r: Router, lib: Library): void {
     if (!running && syncCooldownSec(lastStart, Date.now())) return { ...status(), added: 0, cooldown: true };
     const added = await run();
     return { ...status(), added };
+  });
+  // «Όλο το ιστορικό»: από την αρχή (όσες υπάρχουν ήδη παραλείπονται). Μπορεί να κρατήσει λεπτά· απαντά αμέσως και
+  // η πρόοδος έρχεται με το «mygamesStatus».
+  r.post('/api/mygames/history', async () => {
+    const cfg = myGamesOf(lib.settings.myGames);
+    if (!cfg) return status();
+    await running?.catch(() => {});
+    const st = readState();
+    for (const src of SOURCES) {
+      const user = cfg[src];
+      if (user) st[src] = { user, last: 0, history: true };
+    }
+    st.added = 0;
+    writeState(st);
+    void run().catch(() => {});
+    return status();
   });
 }

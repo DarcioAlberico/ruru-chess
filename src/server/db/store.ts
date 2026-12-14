@@ -444,6 +444,19 @@ export class GameDatabase {
     return s;
   }
 
+  /**
+   * Τα URL των online παρτίδων της βάσης: όλα τα Site (Lichess) και η ετικέτα Link κάθε παρτίδας (Chess.com· σχεδόν
+   * μοναδικές τιμές, άρα συνήθως μέσα στην παρτίδα και όχι στο tagvals). Για να μη μπουν δύο φορές. Διαβάζει όλη τη βάση.
+   */
+  gameUrls(): Set<string> {
+    const out = new Set((this.db.prepare('SELECT name FROM sites').all() as Array<{ name: string }>).map((r) => r.name));
+    for (const r of this.db.prepare(`SELECT ${this.tagCol} AS tags FROM games WHERE ${this.tagCol} IS NOT NULL`).iterate() as Iterable<{ tags: unknown }>) {
+      const link = this.unpackTags(r.tags)?.Link;
+      if (link) out.add(link);
+    }
+    return out;
+  }
+
   getMeta(key: string): string | null {
     const r = this.prep('SELECT value FROM meta WHERE key = ?').get(key) as { value: string } | undefined;
     return r ? r.value : null;

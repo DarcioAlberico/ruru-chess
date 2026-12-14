@@ -3,7 +3,7 @@
  * «Οι παρτίδες μου» (ο server ελέγχει κάθε 10′, βλ. src/server/mygames.ts). null = κλειστή.
  */
 import { useEffect } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { History, RefreshCw } from 'lucide-react';
 import { cleanSiteUser } from '../../core/social.ts';
 import { L } from '../i18n.ts';
 import { MYGAMES_SETTING_ID, syncLabel, useMyGamesSync } from '../mygamesSync.ts';
@@ -15,7 +15,7 @@ export type MyGames = { lichess?: string; chesscom?: string } | null;
 export function MyGamesSetting({ value, saved, onChange }: { value: MyGames | undefined; saved: MyGames | undefined; onChange: (v: MyGames) => void }) {
   const myAcc = useSocial((s) => s.myAcc);
   const lichess = useLichess((s) => (s.connected ? s.username : null));
-  const { status, busy, left, sync } = useMyGamesSync();
+  const { status, busy, left, sync, history } = useMyGamesSync();
   useEffect(() => {
     loadLichess();
   }, []);
@@ -51,8 +51,8 @@ export function MyGamesSetting({ value, saved, onChange }: { value: MyGames | un
           {field('chesscom', 'Chess.com')}
           <p className="faint small">
             {L(
-              'Ελέγχει κάθε 10 λεπτά όσο τρέχει το Ruru· με το κουμπί «Συγχρονισμός» (και στη βάση) έως μία φορά το λεπτό. Την πρώτη φορά φέρνει όσες έπαιξες τις τελευταίες 24 ώρες, μετά μόνο τις καινούργιες. Μόνο κλασικό σκάκι (όχι Chess960 ή παραλλαγές).',
-              'Checks every 10 minutes while Ruru runs; with the “Sync” button (also in the database) up to once a minute. The first time it brings the games of the last 24 hours, then only new ones. Standard chess only (no Chess960 or variants).',
+              'Ελέγχει κάθε 10 λεπτά όσο τρέχει το Ruru· με το κουμπί «Συγχρονισμός» (και στη βάση) έως μία φορά το λεπτό. Την πρώτη φορά φέρνει όσες έπαιξες τις τελευταίες 24 ώρες, μετά μόνο τις καινούργιες· το «Όλο το ιστορικό» φέρνει και όλες τις παλιές (όσες υπάρχουν ήδη δεν ξαναμπαίνουν). Μόνο κλασικό σκάκι (όχι Chess960 ή παραλλαγές).',
+              'Checks every 10 minutes while Ruru runs; with the “Sync” button (also in the database) up to once a minute. The first time it brings the games of the last 24 hours, then only new ones; “Import all history” also brings all your older games (games already there are skipped). Standard chess only (no Chess960 or variants).',
             )}
           </p>
           {status?.on && JSON.stringify(saved ?? null) === JSON.stringify(v) && (
@@ -70,6 +70,16 @@ export function MyGamesSetting({ value, saved, onChange }: { value: MyGames | un
               >
                 <RefreshCw className={`ic ic-sm${busy ? ' spin' : ''}`} aria-hidden />
                 {syncLabel(left)}
+              </button>{' '}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={busy}
+                onClick={history}
+                title={L('Όλες οι παλιές παρτίδες σου· με πολλές παρτίδες κρατά μερικά λεπτά', 'All your older games; with many games it takes a few minutes')}
+              >
+                <History className="ic ic-sm" aria-hidden />
+                {busy ? L(`Εισαγωγή… ${status.added}`, `Importing… ${status.added}`) : L('Όλο το ιστορικό', 'Import all history')}
               </button>
             </p>
           )}

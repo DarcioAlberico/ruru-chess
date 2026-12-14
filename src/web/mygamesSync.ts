@@ -34,7 +34,7 @@ export function openMyGamesSettings(): void {
   setTimeout(go, 50);
 }
 
-export function useMyGamesSync(): { status: MyGamesStatus | null; busy: boolean; left: number; sync: () => void } {
+export function useMyGamesSync(): { status: MyGamesStatus | null; busy: boolean; left: number; sync: () => void; history: () => void } {
   const [status, setStatus] = useState<MyGamesStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -75,7 +75,11 @@ export function useMyGamesSync(): { status: MyGamesStatus | null; busy: boolean;
       .catch(reportError)
       .finally(() => setBusy(false));
   };
-  return { status, busy: busy || Boolean(status?.running), left, sync };
+  /** «Όλο το ιστορικό»: ο server απαντά αμέσως· η πρόοδος και το τέλος έρχονται με τα γεγονότα. */
+  const history = () => {
+    api.post<MyGamesStatus>('/api/mygames/history', {}).then(setStatus).catch(reportError);
+  };
+  return { status, busy: busy || Boolean(status?.running), left, sync, history };
 }
 
 /** Το κείμενο του κουμπιού: «Συγχρονισμός Lichess / Chess.com» ή, όσο μετρά, «45″». */
