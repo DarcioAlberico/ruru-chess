@@ -7,17 +7,17 @@ export default {
     altLocale: 'el_GR',
     title: 'Ruru Chess — Free Chess Database, Analysis & Live Study App',
     description:
-      'Free, open-source chess workspace for Windows, macOS & Linux. Open & edit local chess databases (.pgn, .cbh, .cbv, .si4), analyze live with friends, study & convert PDF/EPUB books + scan screens, review games offline with Ruru Coach, and find OTB tournaments with personalized filters.',
+      'Free, open-source chess workspace in 10 languages for Windows, macOS & Linux. Open & edit local chess databases (.pgn, .cbh, .cbv, .si4, .si5) and Lichess studies, analyze live with multi-camera & voice, study & convert PDF/EPUB books + scan screens, review games offline with Ruru Coach, and find OTB tournaments.',
     ogAlt: 'Ruru Chess desktop interface showing Stockfish multi-line game analysis on a chess board',
     schemaKeywords:
-      'free chess database, open source chess database Windows macOS Linux, free ChessBase alternative Mac Linux, open cbh file, open cbv file, convert chess PDF to PGN, EPUB chess book to PGN, chess board scanner from screen, scan chess diagram from YouTube to FEN, study chess PDF next to the board, free chess game review, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
+      'free chess database, open source chess database Windows macOS Linux, free ChessBase alternative Mac Linux, open cbh file, open cbv file, open si5 Scid 5 file, Lichess study to PGN database, convert chess PDF to PGN, EPUB chess book to PGN, chess board scanner from screen, scan chess diagram from YouTube to FEN, study chess PDF next to the board, free chess game review, Stockfish GUI, Leela Chess Zero, Maia chess, chess opponent preparation, OTB chess tournaments, live chess analysis',
     schemaFeatures: [
-      'Native local chess database for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage & .deb) opening .pgn, .cbh, .cbv and .si4 (even inside .7z/.zip) with configurable position index depth',
-      'Shared live chess analysis on play.ruruchess.com (no guest account) with encrypted WebRTC voice, camera, synced video, Friends & Study Teams',
-      'PDF & DRM-free EPUB chess book study, Book to Database with native macOS Vision OCR and Win/Mac/Linux Scan Packs, plus Global Desktop Screen Snip (multi-page floating bar)',
-      'Two-pass parallel Full Game Review with deterministic offline Ruru Coach, mistake practice, Stockfish, Leela Chess Zero & Maia',
+      'Native local chess database in 10 interface languages for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage & .deb) opening .pgn, .cbh, .cbv, .si4 and .si5 (Scid 5, even inside .7z/.zip), plus 1-click Lichess Study import and bulk Name Editor',
+      'Shared live chess analysis on play.ruruchess.com (no guest account, 10 languages) with multi-camera grid & Spotlight, Raise Hand queue, host Hide Notation mode, encrypted WebRTC voice, synced video, Play a Friend with Owl Emotes, Friends & Study Teams',
+      'PDF & DRM-free EPUB chess book study, Book to Database with AI page layout (PP-DocLayout-S), Header Snip, native macOS Vision OCR, Win/Mac/Linux Scan Packs, and Global Desktop Screen Snip (multi-page floating bar)',
+      'Two-pass parallel Full Game Review with audited deterministic offline Ruru Coach, mistake practice, Stockfish, Leela Chess Zero & Maia',
       'OTB Tournaments finder with personalized filters (entry fees, Offers for me, 79 currencies, .ics export & Chess-Results .xlsx scouting) and Opponent Preparation across FIDE, Lichess & Chess.com',
-      'Glicko-2 tactics trainer, 50 strategy lessons, 36 endgames, Watch Live and 10 human-like bots',
+      'Opening Repertoire Trainer, Coordinate Trainer, Glicko-2 tactics trainer, 50 strategy lessons, 36 endgames, Watch Live and 10 human-like bots',
     ],
     skip: 'Skip to content',
     menu: 'Menu',
@@ -36,14 +36,14 @@ export default {
     hero: {
       kicker: 'v{version} · Windows, macOS & Linux · Free & Open Source',
       title: 'Your complete chess workspace,<br>free for everyone.',
-      lead: 'A <strong>clean, modern chess workspace</strong> for Windows, macOS, and Linux, 100% free and open source. Open, save, and search local <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code> &amp; <code>.si4</code> databases with Stockfish, analyze live with friends, study &amp; convert PDF and EPUB chess books or scan boards from screen, review games offline with Ruru Coach, and find OTB tournaments with personalized filters plus opponent prep. No subscriptions, no ads, and your files stay on your computer.',
+      lead: 'A <strong>clean, modern chess workspace</strong> in 10 languages for Windows, macOS, and Linux, 100% free and open source. Open, save, and search local <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code>, <code>.si4</code> &amp; <code>.si5</code> databases or Lichess studies with Stockfish, analyze live with multi-camera &amp; voice, study &amp; convert PDF and EPUB chess books or scan boards from screen, review games offline with Ruru Coach, train openings, and find OTB tournaments. No subscriptions, no ads, and your files stay on your computer.',
       cta: 'Download for Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Portable ZIP',
       checksums: 'SHA-256',
       source: 'GitHub',
       demo: 'Watch demo',
-      formats: 'Opens .pgn, .cbh, .cbv & .si4 · Stockfish optional on first start',
+      formats: 'Opens .pgn, .cbh, .cbv, .si4 & .si5 · 10 languages · Stockfish optional on first start',
       zoom: 'Click to enlarge screenshot',
       tabs: [
         {
@@ -87,7 +87,7 @@ export default {
     facts: [
       ['Clean UI · Save & edit locally', 'Create databases, annotate with symbols, arrows & comments, and save or edit your games anytime on your PC.'],
       ['Opening Reference & Stockfish', 'Instant move stats & master games from any reference database you add, plus multi-line Stockfish, Lc0 & Maia.'],
-      ['Your formats + Built-in video', 'Opens .pgn, .cbh, .cbv & .si4 (even inside .7z or .zip) untouched, plus YouTube, Twitch & Kick beside the board.'],
+      ['Your formats + Lichess Studies', 'Opens .pgn, .cbh, .cbv, .si4 & .si5 (even inside .7z or .zip) plus 1-click Lichess Study import and built-in YouTube, Twitch & Kick video.'],
       ['100% Free & Open Source', 'GPL / AGPL, offline-first, no subscriptions, no ads, no telemetry — with free live shared study & teams.'],
     ],
     ch1: {
@@ -413,17 +413,17 @@ export default {
     altLocale: 'en_US',
     title: 'Ruru Chess — Δωρεάν Πρόγραμμα Σκακιού, Βάσεις & Κοινή Μελέτη',
     description:
-      'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4), ζωντανή κοινή ανάλυση, μελέτη & μετατροπή βιβλίων PDF/EPUB με σάρωση οθόνης, πλήρης ανάλυση με Ruru Coach και εύρεση OTB τουρνουά με φίλτρα.',
+      'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού σε 10 γλώσσες για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4, .si5) και Μελέτες Lichess, ζωντανή κοινή ανάλυση με πολλές κάμερες, μελέτη & μετατροπή βιβλίων PDF/EPUB με σάρωση οθόνης, πλήρης ανάλυση με Ruru Coach, εκπαίδευση ανοιγμάτων και OTB τουρνουά.',
     ogAlt: 'Το Ruru Chess σε ανάλυση παρτίδας με Stockfish, σκακιέρα με βέλη και σημειογραφία',
     schemaKeywords:
-      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, εναλλακτική ChessBase Mac Linux, άνοιγμα cbh cbv, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, σάρωση σκακιέρας από οθόνη YouTube FEN, μελέτη PDF δίπλα στη σκακιέρα, δωρεάν ανάλυση παρτίδας σκακιού, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
+      'δωρεάν πρόγραμμα σκακιού, βάση σκακιού Windows macOS Linux, εναλλακτική ChessBase Mac Linux, άνοιγμα cbh cbv si5 Scid 5, μελέτη Lichess σε βάση PGN, μετατροπή βιβλίου σκακιού PDF σε PGN, σκακιστικό βιβλίο EPUB, σάρωση σκακιέρας από οθόνη YouTube FEN, μελέτη PDF δίπλα στη σκακιέρα, δωρεάν ανάλυση παρτίδας σκακιού, ανάλυση Stockfish, τουρνουά σκακιού OTB, προετοιμασία αντιπάλου σκάκι, ζωντανή ανάλυση σκακιού',
     schemaFeatures: [
-      'Εγγενής τοπική βάση σκακιού για Windows, macOS (Apple Silicon & Intel) και Linux (.AppImage & .deb) με άνοιγμα .pgn, .cbh, .cbv και .si4 (ακόμα και σε .7z/.zip) και επιλογή βάθους ευρετηρίου θέσεων',
-      'Ζωντανή κοινή ανάλυση στο play.ruruchess.com (χωρίς λογαριασμό) με κρυπτογραφημένη φωνή WebRTC, κάμερα, συγχρονισμένο βίντεο, Φίλους & Ομάδες Μελέτης',
-      'Μελέτη βιβλίων PDF & EPUB, Βιβλίο σε Βάση με εγγενές macOS Vision OCR και Scan Packs (Win/Mac/Linux), και Παγκόσμιο Απόκομμα Οθόνης (έως 8 σελίδες)',
-      'Πλήρης Ανάλυση 2 περασμάτων με τοπικό Ruru Coach χωρίς LLM, εξάσκηση στα λάθη σου, Stockfish, Leela Chess Zero & Maia',
+      'Εγγενής τοπική βάση σκακιού σε 10 γλώσσες για Windows, macOS (Apple Silicon & Intel) και Linux (.AppImage & .deb) με άνοιγμα .pgn, .cbh, .cbv, .si4 και .si5 (Scid 5, ακόμα και σε .7z/.zip), εισαγωγή Μελέτης Lichess με 1 κλικ και μαζικό Name Editor',
+      'Ζωντανή κοινή ανάλυση στο play.ruruchess.com (χωρίς λογαριασμό, 10 γλώσσες) με πολλές κάμερες (Grid & Spotlight), Χεράκι (Raise Hand), απόκρυψη παρτιτούρας από θεατές, κρυπτογραφημένη φωνή WebRTC, συγχρονισμένο βίντεο, Παίξε με φίλο με Owl Emotes, Φίλους & Ομάδες Μελέτης',
+      'Μελέτη βιβλίων PDF & EPUB, Βιβλίο σε Βάση με AI διάταξη σελίδας (PP-DocLayout-S), Header Snip, εγγενές macOS Vision OCR, Scan Packs (Win/Mac/Linux) και Παγκόσμιο Απόκομμα Οθόνης (έως 8 σελίδες)',
+      'Πλήρης Ανάλυση 2 περασμάτων με αναβαθμισμένο τοπικό Ruru Coach χωρίς LLM, εξάσκηση στα λάθη σου, Stockfish, Leela Chess Zero & Maia',
       'Εύρεση OTB τουρνουά με προσωπικά φίλτρα (παράβολο για μένα, Προσφορές για μένα, 79 νομίσματα, .ics και Chess-Results .xlsx scouting) και Προετοιμασία Αντιπάλου από FIDE, Lichess & Chess.com',
-      'Προπόνηση τακτικής με Glicko-2, 50 μαθήματα στρατηγικής, 36 φινάλε, Watch Live και 10 bots',
+      'Εκπαίδευση Ρεπερτορίου Ανοιγμάτων, Εκπαιδευτής Συντεταγμένων, προπόνηση τακτικής με Glicko-2, 50 μαθήματα στρατηγικής, 36 φινάλε, Watch Live και 10 bots',
     ],
     skip: 'Μετάβαση στο περιεχόμενο',
     menu: 'Μενού',
@@ -442,14 +442,14 @@ export default {
     hero: {
       kicker: 'v{version} · Windows, macOS & Linux · Δωρεάν & Ανοιχτός Κώδικας',
       title: 'Όλα για το σκάκι σου,<br>δωρεάν για όλους.',
-      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> για Windows, macOS και Linux, 100% δωρεάν και ανοιχτού κώδικα. Άνοιξε και διαχειρίσου τοπικές βάσεις <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code> &amp; <code>.si4</code> με Stockfish, μελέτησε ζωντανά με φίλους, διάβασε &amp; μετέτρεψε βιβλία PDF/EPUB ή σάρωσε σκακιέρες από την οθόνη, ανέλυσε παρτίδες offline με τον Ruru Coach και βρες OTB τουρνουά με προσωπικά φίλτρα και προετοιμασία αντιπάλου. Χωρίς συνδρομές και διαφημίσεις.',
+      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> σε 10 γλώσσες για Windows, macOS και Linux, 100% δωρεάν και ανοιχτού κώδικα. Άνοιξε και διαχειρίσου τοπικές βάσεις <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code>, <code>.si4</code> &amp; <code>.si5</code> ή Μελέτες Lichess με Stockfish, μελέτησε ζωντανά με πολλές κάμερες και φωνή, διάβασε &amp; μετέτρεψε βιβλία PDF/EPUB ή σάρωσε σκακιέρες από την οθόνη, ανέλυσε παρτίδες offline με τον Ruru Coach, εξασκήσου στα ανοίγματα και βρες OTB τουρνουά. Χωρίς συνδρομές και διαφημίσεις.',
       cta: 'Κατέβασε για Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Φορητό ZIP',
       checksums: 'SHA-256',
       source: 'GitHub',
       demo: 'Δες το demo',
-      formats: 'Ανοίγει .pgn, .cbh, .cbv & .si4 · Stockfish προαιρετικά στην πρώτη εκκίνηση',
+      formats: 'Ανοίγει .pgn, .cbh, .cbv, .si4 & .si5 · 10 γλώσσες · Stockfish προαιρετικά στην πρώτη εκκίνηση',
       zoom: 'Κλικ για μεγέθυνση',
       tabs: [
         {
@@ -493,7 +493,7 @@ export default {
     facts: [
       ['Καθαρό UI · Τοπική αποθήκευση', 'Δημιουργία βάσεων, σχολιασμός με σύμβολα, βέλη & κείμενο, και αποθήκευση ή επεξεργασία όποτε θες στο PC σου.'],
       ['Θεωρία ανοιγμάτων & Stockfish', 'Στατιστικά κινήσεων & παρτίδες από όποια βάση αναφοράς βάλεις, συν multi-line Stockfish, Lc0 & Maia.'],
-      ['Όλα τα αρχεία σου + Βίντεο', 'Ανοίγει .pgn, .cbh, .cbv & .si4 (ακόμα και σε .7z ή .zip) χωρίς αλλοίωση, συν YouTube, Twitch & Kick δίπλα στη σκακιέρα.'],
+      ['Όλα τα αρχεία σου + Μελέτες Lichess', 'Ανοίγει .pgn, .cbh, .cbv, .si4 & .si5 (ακόμα και σε .7z ή .zip) συν 1-click εισαγωγή Μελέτης Lichess και YouTube, Twitch & Kick δίπλα στη σκακιέρα.'],
       ['100% Δωρεάν & Ανοιχτός Κώδικας', 'GPL / AGPL, offline-first, χωρίς συνδρομές, διαφημίσεις ή τηλεμετρία — με δωρεάν κοινή ανάλυση & ομάδες.'],
     ],
     ch1: {
