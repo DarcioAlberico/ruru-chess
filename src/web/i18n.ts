@@ -2,6 +2,8 @@
  * Multi-language UI helper (`L(el, en)`).
  * Greek and English are built-in (0 KB extra); additional languages load lazily from JSON dictionaries
  * keyed by the English string, falling back cleanly to English when a key is not translated yet.
+ * A key with numbered placeholders ("Removed {0} games") also translates the English text a template
+ * literal built from it (L(el, `Removed ${n} games`)): each {n} carries the text found in its place.
  */
 import { intlLocale, normalizeLang, type AppLang } from '../core/lang.ts';
 
@@ -10,16 +12,75 @@ const cache = new Map<AppLang, Record<string, string>>();
 let activeDict: Record<string, string> | null = null;
 let reqSeq = 0;
 
+interface Template {
+  re: RegExp;
+  /** longest fixed piece of the key: a cheap test before the regex */
+  hint: string;
+  out: string;
+  fixed: number;
+}
+const PLACEHOLDER = /\{(\d+)\}/g;
+const compiled = new WeakMap<Record<string, string>, Template[]>();
+let templates: Template[] = [];
+let templateHits = new Map<string, string>();
+
+function compileTemplates(dict: Record<string, string>): Template[] {
+  const done = compiled.get(dict);
+  if (done) return done;
+  const list: Template[] = [];
+  for (const [key, out] of Object.entries(dict)) {
+    if (!out || !/\{\d+\}/.test(key)) continue;
+    const parts = key.split(/\{\d+\}/);
+    const slots = [...key.matchAll(PLACEHOLDER)].map((m) => m[1]);
+    const esc = parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`));
+    const body = esc.map((p, i) => (i ? `(?<p${slots[i - 1]}>[\\s\\S]*?)` : '') + p).join('');
+    let re: RegExp;
+    try {
+      re = new RegExp(`^${body}$`);
+    } catch {
+      continue; // e.g. the same {n} twice in one key
+    }
+    const hint = parts.reduce((a, b) => (b.length > a.length ? b : a), '');
+    list.push({ re, hint, out, fixed: parts.join('').length });
+  }
+  // the most specific key wins ("Removed {0} games" before "{0} games")
+  list.sort((a, b) => b.fixed - a.fixed);
+  compiled.set(dict, list);
+  return list;
+}
+
+function useDict(dict: Record<string, string> | null): void {
+  activeDict = dict;
+  templates = dict ? compileTemplates(dict) : [];
+  templateHits = new Map();
+}
+
+function fromTemplate(en: string): string {
+  const hit = templateHits.get(en);
+  if (hit !== undefined) return hit;
+  let res = en;
+  for (const t of templates) {
+    if (!en.includes(t.hint)) continue;
+    const g = t.re.exec(en)?.groups;
+    if (!g) continue;
+    res = t.out.replace(PLACEHOLDER, (_, n: string) => g[`p${n}`] ?? '');
+    break;
+  }
+  if (templateHits.size >= 5000) templateHits.clear();
+  templateHits.set(en, res);
+  return res;
+}
+
 export function setLocaleDict(l: AppLang, dict: Record<string, string>): void {
   const next = normalizeLang(l);
   cache.set(next, dict);
-  if (lang === next && next !== 'en' && next !== 'el') activeDict = dict;
+  if (lang === next && next !== 'en' && next !== 'el') useDict(dict);
 }
 
 export function setLanguage(l: AppLang): void {
   const next = normalizeLang(l);
   lang = next;
-  activeDict = next === 'en' || next === 'el' ? null : (cache.get(next) ?? null);
+  useDict(next === 'en' || next === 'el' ? null : (cache.get(next) ?? null));
   if (typeof document !== 'undefined') document.documentElement.lang = next;
 }
 
@@ -55,6 +116,9 @@ export async function loadLanguage(l: AppLang): Promise<void> {
       case 'uz':
         mod = await import('./locales/uz.json');
         break;
+      case 'pt':
+        mod = await import('./locales/pt.json');
+        break;
       case 'zh':
         mod = await import('./locales/zh.json');
         break;
@@ -64,7 +128,7 @@ export async function loadLanguage(l: AppLang): Promise<void> {
   }
   if (seq !== reqSeq) return;
   lang = next;
-  activeDict = dict;
+  useDict(dict);
   if (typeof document !== 'undefined') document.documentElement.lang = next;
 }
 
@@ -76,7 +140,8 @@ export function L(el: string, en: string): string {
   if (lang === 'el') return el;
   if (lang === 'en') return en;
   const tr = activeDict?.[en];
-  return tr !== undefined && tr !== '' ? tr : en;
+  if (tr !== undefined && tr !== '') return tr;
+  return templates.length ? fromTemplate(en) : en;
 }
 
 const nf = () => new Intl.NumberFormat([intlLocale(lang), 'en']);

@@ -59,14 +59,14 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
             <select id="tx-colv-src" className="select select-sm" value={current} onChange={(e) => onSource(e.target.value)}>
               {sources.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {el ? s.name.el : s.name.en} ({fmtNum(s.count)})
+                  {L(s.name.el, s.name.en)} ({fmtNum(s.count)})
                 </option>
               ))}
             </select>
           </div>
           {info && (
             <>
-              <p className="tx-colv-about">{el ? info.about.el : info.about.en}</p>
+              <p className="tx-colv-about">{L(info.about.el, info.about.en)}</p>
               <div className="tx-colv-meta">
                 <Tag tone={info.solution === 'lines' ? 'ok' : info.solution === 'best' ? 'accent' : 'warn'}>{solutionText(info.solution)}</Tag>
                 <span className="faint tnum">

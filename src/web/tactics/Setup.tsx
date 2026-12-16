@@ -109,7 +109,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
             onChange={(v) => set({ difficulty: v })}
             options={(diffs.length ? diffs : [['normal', { delta: 0, el: 'Κανονικό', en: 'Normal' }]] as Array<[string, { delta: number; el: string; en: string }]>).map(([k, d]) => ({
               value: k,
-              label: el ? d.el : d.en,
+              label: L(d.el, d.en),
               title: d.delta ? L(`${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)} από τον βαθμό σου`, `${d.delta > 0 ? '+' : '−'}${Math.abs(d.delta)} from your rating`) : L('Γύρω από τον βαθμό σου', 'Around your rating'),
             }))}
           />
@@ -146,7 +146,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
                 <optgroup key={m} label={m === 'solve' ? L('Συλλογές: λύση', 'Collections: solve') : m === 'test' ? L('Τεστ: η καλύτερη κίνηση', 'Tests: the best move') : L('Εξάσκηση: η γραμμή της λύσης', 'Practice: the solution line')}>
                   {list.map((s) => (
                     <option key={s.key} value={s.key}>
-                      {el ? s.name.el : s.name.en} ({fmtNum(s.count)})
+                      {L(s.name.el, s.name.en)} ({fmtNum(s.count)})
                     </option>
                   ))}
                 </optgroup>
@@ -230,7 +230,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
             {!info && <span className="faint">{L('Φόρτωση θεμάτων…', 'Loading themes…')}</span>}
             {groups.map((g) => (
               <div key={g.cat} className="tx-theme-group">
-                <div className="section-label">{g.name ? (el ? g.name.el : g.name.en) : g.cat}</div>
+                <div className="section-label">{g.name ? (L(g.name.el, g.name.en)) : g.cat}</div>
                 <div className="tx-theme-chips">
                   {g.themes.map((t) => {
                     const on = filters.themes.includes(t.key);
@@ -243,7 +243,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
                         title={`${el ? t.descEl : t.descEn}${t.verdict === 'weak' ? L(' · αδύναμο θέμα σου', ' · one of your weak themes') : t.verdict === 'strong' ? L(' · δυνατό θέμα σου', ' · one of your strong themes') : ''}`}
                         onClick={() => toggle(t.key)}
                       >
-                        {el ? t.el : t.en}
+                        {L(t.el, t.en)}
                         {t.verdict === 'weak' && <span className="tx-weak-mark">{L('αδύναμο', 'weak')}</span>}
                         {t.count !== null && <span className="faint tnum">{fmtNum(t.count)}</span>}
                       </button>

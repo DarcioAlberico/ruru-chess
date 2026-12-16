@@ -31,7 +31,8 @@ function walkTs(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function extractStringLiterals(src: string): Set<string> {
+/** `templates`, when given, also receives each template literal with expressions as a dictionary key: `Removed ${n} games` -> "Removed {0} games". */
+function extractStringLiterals(src: string, templates?: Set<string>): Set<string> {
   const out = new Set<string>();
   const n = src.length;
   let i = 0;
@@ -79,16 +80,19 @@ function extractStringLiterals(src: string): Set<string> {
     if (c === '`') {
       i++;
       let s = '';
+      let key = '';
       let hasExpr = false;
+      let slots = 0;
       while (i < n && src[i] !== '`') {
         if (src[i] === '\\' && i + 1 < n) {
           const nx = src[i + 1];
-          if (nx === 'n') s += '\n';
-          else if (nx === 't') s += '\t';
-          else s += nx;
+          const ch = nx === 'n' ? '\n' : nx === 't' ? '\t' : nx;
+          s += ch;
+          key += ch;
           i += 2;
         } else if (src[i] === '$' && src[i + 1] === '{') {
           hasExpr = true;
+          key += `{${slots++}}`;
           i += 2;
           const exprStart = i;
           let depth = 1;
@@ -98,13 +102,15 @@ function extractStringLiterals(src: string): Set<string> {
             i++;
           }
           const exprSrc = src.slice(exprStart, i - 1);
-          for (const nested of extractStringLiterals(exprSrc)) out.add(nested);
+          for (const nested of extractStringLiterals(exprSrc, templates)) out.add(nested);
         } else {
+          key += src[i];
           s += src[i++];
         }
       }
       i++;
       if (!hasExpr) out.add(s);
+      else templates?.add(key);
       continue;
     }
     i++;
@@ -118,13 +124,14 @@ afterEach(() => {
 
 describe('core/lang helpers', () => {
   it('recognizes APP_LANGS and normalizes BCP-47 locale tags', () => {
-    expect(APP_LANGS.map((l) => l.code)).toEqual(['en', 'el', 'fr', 'de', 'es', 'ru', 'uk', 'tr', 'uz', 'zh']);
+    expect(APP_LANGS.map((l) => l.code)).toEqual(['en', 'el', 'fr', 'de', 'es', 'ru', 'uk', 'tr', 'uz', 'pt', 'zh']);
     expect(isAppLang('fr')).toBe(true);
     expect(isAppLang('ru')).toBe(true);
     expect(isAppLang('uk')).toBe(true);
     expect(isAppLang('tr')).toBe(true);
     expect(isAppLang('uz')).toBe(true);
     expect(isAppLang('zh')).toBe(true);
+    expect(isAppLang('pt')).toBe(true);
     expect(isAppLang('xx')).toBe(false);
     expect(normalizeLang('fr-CA')).toBe('fr');
     expect(normalizeLang('de_AT')).toBe('de');
@@ -136,6 +143,7 @@ describe('core/lang helpers', () => {
     expect(normalizeLang('uz-Latn-UZ')).toBe('uz');
     expect(normalizeLang('zh-CN')).toBe('zh');
     expect(normalizeLang('zh-Hans')).toBe('zh');
+    expect(normalizeLang('pt-BR')).toBe('pt');
     expect(normalizeLang('EN-gb')).toBe('en');
     expect(normalizeLang('unknown', 'en')).toBe('en');
     expect(normalizeLang(null, 'el')).toBe('el');
@@ -152,6 +160,7 @@ describe('core/lang helpers', () => {
     expect(intlLocale('tr')).toBe('tr-TR');
     expect(intlLocale('uz')).toBe('uz-UZ');
     expect(intlLocale('zh')).toBe('zh-CN');
+    expect(intlLocale('pt')).toBe('pt-BR');
 
     expect(googleTranslateCode('fr')).toBe('fr');
     expect(googleTranslateCode('de')).toBe('de');
@@ -161,6 +170,7 @@ describe('core/lang helpers', () => {
     expect(googleTranslateCode('tr')).toBe('tr');
     expect(googleTranslateCode('uz')).toBe('uz');
     expect(googleTranslateCode('zh')).toBe('zh-CN');
+    expect(googleTranslateCode('pt')).toBe('pt');
 
     expect(baseLang('el')).toBe('el');
     expect(baseLang('en')).toBe('en');
@@ -172,6 +182,7 @@ describe('core/lang helpers', () => {
     expect(baseLang('tr')).toBe('en');
     expect(baseLang('uz')).toBe('en');
     expect(baseLang('zh')).toBe('en');
+    expect(baseLang('pt')).toBe('en');
   });
 });
 
@@ -211,6 +222,77 @@ describe('locale JSON files integrity', () => {
     }
     const orphan = Object.keys(dicts.fr.data).filter((k) => !literals.has(k));
     expect(orphan).toEqual([]);
+  });
+});
+
+describe('pt.json (Brazilian Portuguese, full dictionary)', () => {
+  const raw = fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8');
+  const pt = JSON.parse(raw) as Record<string, string>;
+  const fr = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'fr.json'), 'utf8')) as Record<string, string>;
+
+  it('has every shared key, non-empty values, LF, and 0 em/en-dashes in the translations', () => {
+    expect(raw.includes('\r\n')).toBe(false);
+    expect(/[\u2013\u2014]/.test(Object.values(pt).join(''))).toBe(false);
+    expect(Object.keys(fr).filter((k) => !(k in pt))).toEqual([]);
+    for (const [k, v] of Object.entries(pt)) {
+      expect(typeof v, k).toBe('string');
+      expect(v.trim().length, k).toBeGreaterThan(0);
+    }
+  });
+
+  it('every key exists verbatim in the sources or in the puzzle themes', () => {
+    const literals = new Set<string>();
+    for (const rel of ['src/web', 'src/core', 'src/server', 'relay/web']) {
+      for (const file of walkTs(path.join(ROOT, rel))) {
+        const src = fs.readFileSync(file, 'utf8');
+        for (const lit of extractStringLiterals(src, literals)) literals.add(lit);
+      }
+    }
+    const walkEn = (o: unknown): void => {
+      if (Array.isArray(o)) o.forEach(walkEn);
+      else if (o && typeof o === 'object') {
+        const en = (o as { en?: unknown }).en;
+        if (typeof en === 'string') literals.add(en);
+        Object.values(o).forEach(walkEn);
+      }
+    };
+    walkEn(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'puzzle-themes.json'), 'utf8')));
+    expect(Object.keys(pt).filter((k) => !literals.has(k))).toEqual([]);
+  });
+
+  it('translates through L()', async () => {
+    await loadLanguage('pt');
+    expect(language()).toBe('pt');
+    expect(L('Βάσεις', 'Databases')).toBe('Bancos de dados');
+    expect(L('Σοβαρό λάθος', 'Blunder')).toBe('Capivarada');
+    expect(L('Κεφαλίδα', 'Header')).toBe('Cabeçalho');
+    expect(L('Κάτι άγνωστο', 'Unknown synthetic key 123')).toBe('Unknown synthetic key 123');
+    expect(fmtNum(1234.5)).toBe('1.234,5');
+    // keys with placeholders translate the text a template literal built
+    const n = 42;
+    expect(L(`Σελίδα ${n}`, `Page ${n}`)).toBe('Página 42');
+  });
+});
+
+describe('L() with placeholder keys', () => {
+  it('fills {n} from the English text, most specific key first, in any order', () => {
+    setLocaleDict('pt', {
+      '{0} games': '{0} parties',
+      'Removed {0} games': '{0} parties supprimées',
+      'On the board: {0} ({1})': 'Sur l’échiquier : {1}, {0}',
+      Save: 'Enregistrer',
+    });
+    setLanguage('pt');
+    const k = 7;
+    expect(L(`${k} παρτίδες`, `${k} games`)).toBe('7 parties');
+    expect(L(`Αφαιρέθηκαν ${k}`, `Removed ${k} games`)).toBe('7 parties supprimées');
+    expect(L('…', 'On the board: Nf3 (2 of 5)')).toBe('Sur l’échiquier : 2 of 5, Nf3');
+    expect(L('…', 'Save')).toBe('Enregistrer');
+    expect(L('…', 'Removed games!')).toBe('Removed games!');
+    expect(L('…', 'a.b games')).toBe('a.b parties');
+
+    setLocaleDict('pt', { '{0} games': '{0} Partien' });
+    expect(L('…', `${k} games`)).toBe('7 Partien');
   });
 });
 
@@ -324,6 +406,7 @@ describe('OTB and feedback multi-language integration', () => {
     expect(countryDisplayName('GR', 'tr')).toBe('Yunanistan');
     expect(countryDisplayName('GR', 'uz')).toBe('Gretsiya');
     expect(countryDisplayName('GR', 'zh')).toBe('希腊');
+    expect(countryDisplayName('GR', 'pt')).toBe('Grécia');
 
     expect(buildTranslateUrl('https://example.org/brochure.pdf', 'fr')).toContain('tl=fr');
     expect(buildTranslateUrl('https://example.org/brochure.pdf', 'de')).toContain('tl=de');
@@ -332,6 +415,7 @@ describe('OTB and feedback multi-language integration', () => {
     expect(buildTranslateUrl('https://example.org/brochure.pdf', 'tr')).toContain('tl=tr');
     expect(buildTranslateUrl('https://example.org/brochure.pdf', 'uz')).toContain('tl=uz');
     expect(buildTranslateUrl('https://example.org/brochure.pdf', 'zh')).toContain('tl=zh-CN');
+    expect(buildTranslateUrl('https://example.org/brochure.pdf', 'pt')).toContain('tl=pt');
   });
 
   it('preserves new AppLang codes in cleanFeedback', () => {
@@ -343,5 +427,6 @@ describe('OTB and feedback multi-language integration', () => {
     expect(cleanFeedback({ kind: 'idea', text: 'Merhaba', lang: 'tr-TR' })?.lang).toBe('tr');
     expect(cleanFeedback({ kind: 'idea', text: 'Salom', lang: 'uz-Latn-UZ' })?.lang).toBe('uz');
     expect(cleanFeedback({ kind: 'idea', text: '你好世界', lang: 'zh-CN' })?.lang).toBe('zh');
+    expect(cleanFeedback({ kind: 'idea', text: 'Olá', lang: 'pt-BR' })?.lang).toBe('pt');
   });
 });

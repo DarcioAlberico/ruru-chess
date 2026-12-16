@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { GameReview, MoveClass } from '../../core/review.ts';
-import { L, language } from '../i18n.ts';
+import { L } from '../i18n.ts';
 import { reportError, useApp } from '../store.ts';
 
 const SYMBOLS: Array<{ cls: MoveClass; sym: string; q: string; el: string; en: string }> = [
@@ -54,7 +54,7 @@ export function RuruCard({ review, names, onClose, onDetails }: { review: GameRe
           <X size={15} />
         </button>
       </div>
-      <p className="rc-text">{language() === 'el' ? review.summary.el : review.summary.en}</p>
+      <p className="rc-text">{L(review.summary.el, review.summary.en)}</p>
       {sides.length > 0 && (
         <div className="rc-acc">
           {sides.map((x) => (
