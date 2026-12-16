@@ -2557,6 +2557,36 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       seq = next;
     }
   }
+  // a test's boards labeled by a letter code just above each one, at its left edge ("F-4 ★★", two columns of boards
+  // with both labels on one line): the board's label, taken out of the line; only in a book with at least 3 of them
+  {
+    const CODE_RE = /^[A-Z][-–]\d{1,2}$/;
+    const found: Array<{ d: Line; lab: Line; k: number }> = [];
+    for (const d of seq) {
+      if (!d.diagram || d.diagram.label || !scannedLine(d)) continue;
+      // (the board's own left edge, not its line's column)
+      const x = d.diagram.x ?? d.x;
+      const code = (sg: Line['segs'][number]) => CODE_RE.test(sg.text.trim().replace(/^>|<$/g, '')) && Math.abs(sg.x - x) <= 2 * base;
+      const lab = seq.find((l) => l.page === d.page && !l.diagram && scannedLine(l) && l.y >= d.y && l.y - d.y <= 2.5 * base && l.segs.some(code));
+      if (lab) found.push({ d, lab, k: lab.segs.findIndex(code) });
+    }
+    if (found.length >= 3) {
+      const drop = new Map<Line, Set<number>>();
+      for (const { d, lab, k } of found) {
+        seq[seq.indexOf(d)] = { ...d, diagram: { ...d.diagram!, label: lab.segs[k].text.trim().replace(/^>|<$/g, '').replace('–', '-') } };
+        const gone = drop.get(lab) ?? new Set<number>();
+        // (with the difficulty stars that follow it)
+        for (let j = k; j < lab.segs.length && (j === k || /^[★☆*]+$/.test(lab.segs[j].text.trim())); j++) gone.add(j);
+        drop.set(lab, gone);
+      }
+      for (const [lab, gone] of drop) {
+        const rest = lab.segs.filter((_, j) => !gone.has(j));
+        const at = seq.indexOf(lab);
+        if (rest.length) seq[at] = { ...lab, x: rest[0].x, segs: rest };
+        else seq.splice(at, 1);
+      }
+    }
+  }
   const out: Paragraph[] = [];
   let cur: Paragraph | null = null;
   let prev: Line | null = null;

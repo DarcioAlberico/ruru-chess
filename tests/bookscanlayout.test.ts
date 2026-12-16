@@ -1150,3 +1150,27 @@ describe('υπότιτλοι κεφαλαίου σε έντονα, στο μέγ
   });
 });
 
+describe('τάβλες ενός τεστ με κωδικό γράμματος ακριβώς από πάνω («F-4 ★★»)', () => {
+  const board = (x: number, y: number, id: number) => ({ page: 1, x: 40, y, size: 17, segs: [], diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label: null, caption: '', x, y, id } });
+  const lines = (label = (n: number) => `F-${n}`) => [
+    row(1, 600, [seg(label(1), 68, 'ocr-h'), seg('★★', 134, 'ocr-h'), seg(label(4), 269, 'ocr-h'), seg('★', 335, 'ocr-h')]),
+    board(66, 593, 1),
+    board(268, 593, 4),
+    row(1, 405, [seg(label(2), 68, 'ocr-h'), seg(label(5), 269, 'ocr-h')]),
+    board(66, 398, 2),
+    board(268, 398, 5),
+    ...Array.from({ length: 12 }, (_, k) => row(1, 300 - k * 12, [seg('Some text of the page that is not about the boards.', 50)])),
+  ];
+
+  it('ο κωδικός πάνω από την αριστερή άκρη κάθε τάβλας γίνεται η ετικέτα της και φεύγει από το κείμενο, με τα αστέρια του', () => {
+    const paras = toParagraphs(lines() as never, {});
+    expect(paras.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual(['F-1', 'F-4', 'F-2', 'F-5']);
+    expect(paras.map((p) => p.text).join(' ')).not.toMatch(/F-\d|★/);
+  });
+
+  it('όχι με λιγότερες από 3 τέτοιες τάβλες στο βιβλίο', () => {
+    const paras = toParagraphs(lines((n) => (n === 1 ? 'F-1' : 'Note')) as never, {});
+    expect(paras.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual([null, null, null, null]);
+  });
+});
+
