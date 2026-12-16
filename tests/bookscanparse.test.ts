@@ -1126,6 +1126,22 @@ describe('λάθη του OCR που έσπαγαν ολόκληρες παρτ�
     expect(played(res.pgn)).toMatch(/^1\. e4 c5 2\. Nf3 e6 3\. d4 cxd4 4\. Nxd4 Nc6 \$13 5\. Nc3 d5 \$1 \$10 6\. exd5 exd5 7\. Be2 Nf6 \$37 8\. O-O Be7/);
   });
 
+  it('γραμμή παικτών «X – N.N.» κάτω από διάγραμμα, του οποίου η πρώτη κίνηση δεν διαβάστηκε («1.2ft!?»)', () => {
+    const board: BookParagraph = { page: 1, indent: 0, heading: false, caption: false, runs: [], text: '', diagram: { placement: 'r1bn4/pp2k3/4P3/7K/3N4/PB6/1PP3r1/4R3', turn: 'w', label: null, caption: '', id: 0 } };
+    const runs = [
+      { text: '1.2ft!? ', main: true },
+      { text: 'White goes for the king at once. ', main: false },
+      { text: '1...Kf6! 2.e7! Bxf5?? 3.e8=N#', main: true },
+    ];
+    const play: BookParagraph = { page: 1, indent: 0, heading: false, caption: false, runs, text: runs.map((r) => r.text).join('') };
+    const paras = [heading('Chapter 1'), heading('Pawn play'), board, heading('A.Player - N.N.'), para('Berlin 1930'), play, image];
+    const res = parseBook(paras, { title: 'T', author: '', trusted: () => true, fixed: () => true });
+    const g = games(res.pgn).find((x) => x.includes('[FEN')) ?? '';
+    expect(g).toContain('[FEN "r1bn4/pp2k3/4P3/7K/3N4/PB6/1PP3r1/4R3 w');
+    expect(g).toContain('[Black "N.N."]');
+    expect(moves(g)).toMatch(/^1\. Nf5\+ Kf6 \$1 2\. e7 \$1 Bxf5 \$4 3\. e8=N#/);
+  });
+
   it('σπασμένη χρονιά σε κεφαλίδα από εικόνα («Sunny Bay 201 1») και κολλημένο επώνυμο σε λύση άσκησης', () => {
     const diag = (id: number, label: string | null, placement: string, caption = ''): BookParagraph => ({
       page: 1,

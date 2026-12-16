@@ -625,6 +625,33 @@ function sameSan(pos: Position, san: string): number[] {
 }
 
 /**
+ * Κείμενο από εικόνα: ο αριθμός `num` μιας κίνησης που δεν διαβάστηκε έμεινε μόνος του στο κείμενο πριν από την επόμενη
+ * («1.♘f5†!?» ως «1.2ft!?»)
+ */
+function dangling(lead: string, num: number): boolean {
+  // (όχι αριθμός με κίνηση που διαβάστηκε, «3.a4!» που έμεινε κείμενο: εκεί δεν λείπει τίποτα)
+  for (const m of lead.matchAll(new RegExp(`(?:^|\\s)${num}\\.\\s?(?!\\.)(\\S+)`, 'g'))) {
+    if (!/^(?:[\uE000-\uF8FFKQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|[O0]-[O0])/.test(m[1])) return true;
+  }
+  return false;
+}
+
+/** Μια νόμιμη κίνηση από τη θέση `fen` μετά από την οποία παίζεται η `san` */
+function playsAfterOne(fen: string, san: string): boolean {
+  let root: Position;
+  try {
+    root = Position.fromFen(fen);
+  } catch {
+    return false;
+  }
+  return root.legalMoves().some((m) => {
+    const q = root.clone();
+    q.makeMove(m);
+    return playable(q, [san], true) > 0;
+  });
+}
+
+/**
  * Πόσες από τις κινήσεις `seq` παίζονται η μία μετά την άλλη από τη θέση `pos` (που αλλάζει)· με `strict`, κίνηση με «x»
  * πρέπει να είναι αιχμαλωσία (το `parseSan` δέχεται και «♗xc3» για «♗c3»: για τη χαμένη κίνηση θα έκανε ίσες κινήσεις που
  * δεν είναι, π.χ. 2.g3 με 2.♘c3 πριν από «7…♗xc3»).
@@ -1402,9 +1429,20 @@ class Builder {
   }
 
   /** Η πρώτη κίνηση μετά από διάγραμμα ορίζει το FEN (ποιος παίζει, αριθμός κίνησης) αν είναι νόμιμη εκεί. */
-  private settle(t: Extract<Token, { k: 'move' }>, next?: Extract<Token, { k: 'move' }>, adjacent = true): boolean | 'text' {
+  private settle(t: Extract<Token, { k: 'move' }>, next?: Extract<Token, { k: 'move' }>, adjacent = true, lead = ''): boolean | 'text' {
     const lazy = this.lazy;
     if (!lazy || !this.empty) return false;
+    // κείμενο από εικόνα: η πρώτη κίνηση του διαγράμματος δεν διαβάστηκε και έμεινε ο αριθμός της («1.2ft!? … 1...♔f6!»):
+    // η θέση κρατά τον παίκτη που παίζει στο διάγραμμα, και η κίνηση που λείπει μπαίνει όπως κάθε χαμένη κίνηση (`gapMove`)
+    if (imageText && lazy.turn && t.num !== null && (t.black ? 'b' : 'w') !== lazy.turn) {
+      const num = lazy.turn === 'w' ? t.num : t.num - 1;
+      const fen = num >= 1 && dangling(lead, num) ? this.lazyFen(lazy.placement, lazy.turn, num) : '';
+      if (fen && playsAfterOne(fen, t.san)) {
+        this.reset(fen);
+        this.lazy = null;
+        return true;
+      }
+    }
     // κίνηση χωρίς αριθμό πριν από την πρώτη με αριθμό: συνήθως κίνηση της πρόζας («Black threatens ...♔c5, so the first
     // move is forced: 1 ♘c7+!» ή όνομα που διαβάστηκε ως κίνηση). Η θέση ορίζεται από την πρώτη κίνηση με
     // αριθμό και αυτή μένει κείμενο· εκτός αν είναι η κίνηση ακριβώς πριν από εκείνη («…♔c5 2 ♔b7», χωρίς πρόζα ανάμεσα)
@@ -1532,7 +1570,28 @@ class Builder {
   playsFromDiagram(ps: BookParagraph[]): boolean {
     if (!this.empty || !this.lazy) return false;
     const { tip, diagram } = new Builder({}, this.bare).runsAfter(ps, this.lazy.placement, this.lazy.turn);
-    return diagram > 0 && diagram >= tip;
+    if (diagram > 0 && diagram >= tip) return true;
+    return !tip && this.lostFirst(ps, this.lazy.placement, this.lazy.turn);
+  }
+
+  /**
+   * Κείμενο από εικόνα: η πρώτη κίνηση από τη θέση του διαγράμματος δεν διαβάστηκε («1.♘f5†!?» ως «1.2ft!?», ο αριθμός
+   * της έμεινε) και το κείμενο συνεχίζει με την απάντηση («1...♔f6!»), που παίζεται μετά από μια νόμιμη κίνηση εκεί
+   */
+  private lostFirst(ps: BookParagraph[], placement: string, turn: 'w' | 'b' | null): boolean {
+    if (!imageText || !turn) return false;
+    for (const p of ps) {
+      if (p.heading || p.diagram) return false;
+      const toks = upcomingTokens(p, this.bare);
+      const k = toks.findIndex((t) => t.k === 'move' && t.num !== null);
+      if (k < 0) continue;
+      const t = toks[k] as Extract<Token, { k: 'move' }>;
+      if (t.black === (turn === 'b')) return false;
+      const lead = toks.slice(0, k).map((x) => (x.k === 'text' ? x.raw : '')).join('');
+      const num = turn === 'w' ? t.num! : t.num! - 1;
+      return num >= 1 && dangling(lead, num) && playsAfterOne(diagramFen(placement, turn), t.san);
+    }
+    return false;
   }
 
   /**
@@ -2593,7 +2652,7 @@ class Builder {
         const nextIdx = toks.findIndex((q, k) => k > i && numbered(q));
         const nextNum = nextIdx >= 0 ? (toks[nextIdx] as Extract<Token, { k: 'move' }>) : [...this.upcoming, ...this.nextParas].map((u) => upcomingTokens(u, this.bare).find(numbered)).find(Boolean);
         const adjacent = nextIdx >= 0 && toks.slice(i + 1, nextIdx).every((q) => q.k === 'text' && /^[\s!?….,–—-]*$/.test(q.raw));
-        settled = this.settle(t, nextNum, adjacent);
+        settled = this.settle(t, nextNum, adjacent, pending);
       }
       if (settled === 'text') {
         stack.length = 0;
@@ -3484,7 +3543,7 @@ const SKIP_RE = /^(chapter guide|show in text mode|show\/hide solution|show\/hid
  */
 const PLAYER_PARTICLE_SRC = String.raw`(?:(?:van|von|de|di|del|la|le)\s+(?:den\s+|der\s+|de\s+)?)?`;
 const PLAYERS_RE = new RegExp(
-  String.raw`^((?:(?:[A-Z]\.\s?){1,2}|[A-Z][\p{L}'.]+\s)?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?|\s-(?=[A-Z])|(?<=\p{Ll})-\s)((?:(?:[A-Z]\.\s?){1,2})?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$`,
+  String.raw`^(N\.\s?N\.|(?:(?:[A-Z]\.\s?){1,2}|[A-Z][\p{L}'.]+\s)?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+(?:\s[A-Z][\p{L}'-]+)?)(?:\s[—–-]\s|\s?[—–]\s?|\s-(?=[A-Z])|(?<=\p{Ll})-\s)(N\.\s?N\.|(?:(?:[A-Z]\.\s?){1,2})?${PLAYER_PARTICLE_SRC}[A-Z][\p{L}'-]+)(?:,?\s+([^\d]*?))?(?:,?\s*((?:1[5-9]|20)\d\d))?\.?$`,
   'u',
 );
 /** Κεφαλίδα αριθμημένου παραδείγματος σε βιβλίο από εικόνα («6.1 Alpha-Beta City 1924», και με σφιχτή παύλα χωρίς κενά) */
