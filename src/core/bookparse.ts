@@ -3002,10 +3002,10 @@ class Builder {
    * τη θέση του διαγράμματος, και πόσες σε αυτή την παρτίδα, από όπου χωρά η πρώτη αριθμημένη. Όσες δεν συνεχίζουν τη
    * γραμμή (οι εναλλακτικές «1.♔b2= 1.♔c2=» μετά από το «1.♔b4!?») ή δεν παίζονται παραλείπονται, χωρίς να τη σταματούν.
    */
-  playsAhead(p: BookParagraph, placement: string, turn: 'w' | 'b' | null): { game: number; diagram: number } {
+  playsAhead(p: BookParagraph, placement: string, turn: 'w' | 'b' | null): { game: number; diagram: number; num: number } {
     const all = upcomingTokens(p, this.bare).filter((t): t is Extract<Token, { k: 'move' }> => t.k === 'move');
     const i0 = all.findIndex((t) => t.num !== null);
-    if (i0 < 0) return { game: 0, diagram: 0 };
+    if (i0 < 0) return { game: 0, diagram: 0, num: 0 };
     const toks = all.slice(i0, i0 + 24);
     const abs = (t: Extract<Token, { k: 'move' }>) => (t.num === null ? null : (t.num - 1) * 2 + (t.black ? 2 : 1));
     const line = (fen: string, ply: number | null): number => {
@@ -3043,7 +3043,7 @@ class Builder {
       else if (n.ply < want) for (const c of n.children) walk(c);
     };
     walk(this.game.root);
-    return { game, diagram: line(diagramFen(placement, turn ?? (toks[0].black ? 'b' : 'w')), null) };
+    return { game, diagram: line(diagramFen(placement, turn ?? (toks[0].black ? 'b' : 'w')), null), num: toks[0].num! };
   }
 
   /** «Position after: 13.0-0»: η θέση του διαγράμματος· η ανάγνωση συνεχίζει από εκεί. */
@@ -5213,7 +5213,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       !before.isCaption(p)
     ) {
       const r = before.playsAhead(p, board.placement, board.turn);
-      if (r.diagram >= 3 && r.diagram > r.game) {
+      // (χωρίς ετικέτα, όχι κείμενο που ξεκινά μετά την πρώτη κίνηση και παίζεται σε αυτή την παρτίδα: συνεχίζει την ανάλυσή
+      // της, όπως το «9.♖d7 ♔f6 10.♖a7 …» πριν από το διάγραμμα 9-70, που δείχνει θέση πιο κάτω στην ίδια γραμμή· η λύση ενός
+      // νέου παραδείγματος ξεκινά από το «1.», και παίζεται κάποτε κατά τύχη και στην προηγούμενη παρτίδα)
+      if (r.diagram >= 3 && r.diagram > r.game && (r.game < 3 || r.num <= 1 || DIAGRAM_LABEL_RE.test(p.text))) {
         aheadOfBoard.add(p);
         paragraphs[pi] = paragraphs[pi + 1];
         paragraphs[pi + 1] = p;

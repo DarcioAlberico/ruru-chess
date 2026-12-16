@@ -451,6 +451,19 @@ describe('διάγραμμα-εικόνα με θέση από το πακέτο
     expect(moves(g)).toMatch(/^1\.\.\. Kg4 2\. Kh2 Kf3 3\. Kh3 g4\+ 4\. Kh2 Kf2 5\. Kh1 Kg3 6\. Kg1 Kh3 7\. Kh1 g3 8\. Kg1 g2 9\. Kf2 Kh2/);
   });
 
+  it('χωρίς ετικέτα, όχι κείμενο που συνεχίζει την παρτίδα: μένει σε αυτήν και πριν από ένα διάγραμμα όπου παίζεται περισσότερο', () => {
+    const N = '\uE000';
+    const B = '\uE001';
+    // (στην παρτίδα, μετά το 3...d6, παίζονται επτά κινήσεις του κειμένου· στη θέση του διαγράμματος, μετά το 3...a6, και οι οκτώ:
+    // είναι όμως συνέχεια της παρτίδας, όχι το κείμενο του διαγράμματος)
+    const ruy: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R', turn: null, id: 1 } };
+    const text = `4.${B}a4 ${N}f6 5.0-0 ${B}e7 6.${N}c3 b5 7.${B}b3 d6`;
+    const paras2 = [heading('Chapter 1'), para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 d6`, true), para(text, true), ruy, para('Black is solid.'), para('')];
+    const gs = games(parseBook(paras2, { title: 'T', author: '', trusted: () => true, fixed: () => true }).pgn);
+    const g = gs.find((x) => /1\. e4 e5/.test(moves(x))) ?? '';
+    expect(moves(g)).toMatch(/d6 4\. Ba4 Nf6 5\. O-O Be7 6\. Nc3 b5 7\. Bb3/);
+  });
+
   it('κίνηση που χάθηκε πριν από διάγραμμα με λεζάντα: συμπληρώνεται από τη θέση του, με την επόμενη κίνηση μετά τη λεζάντα', () => {
     // «4...Nf6» διαβάστηκε «4...6»· το διάγραμμα δείχνει τη θέση μετά το 4...Nf6 και η λεζάντα το λέει
     const afterNf6: BookParagraph = { ...img, diagram: { ...img.diagram!, placement: 'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R', turn: null } };
