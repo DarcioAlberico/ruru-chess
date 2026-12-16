@@ -496,7 +496,7 @@ describe('server messages (Greek on the server, translated by the window)', () =
     expect(bad).toEqual([]);
   });
 
-  it('every key is still written by the server (its fixed pieces appear in src/server)', () => {
+  it('every key is still written by the server or the core (its fixed pieces appear in src/server or src/core)', () => {
     const files: string[] = [];
     const walk = (d: string) => {
       for (const f of fs.readdirSync(d, { withFileTypes: true })) {
@@ -506,6 +506,7 @@ describe('server messages (Greek on the server, translated by the window)', () =
       }
     };
     walk(path.join(ROOT, 'src', 'server'));
+    walk(path.join(ROOT, 'src', 'core'));
     const all = files.join('\n').replace(/\\(['"`])/g, '$1');
     // pieces between placeholders, and between sentences (a message can be built from strings joined with +)
     const pieces = (k: string) => k.split(/\{\d+\}|(?<=\.) /);
@@ -518,6 +519,7 @@ describe('server messages (Greek on the server, translated by the window)', () =
     await loadLanguage('pt');
     expect(Ls('Άγνωστη διαδρομή')).toBe(pt['Άγνωστη διαδρομή']);
     expect(Ls('Πρώτο σφάλμα: άγνωστο σφάλμα')).toBe(pt['Πρώτο σφάλμα: {0}'].replace('{0}', pt['άγνωστο σφάλμα']));
+    expect(Ls('Άκυρο FEN: «x»')).toBe(pt['Άκυρο FEN: «{0}»'].replace('{0}', 'x'));
     expect(Ls('Not a server message')).toBe('Not a server message');
     const reply = { error: 'Άγνωστη διαδρομή', items: [{ name: 'Λήψεις', white: 'Άγνωστη διαδρομή' }], job: { progress: { message: 'Ευρετήρια βάσης…' } } };
     localizeServer(reply);
