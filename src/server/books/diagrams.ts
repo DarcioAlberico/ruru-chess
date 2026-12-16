@@ -132,7 +132,10 @@ export function annotateDiagrams(diagrams: Item[], items: Item[], used = new Set
         }
       }
     }
-    const marker = near.find((it) => unPua(it.str).trim().length <= 2 && !/\d/.test(it.str) && it.x >= right - cell * 0.8 && it.x <= right + cell * 2.5 && it.y > bottom && it.y < top);
+    // (a mark stands alone: not the first word of a text line in the next column, "In the strictest sense…" or "is",
+    // which on a scanned page beside a picture board sat in this band and set the side to move by its height)
+    const alone = (it: Item) => !near.some((o) => o !== it && Math.abs(o.y - it.y) < cell * 0.4 && o.x >= it.x + it.w - cell * 0.1 && o.x - (it.x + it.w) < cell);
+    const marker = near.find((it) => unPua(it.str).trim().length <= 2 && !/\d/.test(it.str) && it.x >= right - cell * 0.8 && it.x <= right + cell * 2.5 && it.y > bottom && it.y < top && alone(it));
     if (marker) {
       used.add(marker);
       d.diagram!.turn = marker.y > (top + bottom) / 2 ? 'b' : 'w';
