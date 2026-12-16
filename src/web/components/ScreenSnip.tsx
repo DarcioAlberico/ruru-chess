@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Crop, FileInput, Pencil, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { Position, START_FEN } from '../../core/chess.ts';
-import { baseLang } from '../../core/lang.ts';
 import { api, onServerEvent } from '../api.ts';
 import { L, language } from '../i18n.ts';
 import { newTabId, reportError, useApp } from '../store.ts';
@@ -334,8 +333,8 @@ export function ScreenSnipHost() {
       setCapturing(true);
       try {
         const body = append
-          ? { lang: baseLang(language()), waitFirst: true, existingCount: snipsCountRef.current, maxSnips: MAX_SNIPS }
-          : { lang: baseLang(language()), maxSnips: MAX_SNIPS };
+          ? { lang: language(), waitFirst: true, existingCount: snipsCountRef.current, maxSnips: MAX_SNIPS }
+          : { lang: language(), maxSnips: MAX_SNIPS };
         const res = await api.post<ScreenSnipReply>('/api/window/screen-snip', body);
         if (res.cancelled) return;
         if (res.error) {

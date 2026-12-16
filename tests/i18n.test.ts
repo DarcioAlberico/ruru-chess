@@ -285,6 +285,18 @@ describe('pt.json (Brazilian Portuguese, full dictionary)', () => {
     expect(changed).toEqual([]);
   });
 
+  it('the Electron screen snip overlay has pt texts for every English one', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'electron', 'main.cjs'), 'utf8');
+    const start = src.indexOf('const SNIP_TEXT = {');
+    const block = src.slice(start + 'const SNIP_TEXT = '.length, src.indexOf('\n};\n', start) + 2);
+    const texts = new Function(`return ${block}`)() as Record<string, Record<string, unknown>>;
+    expect(Object.keys(texts.pt).sort()).toEqual(Object.keys(texts.en).sort());
+    expect(Object.keys(texts.el).sort()).toEqual(Object.keys(texts.en).sort());
+    const pt = texts.pt as Record<string, string | ((n: number, max: number) => string)>;
+    expect((pt.step as (n: number, max: number) => string)(2, 8)).toBe('Recorte 2/8');
+    for (const v of Object.values(pt)) if (typeof v === 'string') expect(v).not.toMatch(/[–—]/);
+  });
+
   it('legal texts in pt keep the English structure', () => {
     const blocks = (s: string) => s.replace(/\r\n/g, '\n').trim().split(/\n{2,}/);
     for (const [file, own] of [['TERMS.md', 'terms.pt.md'], ['PRIVACY.md', 'privacy.pt.md']]) {
