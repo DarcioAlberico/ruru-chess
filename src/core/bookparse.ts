@@ -5025,7 +5025,16 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     if (placement) {
       // (η αρχή της παρτίδας είναι η ρίζα του πρώτου της κομματιού: κάθε άλλο κομμάτι ξεκινά από το διάγραμμά του)
       const at = (n: GameNode) => n.fen.split(' ')[0];
-      const could = (n: GameNode) => canFollow(at(n), placement) || (canFollow(at(origin.game.root), placement) && canFollow(placement, at(n)));
+      // (όχι μετά από ματ ή πατ: η παρτίδα τελείωσε εκεί, και το επόμενο διάγραμμα, «Diagram 21-3» μετά το «3.e8♘#» του
+      // Richter – N.N., είναι άλλο παράδειγμα)
+      const over = (n: GameNode) => {
+        try {
+          return Position.fromFen(n.fen).legalMoves().length === 0;
+        } catch {
+          return false;
+        }
+      };
+      const could = (n: GameNode) => (canFollow(at(n), placement) && !over(n)) || (canFollow(at(origin.game.root), placement) && canFollow(placement, at(n)));
       if (![b.mainTip, b.cursor].some(could)) {
         start(chapterName(), plainBlack);
         return;
