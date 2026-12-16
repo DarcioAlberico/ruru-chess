@@ -1221,6 +1221,9 @@ describe('μάθηση συμβόλων εικόνας, αναμονές βαρ�
     // (και λέξη με κεφαλαίο, «If4.♗a4»)
     const cap1 = parseBook([heading('Chapter 1'), para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 If4.${B}xc6 dxc6 White wins a pawn? 4.${B}a4 ${N}f6`, true)], { title: 'T', author: '' });
     expect(moves(games(cap1.pgn)[0])).toMatch(/4\. Bxc6\b/);
+    // (και μετά από εισαγωγικά που κλείνουν, «the “obvious"4.♗xc6?»)
+    const q = parseBook([heading('Chapter 1'), para(`1.e4 e5 2.${N}f3 ${N}c6 3.${B}b5 a6 The “obvious"4.${B}xc6? dxc6 is equal. 4.${B}a4 ${N}f6`, true)], { title: 'T', author: '' });
+    expect(moves(games(q.pgn)[0])).toMatch(/4\. Bxc6\b/);
     // (όχι η αιχμαλωσία πιονιού «exf4.»: είναι κίνηση)
     const cap = parseBook([heading('Chapter 1'), para(`1.e4 e5 2.f4 exf4 3.${N}f3 g5`, true)], { title: 'T', author: '' });
     expect(moves(games(cap.pgn)[0])).toMatch(/2\. f4 exf4 3\. Nf3 g5/);
