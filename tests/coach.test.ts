@@ -112,6 +112,17 @@ describe('coach: στρατηγική', () => {
     });
     expect(r.el).toBe('Άνοιγμα: C50 Italian Game. Αναπτύσσει τον αξιωματικό στο c4.');
     expect(r.en).toBe('Opening: C50 Italian Game. Develops the bishop to c4.');
+    // the Portuguese name the UI passes along ("pt"), else the English one
+    expect(r.pt).toBe('Abertura: C50 Italian Game. Desenvolve o bispo para c4.');
+    const named = c('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3', 'f1c4', {
+      cls: 'book',
+      phase: 'opening',
+      ply: 5,
+      lastBook: true,
+      opening: { eco: 'C50', name: 'Italian Game', pgn: '', pt: 'Abertura Italiana' },
+    });
+    expect(named.pt).toBe('Abertura: C50 Abertura Italiana. Desenvolve o bispo para c4.');
+    expect(named.en).toBe(r.en);
     // the header already says "Theory": only what the move does
     expect(c(START_FEN, 'e2e4', { cls: 'book', phase: 'opening', ply: 1 }).en).toBe('Takes the centre with the pawn on e4.');
     // firstOutOfBook does not claim "Leaves the book" / "Βγαίνει από τη θεωρία"

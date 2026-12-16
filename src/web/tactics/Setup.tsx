@@ -1,7 +1,7 @@
 /** "Themes and difficulty": popover panel with difficulty, color, source (Lichess or collection), themes (in Greek, by category), and opening. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { L, fmtNum, language } from '../i18n.ts';
+import { L, Lo, fmtNum, language } from '../i18n.ts';
 import { reportError } from '../store.ts';
 import { normalize } from '../search.ts';
 import { Segmented } from '../components/ui/Segmented.tsx';
@@ -171,7 +171,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
             <span className="label">{L('Άνοιγμα', 'Opening')}</span>
             {filters.opening ? (
               <span className="chip">
-                {filters.opening}
+                {Lo(filters.opening.replace(/_/g, ' '))}
                 <button type="button" className="chip-x" aria-label={L('Αφαίρεση ανοίγματος', 'Remove opening')} onClick={() => set({ opening: '' })}>
                   <X className="ic ic-sm" aria-hidden />
                 </button>
@@ -196,7 +196,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
                           setOq('');
                         }}
                       >
-                        <span className="ellipsis">{o.family.replace(/_/g, ' ')}</span>
+                        <span className="ellipsis">{Lo(o.family.replace(/_/g, ' '))}</span>
                         <span className="faint tnum">{fmtNum(o.count)}</span>
                       </button>
                     ))}

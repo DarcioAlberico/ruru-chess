@@ -27,7 +27,7 @@ import { writeGame } from '../../core/pgn.ts';
 import { rememberStudy, type StudyRecord } from '../study.ts';
 import { MENU_NAGS, NAG_GROUPS, NAG_NAMES, isNagTextPrefix, nagGroup, nagSymbol, qualityNag, sameNag, textToNag } from '../../core/nag.ts';
 import { api, type PvLine } from '../api.ts';
-import { L, Lt } from '../i18n.ts';
+import { L, Lo, Lt } from '../i18n.ts';
 import { controllerFor, dropController, GameController, useController, useMoveSounds } from '../gameModel.ts';
 import { newTabId, reportError, useApp, type Tab } from '../store.ts';
 import { Board } from '../components/Board.tsx';
@@ -1985,7 +1985,7 @@ export function BoardWindow({
                   {meta && <span>{meta}</span>}
                   {opening && (
                     <span className="opening-line">
-                      <b>{opening.eco}</b> {opening.name}
+                      <b>{opening.eco}</b> {Lo(opening.name)}
                     </span>
                   )}
                 </div>
@@ -2154,14 +2154,14 @@ export function BoardWindow({
       {dialog?.kind === 'report' && (
         <OpeningReportDialog
           fen={fen}
-          opening={opening ? `${opening.eco} ${opening.name}` : ''}
+          opening={opening ? `${opening.eco} ${Lo(opening.name)}` : ''}
           defaultDb={refDb}
           onClose={() => setDialog(null)}
           onOpenGame={(dbId, gameId, viewKey) => openTab({ id: newTabId('game'), kind: 'game', title: '…', source: { dbId, gameId, viewKey } })}
         />
       )}
       {dialog?.kind === 'novelty' && <NoveltyDialog ctrl={ctrl} source={source} defaultDb={refDb} onClose={() => setDialog(null)} />}
-      {dialog?.kind === 'repertoire' && <RepertoireAddDialog ctrl={ctrl} node={node} opening={opening ? `${opening.eco} ${opening.name}` : ''} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'repertoire' && <RepertoireAddDialog ctrl={ctrl} node={node} opening={opening ? `${opening.eco} ${Lo(opening.name)}` : ''} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'play' && (
         <PlayDialog
           onClose={() => setDialog(null)}

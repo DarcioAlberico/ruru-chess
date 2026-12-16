@@ -141,6 +141,38 @@ export function localizeServer<T>(data: T): T {
   return data;
 }
 
+// Opening names (ECO, written in English): Portuguese has a table of their pieces, the family and each
+// variation ("Sicilian Defense: Najdorf Variation" -> "Defesa Siciliana: Variante Najdorf"); a piece the table
+// does not know stays in English.
+
+let openingsPt: Record<string, string> | null = null;
+
+async function loadOpeningTexts(): Promise<void> {
+  openingsPt ??= (await import('./locales/openings/pt.json')).default as Record<string, string>;
+}
+
+/** One piece of a name; puzzle tags drop the apostrophe ("Kings Pawn Game"), so that spelling is tried too. */
+function openingPiece(p: string): string {
+  const t = openingsPt!;
+  if (t[p]) return t[p];
+  const ap = p.replace(/\b([A-Z][a-z]+)s (?=[A-Z])/g, "$1's ");
+  return t[ap] ?? p;
+}
+
+/** An opening name in Portuguese, or null while the table is not loaded. */
+export function openingPt(name: string): string | null {
+  if (!openingsPt || !name) return openingsPt ? name : null;
+  return name
+    .split(/(: |, )/)
+    .map((p, i) => (i % 2 ? p : openingPiece(p)))
+    .join('');
+}
+
+/** An opening name in the current language (the English name for languages without a table). */
+export function Lo(name: string): string {
+  return lang === 'pt' ? (openingPt(name) ?? name) : name;
+}
+
 export function setLocaleDict(l: AppLang, dict: Record<string, string>): void {
   const next = normalizeLang(l);
   cache.set(next, dict);
@@ -159,6 +191,7 @@ export async function loadLanguage(l: AppLang): Promise<void> {
   const next = normalizeLang(l);
   const seq = ++reqSeq;
   const server = await loadServerTexts(next);
+  if (next === 'pt') await loadOpeningTexts();
   if (seq !== reqSeq) return;
   useServerDict(server);
   if (next === 'en' || next === 'el') {

@@ -12,7 +12,7 @@ import {
 } from '../src/core/lang.ts';
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
-import { L, Ls, decimalSep, fmtNum, language, loadLanguage, localizeServer, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { L, Lo, Ls, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -537,5 +537,43 @@ describe('server messages (Greek on the server, translated by the window)', () =
     expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
     await loadLanguage('en');
     expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
+  });
+});
+
+describe('opening names in Portuguese (locales/openings/pt.json)', () => {
+  const table = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'openings', 'pt.json'), 'utf8')) as Record<string, string>;
+  const names = fs
+    .readFileSync(path.join(ROOT, 'src', 'data', 'openings.tsv'), 'utf8')
+    .split(/\r?\n/)
+    .slice(1)
+    .map((l) => l.split('\t')[1])
+    .filter(Boolean);
+  const pieces = new Set(names.flatMap((n) => n.split(/: |, /)));
+
+  afterEach(async () => {
+    await loadLanguage('en');
+  });
+
+  it('every key is a piece of a name in openings.tsv', () => {
+    expect(Object.keys(table).filter((k) => !pieces.has(k))).toEqual([]);
+  });
+
+  it('no English word is left in the Portuguese', () => {
+    const EN = /\b(Variation|Defense|Gambit|Attack|Opening|Game|System|Line|Accepted|Declined|Deferred|Knights?|Pawns?|Queen|King|Exchange|Advance|Classical|Modern|Closed|Main|with|and|the)\b/;
+    expect(Object.entries(table).filter(([, v]) => EN.test(v))).toEqual([]);
+  });
+
+  it('Lo() translates in Portuguese only, piece by piece, puzzle spellings too', async () => {
+    await loadLanguage('pt');
+    expect(Lo('Sicilian Defense: Najdorf Variation')).toBe('Defesa Siciliana: Variante Najdorf');
+    expect(Lo("Queen's Gambit Declined: Semi-Slav, Main Line")).toBe('Gambito da Dama Recusado: Semi-Eslava, Linha Principal');
+    expect(Lo('French Defense: Winawer Variation, Poisoned Pawn Variation')).toBe('Defesa Francesa: Variante Winawer, Variante do Peão Envenenado');
+    expect(Lo('Kings Pawn Game')).toBe('Abertura do Peão do Rei');
+    expect(Lo('Unknown Opening Name')).toBe('Unknown Opening Name');
+    // every name of the book comes out without its English head words
+    const left = names.map((n) => openingPt(n)!).filter((n) => /\b(Variation|Defense|Gambit|Opening)\b/.test(n));
+    expect(left).toEqual([]);
+    await loadLanguage('fr');
+    expect(Lo('Sicilian Defense')).toBe('Sicilian Defense');
   });
 });

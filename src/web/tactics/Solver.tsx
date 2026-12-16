@@ -4,7 +4,7 @@ import { Cpu, Eye, EyeOff, Flag, FlipVertical2, Lightbulb, Lock, SkipForward, Un
 import { parseSquare } from '../../core/chess.ts';
 import type { GameNode, Shape } from '../../core/game.ts';
 import { parseGames } from '../../core/pgn.ts';
-import { L, fmtNum } from '../i18n.ts';
+import { L, Lo, fmtNum } from '../i18n.ts';
 import { newTabId, reportError, useApp } from '../store.ts';
 import { writeGame } from '../../core/pgn.ts';
 import { Board } from '../components/Board.tsx';
@@ -615,7 +615,7 @@ export function SolverView({ feed, mode, angle, active, commandsRef, side, empty
                       {p.opening && (
                         <div className="tx-kv ellipsis">
                           <span className="faint">{L('Άνοιγμα', 'Opening')}</span>
-                          <span className="ellipsis">{p.opening.family}</span>
+                          <span className="ellipsis">{Lo(p.opening.family.replace(/_/g, ' '))}</span>
                         </div>
                       )}
                       <ThemeChips themes={p.themes} />

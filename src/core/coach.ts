@@ -1417,7 +1417,8 @@ export function coachMove(inp: CoachInput, mem: CoachMemory = coachMemory()): Co
   // theory: the opening name on the last ECO book move and what the move does (the header already says "Theory")
   if (inp.cls === 'book') {
     const name = inp.opening ? `${inp.opening.eco} ${inp.opening.name.replace(/:\s*/g, ', ')}` : '';
-    const head: Fact | null = inp.lastBook && name ? { key: 'book', el: `Άνοιγμα: ${name}.`, en: `Opening: ${name}.`, pt: `Abertura: ${name}.` } : null;
+    const namePt = inp.opening ? `${inp.opening.eco} ${(inp.opening.pt ?? inp.opening.name).replace(/:\s*/g, ', ')}` : '';
+    const head: Fact | null = inp.lastBook && name ? { key: 'book', el: `Άνοιγμα: ${name}.`, en: `Opening: ${name}.`, pt: `Abertura: ${namePt}.` } : null;
     return done(head, fresh(moveFacts(m, 'played', o, vary)));
   }
 

@@ -9,7 +9,7 @@ import { coachSegments } from '../../core/coach.ts';
 import type { GameNode } from '../../core/game.ts';
 import { ANALYSIS_PRESETS, DEEP_CHECKS, NAG_TEXT, analysisWorkers, bookPlies, parallelEngine, reviewGame, type AnalysisPreset, type GameReview, type MoveClass, type MoveReview, type Phase, type SideReview, type Sides } from '../../core/review.ts';
 import { api, onServerEvent } from '../api.ts';
-import { L, Lt } from '../i18n.ts';
+import { L, Lt, openingPt } from '../i18n.ts';
 import { useApp } from '../store.ts';
 import type { GameController } from '../gameModel.ts';
 import { addBestLine, annotateGame, clearGameAnalysis, hasGameAnalysis, type GameEval } from '../annotate.ts';
@@ -105,7 +105,7 @@ export function useFullAnalysis(ctrl: GameController, onDone: (r: ReviewResult) 
           else {
             const h = ctrl.game.headers;
             const { opts, startFen, moves, book } = job;
-            const review = reviewGame({ startFen, moves, evals: full.evals, sides: opts.sides, bookPlies: book.plies, opening: book.opening, names: { white: h.White, black: h.Black }, result: h.Result });
+            const review = reviewGame({ startFen, moves, evals: full.evals, sides: opts.sides, bookPlies: book.plies, opening: book.opening && { ...book.opening, pt: openingPt(book.opening.name) ?? undefined }, names: { white: h.White, black: h.Black }, result: h.Result });
             if (opts.evals || opts.symbols || opts.variations) {
               annotateGame(ctrl, full.evals, review, { evals: opts.evals, symbols: opts.symbols, variations: opts.variations });
             }

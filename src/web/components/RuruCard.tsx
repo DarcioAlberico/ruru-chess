@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import type { GameReview, MoveClass } from '../../core/review.ts';
-import { L, Lt } from '../i18n.ts';
+import { L, Lo, Lt } from '../i18n.ts';
 import { reportError, useApp } from '../store.ts';
 
 const SYMBOLS: Array<{ cls: MoveClass; sym: string; q: string; el: string; en: string }> = [
@@ -46,7 +46,7 @@ export function RuruCard({ review, names, onClose, onDetails }: { review: GameRe
           <b>{L('Η Ruru λέει', 'Ruru says')}</b>
           {review.opening && (
             <span className="rc-sub">
-              {review.opening.eco} {review.opening.name}
+              {review.opening.eco} {Lo(review.opening.name)}
             </span>
           )}
         </div>
