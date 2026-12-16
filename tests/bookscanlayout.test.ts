@@ -1114,3 +1114,20 @@ describe('πίνακας βαθμολογίας στο τέλος του κεφ�
     expect(heads).toEqual(['Rook endings']);
   });
 });
+
+describe('επικεφαλίδα που ο αναγνώστης εικόνας μέτρησε στο μέγεθος του κειμένου', () => {
+  const body = (page: number) => Array.from({ length: 24 }, (_, k) => row(page, 700 - k * 12, 'Pawn endings are an ideal training ground'.split(' ').map((w, j) => seg(w, 50 + j * 45))));
+  const title = (y: number, words: Array<[string, number]>, font = 'ocr-h') => row(1, y, words.map(([w, x]) => ({ text: w, font, x, end: x + w.length * 12.5 })));
+
+  it('γράμματα πάνω από διπλά πλατιά, έντονα, μόνο γράμματα: επικεφαλίδα («Pawn endings»)', () => {
+    const paras = toParagraphs([title(740, [['Pawn', 220], ['endings', 280]]), ...body(1)] as never, {});
+    expect(paras.filter((p) => p.heading).map((p) => p.text)).toEqual(['Pawn endings']);
+  });
+
+  it('όχι με ένα κουτί για όλη τη γραμμή (μαύρη ταινία), ούτε με κανονικό βάρος', () => {
+    const bar = row(1, 740, [{ text: 'Pawn', font: 'ocr-h', x: 220, end: 400 }, { text: 'endings', font: 'ocr-h', x: 220, end: 400 }]);
+    expect(toParagraphs([bar, ...body(1)] as never, {}).some((p) => p.heading)).toBe(false);
+    expect(toParagraphs([title(740, [['Pawn', 220], ['endings', 280]], 'ocr'), ...body(1)] as never, {}).some((p) => p.heading)).toBe(false);
+  });
+});
+

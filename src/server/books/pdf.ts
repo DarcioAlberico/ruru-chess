@@ -2459,6 +2459,20 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
   let lastNum: { page: number; x: number; end: number; num: string; white: boolean } | null = null;
   // image-based page: uppercase title in bold or heavy text at body size ("QUICK REPERTOIRE",
   // "COMPLETE GAMES": font size alone does not distinguish it)
+  // heading whose size the image reader measured as the body's ("Pawn endings" beside "CHAPTER 3", 9.5 pt like the text
+  // below it): its letters are over twice as wide as the text's (bold, at heading weight, a few words of letters only). Width per letter of each word box, as a fraction of the
+  // line's size; only words with boxes of their own (one box for a whole line of words, on a black bar, measures nothing)
+  const perLetter = (l: Line): number | null => {
+    const ws = l.segs.filter((sg) => /\p{L}{2,}/u.test(sg.text));
+    if (!ws.length || ws.some((sg, k) => k && sg.x < ws[k - 1].end - 1)) return null;
+    const n = ws.reduce((m, sg) => m + sg.text.length, 0);
+    return n >= 5 && l.size > 0 ? ws.reduce((m, sg) => m + sg.end - sg.x, 0) / n / l.size : null;
+  };
+  const letterW = (() => {
+    const ws = lines.filter((l) => scannedLine(l) && !l.diagram && l.segs.length >= 6).map(perLetter).filter((w): w is number => w !== null).sort((p, q) => p - q);
+    return ws.length >= 20 ? ws[ws.length >> 1] : null;
+  })();
+  const wideLine = (l: Line) => letterW !== null && !l.diagram && l.segs.length <= 4 && l.segs.every((sg) => sg.font === 'ocr-h' && /^\p{L}[\p{L}'’-]*$/u.test(sg.text)) && l.size <= base * 1.02 && (perLetter(l) ?? 0) >= 2.2 * letterW;
   const capsLine = (l: Line) => ppBold && !l.diagram && l.segs.every((s) => /^ocr-[bh]$/.test(s.font)) && /^[\p{Lu}\d\s.,:'’&–-]{4,40}$/u.test(textOf(l)) && /\p{Lu}{4}/u.test(textOf(l));
   // section title at the top of an image page ("1.e4 c5 2.♘f3 e6 3.d4 cd4" / "4.♘d4 ♘c6 5.♘b5 d6
   // 6.♗f4 e5" / "QUICK REPERTOIRE", top right): the part's moves with the uppercase title below. Column
@@ -2567,7 +2581,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
           : 'single'
         : false;
     const headScale = l.segs.every((s) => s.font === 'ocr') || midMove === 'single' ? 1.35 : 1.12;
-    const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
+    const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || wideLine(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
     // line with image symbols only ("⩲" wrapped to the next line after "15.♕xa7"): paragraph continuation
     const symbolsOnly = l.segs.every((s) => s.font === SYMBOL_FONT || !s.text.trim()) && cur !== null && !cur.diagram && !cur.heading;
     const caption = !symbolsOnly && (l.segs.every((s) => role(s.font, s.text) === 'caption' || roles[s.font] === 'piece') || /^(position after|(analysis )?diagram)\b/i.test(t));
