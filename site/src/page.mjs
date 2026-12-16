@@ -681,7 +681,7 @@ function renderLegal(lang, t, c, md, title, slug) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} — Ruru Chess</title>
+<title>${title} | Ruru Chess</title>
 <meta name="description" content="${escAttr(`${title} for Ruru Chess (${c.site ?? 'ruruchess.com'}).`)}">
 <meta name="robots" content="noindex, follow">
 <meta name="color-scheme" content="light dark">

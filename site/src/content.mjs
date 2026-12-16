@@ -5,7 +5,7 @@ export default {
   en: {
     locale: 'en_US',
     altLocale: 'el_GR',
-    title: 'Ruru Chess — Free Chess Database, Analysis & Live Study App',
+    title: 'Ruru Chess | Free Chess Database, Analysis and Live Study App',
     description:
       'Free, open-source chess workspace in 10 languages for Windows, macOS & Linux. Open & edit local chess databases (.pgn, .cbh, .cbv, .si4, .si5) and Lichess studies, analyze live with multi-camera & voice, study & convert PDF/EPUB books + scan screens, review games offline with Ruru Coach, and find OTB tournaments.',
     ogAlt: 'Ruru Chess desktop interface showing Stockfish multi-line game analysis on a chess board',
@@ -36,7 +36,7 @@ export default {
     hero: {
       kicker: 'v{version} · Windows, macOS & Linux · Free & Open Source',
       title: 'Your complete chess workspace,<br>free for everyone.',
-      lead: 'A <strong>clean, modern chess workspace</strong> in 10 languages for Windows, macOS, and Linux, 100% free and open source. Open, save, and search local <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code>, <code>.si4</code> &amp; <code>.si5</code> databases or Lichess studies with Stockfish, analyze live with multi-camera &amp; voice, study &amp; convert PDF and EPUB chess books or scan boards from screen, review games offline with Ruru Coach, train openings, and find OTB tournaments. No subscriptions, no ads, and your files stay on your computer.',
+      lead: 'A <strong>clean, modern chess workspace</strong> in 10 languages for Windows, macOS, and Linux, 100% free and open source. Open, save, and search local .pgn, .cbh, .cbv, .si4, and .si5 databases or Lichess studies with Stockfish, analyze live with multi-camera and voice, study and convert PDF and EPUB chess books or scan boards from screen, review games offline with Ruru Coach, train openings, and find OTB tournaments. No subscriptions, no ads, and your files stay on your computer.',
       cta: 'Download for Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Portable ZIP',
@@ -55,7 +55,7 @@ export default {
         {
           id: 'analysis',
           label: 'Analysis',
-          caption: 'Multi-line Stockfish 19 analysis on Kasparov–Topalov (1999) with board arrows, evaluation bar, and figurine notation.',
+          caption: 'Multi-line Stockfish 19 analysis on Kasparov vs Topalov (1999) with board arrows, evaluation bar, and figurine notation.',
           alt: 'Ruru Chess analyzing Kasparov vs Topalov 1999 with Stockfish 19, board arrows, and three engine lines',
         },
         {
@@ -88,7 +88,7 @@ export default {
       ['Clean UI · Save & edit locally', 'Create databases, annotate with symbols, arrows & comments, and save or edit your games anytime on your PC.'],
       ['Opening Reference & Stockfish', 'Instant move stats & master games from any reference database you add, plus multi-line Stockfish, Lc0 & Maia.'],
       ['Your formats + Lichess Studies', 'Opens .pgn, .cbh, .cbv, .si4 & .si5 (even inside .7z or .zip) plus 1-click Lichess Study import and built-in YouTube, Twitch & Kick video.'],
-      ['100% Free & Open Source', 'GPL / AGPL, offline-first, no subscriptions, no ads, no telemetry — with free live shared study & teams.'],
+      ['100% Free & Open Source', 'GPL / AGPL, offline-first, no subscriptions, no ads, no telemetry, with free live shared study and teams.'],
     ],
     ch1: {
       num: '01',
@@ -124,7 +124,7 @@ export default {
           id: 'reference',
           label: 'Opening reference',
           heading: 'Explore opening theory from any database',
-          text: 'Point Ruru to any reference database—such as Lumbra’s Gigabase (free for non-commercial use from its own site). Every position shows move frequency, win/draw/loss scores, performance rating, and the latest top games.',
+          text: 'Point Ruru to any reference database, such as Lumbra’s Gigabase (free for non-commercial use from its own site). Every position shows move frequency, win/draw/loss scores, performance rating, and the latest top games.',
           points: [
             'Win, draw, loss percentages and Elo performance per move',
             'Most recent high-level games reaching the exact position',
@@ -150,7 +150,7 @@ export default {
       num: '02',
       eyebrow: 'Signature Feature',
       title: 'Turn PDF chess books into playable databases.',
-      lead: 'Stop flipping back and forth between a PDF and a board. Open a chess book you own and Ruru reads the notation, variations, diagrams, and author notes straight onto an interactive board—completely offline on your computer.',
+      lead: 'Stop flipping back and forth between a PDF and a board. Open a chess book you own and Ruru reads the notation, variations, diagrams, and author notes straight onto an interactive board, completely offline on your computer.',
       points: [
         'Study PDF and DRM-free EPUB books right next to the board: one click on a diagram sets up its position, and whole pages or snipped text come straight to the board',
         'Global Desktop Screen Snip captures boards (FEN) or multi-page move lists (up to 8 pages via floating bar) from YouTube, Kindle, PDF, Lichess or Chess.com',
@@ -166,7 +166,7 @@ export default {
       num: '03',
       eyebrow: 'Prepare, Share & Watch',
       title: 'Prepare for opponents. Study live with friends.',
-      lead: 'Ruru Chess connects local database power with practical online study tools—without forcing anyone into paid clouds or mandatory accounts.',
+      lead: 'Ruru Chess connects local database power with practical online study tools, without forcing anyone into paid clouds or mandatory accounts.',
       cards: [
         {
           tag: 'Live Collaboration',
@@ -206,7 +206,7 @@ export default {
         },
         {
           tag: 'Watch Live & Play',
-          title: 'Follow live tournaments — and analyze them together',
+          title: 'Follow live tournaments and analyze them together',
           text: 'Follow major live chess broadcasts from around the world with real clocks and mini-boards, or challenge a friend by link with clock and increment. Open any live game for local Stockfish analysis, save it to your database, or turn any broadcast board into a Shared analysis room in one click.',
           points: [
             'Live tournament broadcasts with clocks, player search and local Stockfish',
@@ -221,7 +221,7 @@ export default {
     ch4: {
       num: '04',
       eyebrow: 'Daily Improvement',
-      title: 'Classic strategy, endgames, bots — plus millions of puzzles.',
+      title: 'Classic strategy, endgames, bots, and millions of puzzles.',
       lead: 'Train positional judgment, endgames, calculation, and offline tactics (millions of puzzles with FSRS spaced repetition & cycles) in the same app where you keep your games.',
       tabs: [
         {
@@ -318,7 +318,7 @@ export default {
         'Open <b>Ruru-Chess-Setup.exe</b> from your Downloads folder.',
         'If you downloaded it from <b>ruruchess.com</b> or our <b>GitHub</b> page and Windows shows <b>“Windows protected your PC”</b> (normal for new open-source apps without a digital signature yet), click <b>More info → Run anyway</b>.',
       ],
-      modalNote: 'Ruru Chess is open source — inspect the code on GitHub, or verify the file with SHA-256{vtLink}.',
+      modalNote: 'Ruru Chess is open source. Inspect the code on GitHub, or verify the file with SHA-256{vtLink}.',
       modalCheck: 'View SHA-256 checksums',
       modalClose: 'Done',
       macModalTitle: 'Your macOS download has started',
@@ -326,7 +326,7 @@ export default {
       macModalSteps: [
         'Open the downloaded <b>.dmg</b> file and drag <b>Ruru Chess</b> into your <b>Applications</b> folder.',
         'Because Ruru Chess is a free open-source app without paid Apple notarization yet, macOS Gatekeeper may say it <b>“is damaged”</b> or cannot be opened on first launch.',
-        'Open <b>Terminal</b> and run this one-line command once (no <code>sudo</code> or password needed, it only removes macOS’s quarantine flag), then open Ruru Chess normally:',
+        'Open <b>Terminal</b> and run this one-line command once (no sudo or password needed, it only removes macOS’s quarantine flag), then open Ruru Chess normally:',
       ],
       macModalCmd: 'xattr -cr "/Applications/Ruru Chess.app"',
       macModalCopy: 'Copy',
@@ -347,7 +347,7 @@ export default {
         ],
         [
           'Does it open ChessBase (.cbh / .cbv) and Scid databases?',
-          'Yes. Ruru opens .cbh databases (including comments, variations, symbols and arrows), .cbv archives, Scid .si4 databases, and standard PGN files. Your original files are never modified—Ruru works on its own copy. Password-protected .cbz archives are not supported yet.',
+          'Yes. Ruru opens .cbh databases (including comments, variations, symbols and arrows), .cbv archives, Scid .si4 and .si5 databases, and standard PGN files. Your original files are never modified; Ruru works on its own copy. Password-protected .cbz archives are not supported yet.',
         ],
         [
           'Is a game database included?',
@@ -359,7 +359,7 @@ export default {
         ],
         [
           'How do Shared Analysis and Friends work?',
-          'You can start a live game or shared analysis session and share a link on <b>play.ruruchess.com</b>—your friend can join straight in their browser with no account. Voice and camera use end-to-end encrypted WebRTC. An optional Friends account (16+) lets you keep a friends list, create teams, chat, and exchange PGN files.',
+          'You can start a live game or shared analysis session and share a link on <b>play.ruruchess.com</b>, and your friend can join straight in their browser with no account. Voice and camera use end-to-end encrypted WebRTC. An optional Friends account (16+) lets you keep a friends list, create teams, chat, and exchange PGN files.',
         ],
         [
           'Where do the tactics puzzles come from?',
@@ -375,7 +375,7 @@ export default {
         ],
         [
           'Is there a Mac or Linux version?',
-          'Yes! From v4.0.0 on, Ruru Chess provides native macOS <code>.dmg</code> packages (Apple Silicon &amp; Intel) and Linux <code>.AppImage</code> and <code>.deb</code> packages. On macOS (not yet Apple-notarized), if Gatekeeper warns when opening, run once in Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. More in the <a href="chessbase-alternative-mac-linux/">Mac and Linux guide</a>.',
+          'Yes. From v4.0.0 on, Ruru Chess provides native macOS .dmg packages (Apple Silicon and Intel) and Linux .AppImage and .deb packages. On macOS (not yet Apple-notarized), if Gatekeeper warns when opening, run once in Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. More in the <a href="chessbase-alternative-mac-linux/">Mac and Linux guide</a>.',
         ],
         [
           'How do I uninstall it, or report a bug?',
@@ -411,7 +411,7 @@ export default {
   el: {
     locale: 'el_GR',
     altLocale: 'en_US',
-    title: 'Ruru Chess — Δωρεάν Πρόγραμμα Σκακιού, Βάσεις & Κοινή Μελέτη',
+    title: 'Ruru Chess | Δωρεάν Πρόγραμμα Σκακιού, Βάσεις και Κοινή Μελέτη',
     description:
       'Δωρεάν, ανοιχτού κώδικα πρόγραμμα σκακιού σε 10 γλώσσες για Windows, macOS & Linux. Τοπικές βάσεις (.pgn, .cbh, .cbv, .si4, .si5) και Μελέτες Lichess, ζωντανή κοινή ανάλυση με πολλές κάμερες, μελέτη & μετατροπή βιβλίων PDF/EPUB με σάρωση οθόνης, πλήρης ανάλυση με Ruru Coach, εκπαίδευση ανοιγμάτων και OTB τουρνουά.',
     ogAlt: 'Το Ruru Chess σε ανάλυση παρτίδας με Stockfish, σκακιέρα με βέλη και σημειογραφία',
@@ -442,7 +442,7 @@ export default {
     hero: {
       kicker: 'v{version} · Windows, macOS & Linux · Δωρεάν & Ανοιχτός Κώδικας',
       title: 'Όλα για το σκάκι σου,<br>δωρεάν για όλους.',
-      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> σε 10 γλώσσες για Windows, macOS και Linux, 100% δωρεάν και ανοιχτού κώδικα. Άνοιξε και διαχειρίσου τοπικές βάσεις <code>.pgn</code>, <code>.cbh</code>, <code>.cbv</code>, <code>.si4</code> &amp; <code>.si5</code> ή Μελέτες Lichess με Stockfish, μελέτησε ζωντανά με πολλές κάμερες και φωνή, διάβασε &amp; μετέτρεψε βιβλία PDF/EPUB ή σάρωσε σκακιέρες από την οθόνη, ανέλυσε παρτίδες offline με τον Ruru Coach, εξασκήσου στα ανοίγματα και βρες OTB τουρνουά. Χωρίς συνδρομές και διαφημίσεις.',
+      lead: 'Ένα <strong>καθαρό, μοντέρνο πρόγραμμα σκακιού</strong> σε 10 γλώσσες για Windows, macOS και Linux, 100% δωρεάν και ανοιχτού κώδικα. Άνοιξε και διαχειρίσου τοπικές βάσεις .pgn, .cbh, .cbv, .si4 και .si5 ή Μελέτες Lichess με Stockfish, μελέτησε ζωντανά με πολλές κάμερες και φωνή, διάβασε και μετέτρεψε βιβλία PDF/EPUB ή σάρωσε σκακιέρες από την οθόνη, ανέλυσε παρτίδες offline με τον Ruru Coach, εξασκήσου στα ανοίγματα και βρες OTB τουρνουά. Χωρίς συνδρομές και διαφημίσεις.',
       cta: 'Κατέβασε για Windows',
       ctaMeta: '{setupMB} MB · Windows 10/11 (64-bit)',
       portable: 'Φορητό ZIP',
@@ -461,7 +461,7 @@ export default {
         {
           id: 'analysis',
           label: 'Ανάλυση',
-          caption: 'Ανάλυση Stockfish 19 σε πολλές γραμμές (Kasparov–Topalov 1999) με βέλη στη σκακιέρα, μπάρα αξιολόγησης και σύμβολα κομματιών.',
+          caption: 'Ανάλυση Stockfish 19 σε πολλές γραμμές (Kasparov vs Topalov 1999) με βέλη στη σκακιέρα, μπάρα αξιολόγησης και σύμβολα κομματιών.',
           alt: 'Το Ruru Chess αναλύει Kasparov εναντίον Topalov 1999 με Stockfish 19, βέλη και τρεις γραμμές μηχανής',
         },
         {
@@ -494,7 +494,7 @@ export default {
       ['Καθαρό UI · Τοπική αποθήκευση', 'Δημιουργία βάσεων, σχολιασμός με σύμβολα, βέλη & κείμενο, και αποθήκευση ή επεξεργασία όποτε θες στο PC σου.'],
       ['Θεωρία ανοιγμάτων & Stockfish', 'Στατιστικά κινήσεων & παρτίδες από όποια βάση αναφοράς βάλεις, συν multi-line Stockfish, Lc0 & Maia.'],
       ['Όλα τα αρχεία σου + Μελέτες Lichess', 'Ανοίγει .pgn, .cbh, .cbv, .si4 & .si5 (ακόμα και σε .7z ή .zip) συν 1-click εισαγωγή Μελέτης Lichess και YouTube, Twitch & Kick δίπλα στη σκακιέρα.'],
-      ['100% Δωρεάν & Ανοιχτός Κώδικας', 'GPL / AGPL, offline-first, χωρίς συνδρομές, διαφημίσεις ή τηλεμετρία — με δωρεάν κοινή ανάλυση & ομάδες.'],
+      ['100% Δωρεάν & Ανοιχτός Κώδικας', 'GPL / AGPL, offline-first, χωρίς συνδρομές, διαφημίσεις ή τηλεμετρία, με δωρεάν κοινή ανάλυση και ομάδες.'],
     ],
     ch1: {
       num: '01',
@@ -530,7 +530,7 @@ export default {
           id: 'reference',
           label: 'Θεωρία ανοιγμάτων',
           heading: 'Μελέτησε θεωρία από οποιαδήποτε βάση',
-          text: 'Όρισε όποια βάση θες ως αναφορά — π.χ. τη Lumbra’s Gigabase (δωρεάν για μη εμπορική χρήση από τη σελίδα της). Σε κάθε θέση βλέπεις συχνότητα κινήσεων, ποσοστά αποτελεσμάτων, επίδοση και πρόσφατες παρτίδες.',
+          text: 'Όρισε όποια βάση θες ως αναφορά, π.χ. τη Lumbra’s Gigabase (δωρεάν για μη εμπορική χρήση από τη σελίδα της). Σε κάθε θέση βλέπεις συχνότητα κινήσεων, ποσοστά αποτελεσμάτων, επίδοση και πρόσφατες παρτίδες.',
           points: [
             'Ποσοστά νίκης, ισοπαλίας, ήττας και Elo επίδοσης ανά κίνηση',
             'Πρόσφατες παρτίδες δυνατών παικτών στην ακριβή θέση',
@@ -556,7 +556,7 @@ export default {
       num: '02',
       eyebrow: 'Μοναδικό Χαρακτηριστικό',
       title: 'Κάνε τα σκακιστικά σου βιβλία PDF ζωντανές βάσεις.',
-      lead: 'Τέλος το μπρος-πίσω ανάμεσα σε PDF και σκακιέρα. Άνοιξε ένα σκακιστικό βιβλίο που έχεις και το Ruru διαβάζει κινήσεις, βαριάντες, διαγράμματα και σχόλια του συγγραφέα απευθείας στη σκακιέρα — εντελώς τοπικά στον υπολογιστή σου.',
+      lead: 'Τέλος το μπρος-πίσω ανάμεσα σε PDF και σκακιέρα. Άνοιξε ένα σκακιστικό βιβλίο που έχεις και το Ruru διαβάζει κινήσεις, βαριάντες, διαγράμματα και σχόλια του συγγραφέα απευθείας στη σκακιέρα, εντελώς τοπικά στον υπολογιστή σου.',
       points: [
         'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα: ένα κλικ σε διάγραμμα στήνει τη θέση του, και ολόκληρες σελίδες ή όσο κείμενο κόψεις έρχονται κατευθείαν στη σκακιέρα',
         'Παγκόσμιο Απόκομμα Οθόνης για σάρωση σκακιέρας (FEN) ή κινήσεων πολλών σελίδων (έως 8 σελίδες με αιωρούμενη μπάρα) από YouTube, Kindle, PDF, Lichess ή Chess.com',
@@ -572,7 +572,7 @@ export default {
       num: '03',
       eyebrow: 'Προετοιμασία, Φίλοι & Live',
       title: 'Προετοιμάσου για αντιπάλους. Μελέτησε ζωντανά με φίλους.',
-      lead: 'Το Ruru Chess ενώνει τη δύναμη των τοπικών βάσεων με πρακτικά online εργαλεία μελέτης — χωρίς πληρωμένα clouds και χωρίς υποχρεωτικούς λογαριασμούς.',
+      lead: 'Το Ruru Chess ενώνει τη δύναμη των τοπικών βάσεων με πρακτικά online εργαλεία μελέτης, χωρίς πληρωμένα clouds και χωρίς υποχρεωτικούς λογαριασμούς.',
       cards: [
         {
           tag: 'Ζωντανή Συνεργασία',
@@ -612,7 +612,7 @@ export default {
         },
         {
           tag: 'Ζωντανά & Παιχνίδι',
-          title: 'Παρακολούθησε ζωντανά τουρνουά — και αναλύστε τα μαζί',
+          title: 'Παρακολούθησε ζωντανά τουρνουά και αναλύστε τα μαζί',
           text: 'Δες μεγάλα ζωντανά τουρνουά από όλο τον κόσμο με πραγματικά ρολόγια και σκακιέρες, ή παίξε με φίλο μέσω link με ρολόι και προσαύξηση. Άνοιξε οποιαδήποτε ζωντανή παρτίδα για δική σου ανάλυση με Stockfish, αποθήκευσέ τη στη βάση σου ή ξεκίνα Κοινή ανάλυση με ένα κλικ.',
           points: [
             'Ζωντανά τουρνουά με ρολόγια, αναζήτηση παίκτη και τοπική ανάλυση Stockfish',
@@ -627,7 +627,7 @@ export default {
     ch4: {
       num: '04',
       eyebrow: 'Καθημερινή Βελτίωση',
-      title: 'Στρατηγική, φινάλε, bots — και εκατομμύρια τακτικά.',
+      title: 'Στρατηγική, φινάλε, bots και εκατομμύρια τακτικά.',
       lead: 'Προπόνησε τη στρατηγική, τα φινάλε, τον υπολογισμό και εκατομμύρια τακτικά offline (με επανάληψη λαθών FSRS & κύκλους) μέσα στην ίδια εφαρμογή όπου κρατάς τις παρτίδες σου.',
       tabs: [
         {
@@ -732,7 +732,7 @@ export default {
       macModalSteps: [
         'Άνοιξε το αρχείο <b>.dmg</b> που κατέβηκε και σύρε το <b>Ruru Chess</b> στον φάκελο <b>Applications (Εφαρμογές)</b>.',
         'Επειδή το Ruru Chess είναι δωρεάν εφαρμογή ανοιχτού κώδικα χωρίς πληρωμένο Apple notarization ακόμη, το Gatekeeper του macOS μπορεί να γράψει ότι <b>«είναι κατεστραμμένη»</b> ή δεν ανοίγει στην πρώτη εκκίνηση.',
-        'Άνοιξε το <b>Terminal</b> και τρέξε μία φορά την παρακάτω εντολή (δεν ζητάει <code>sudo</code> ούτε κωδικό, αφαιρεί μόνο τη σήμανση καραντίνας του macOS) και μετά άνοιξε κανονικά το Ruru Chess:',
+        'Άνοιξε το <b>Terminal</b> και τρέξε μία φορά την παρακάτω εντολή (δεν ζητάει sudo ούτε κωδικό, αφαιρεί μόνο τη σήμανση καραντίνας του macOS) και μετά άνοιξε κανονικά το Ruru Chess:',
       ],
       macModalCmd: 'xattr -cr "/Applications/Ruru Chess.app"',
       macModalCopy: 'Αντιγραφή',
@@ -753,7 +753,7 @@ export default {
         ],
         [
           'Ανοίγει βάσεις ChessBase (.cbh / .cbv) και Scid;',
-          'Ναι. Ανοίγει βάσεις .cbh (με σχόλια, βαριάντες, σύμβολα και βέλη), αρχειοθήκες .cbv, βάσεις Scid .si4 και αρχεία PGN. Τα αρχικά σου αρχεία δεν αλλάζουν ποτέ — το Ruru δουλεύει σε δικό του αντίγραφο. Οι κλειδωμένες με κωδικό .cbz δεν υποστηρίζονται ακόμη.',
+          'Ναι. Ανοίγει βάσεις .cbh (με σχόλια, βαριάντες, σύμβολα και βέλη), αρχειοθήκες .cbv, βάσεις Scid .si4 και .si5 και αρχεία PGN. Τα αρχικά σου αρχεία δεν αλλάζουν ποτέ, το Ruru δουλεύει σε δικό του αντίγραφο. Οι κλειδωμένες με κωδικό .cbz δεν υποστηρίζονται ακόμη.',
         ],
         [
           'Περιλαμβάνεται βάση παρτίδων;',
@@ -765,7 +765,7 @@ export default {
         ],
         [
           'Πώς δουλεύουν η Κοινή Ανάλυση και οι Φίλοι;',
-          'Ξεκινάς μια παρτίδα ή κοινή ανάλυση και στέλνεις ένα link στο <b>play.ruruchess.com</b> — ο φίλος σου μπαίνει απευθείας από τον browser χωρίς λογαριασμό. Η φωνή και η κάμερα είναι κρυπτογραφημένες end-to-end (WebRTC). Με προαιρετικό λογαριασμό Φίλων (16+) έχεις λίστα φίλων, ομάδες, chat και αποστολή αρχείων PGN.',
+          'Ξεκινάς μια παρτίδα ή κοινή ανάλυση και στέλνεις ένα link στο <b>play.ruruchess.com</b>, και ο φίλος σου μπαίνει απευθείας από τον browser χωρίς λογαριασμό. Η φωνή και η κάμερα είναι κρυπτογραφημένες end-to-end (WebRTC). Με προαιρετικό λογαριασμό Φίλων (16+) έχεις λίστα φίλων, ομάδες, chat και αποστολή αρχείων PGN.',
         ],
         [
           'Από πού έρχονται οι γρίφοι τακτικής;',
@@ -773,7 +773,7 @@ export default {
         ],
         [
           'Πού αποθηκεύονται οι παρτίδες μου και χρειάζομαι internet;',
-          'Οι βάσεις σου μένουν στον υπολογιστή σου στο <b>Έγγραφα\\Ruru</b> και διατηρούνται ακόμη κι αν απεγκαταστήσεις το πρόγραμμα. Βάσεις, ανάλυση Stockfish, βιβλία και τακτικά δουλεύουν offline. Το internet χρησιμοποιείται μόνο για online λειτουργίες (λήψεις, links, Ζωντανά, Lichess/Chess.com/FIDE, Syzygy και έλεγχο ενημερώσεων — όλα ρυθμίζονται).',
+          'Οι βάσεις σου μένουν στον υπολογιστή σου στο <b>Έγγραφα\\Ruru</b> και διατηρούνται ακόμη κι αν απεγκαταστήσεις το πρόγραμμα. Βάσεις, ανάλυση Stockfish, βιβλία και τακτικά δουλεύουν offline. Το internet χρησιμοποιείται μόνο για online λειτουργίες (λήψεις, links, Ζωντανά, Lichess/Chess.com/FIDE, Syzygy και έλεγχο ενημερώσεων, όλα ρυθμίζονται).',
         ],
         [
           'Γιατί βγάζουν προειδοποίηση τα Windows στην εγκατάσταση;',
@@ -781,7 +781,7 @@ export default {
         ],
         [
           'Υπάρχει για Mac ή Linux;',
-          'Ναι! Από την έκδοση 4.0.0 το Ruru Chess διατίθεται με εγγενή πακέτα macOS <code>.dmg</code> (Apple Silicon &amp; Intel) και πακέτα Linux <code>.AppImage</code> και <code>.deb</code>. Στο macOS (δεν έχει ακόμη Apple notarization), αν βγάλει προειδοποίηση το Gatekeeper, τρέξε μία φορά στο Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. Περισσότερα στον <a href="chessbase-alternative-mac-linux/">οδηγό για Mac και Linux</a>.',
+          'Ναι. Από την έκδοση 4.0.0 το Ruru Chess διατίθεται με εγγενή πακέτα macOS .dmg (Apple Silicon και Intel) και πακέτα Linux .AppImage και .deb. Στο macOS (δεν έχει ακόμη Apple notarization), αν βγάλει προειδοποίηση το Gatekeeper, τρέξε μία φορά στο Terminal: <code>xattr -cr "/Applications/Ruru Chess.app"</code>. Περισσότερα στον <a href="chessbase-alternative-mac-linux/">οδηγό για Mac και Linux</a>.',
         ],
         [
           'Πώς το απεγκαθιστώ ή αναφέρω σφάλμα;',
