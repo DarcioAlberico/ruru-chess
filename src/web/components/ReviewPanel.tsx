@@ -9,7 +9,7 @@ import { coachSegments } from '../../core/coach.ts';
 import type { GameNode } from '../../core/game.ts';
 import { ANALYSIS_PRESETS, DEEP_CHECKS, NAG_TEXT, analysisWorkers, bookPlies, parallelEngine, reviewGame, type AnalysisPreset, type GameReview, type MoveClass, type MoveReview, type Phase, type SideReview, type Sides } from '../../core/review.ts';
 import { api, onServerEvent } from '../api.ts';
-import { L } from '../i18n.ts';
+import { L, Lt } from '../i18n.ts';
 import { useApp } from '../store.ts';
 import type { GameController } from '../gameModel.ts';
 import { addBestLine, annotateGame, clearGameAnalysis, hasGameAnalysis, type GameEval } from '../annotate.ts';
@@ -378,7 +378,7 @@ export function ReviewPanel({ ctrl, fa, valid, names, style, graphOn, onToggleGr
           : !m.coach
             ? L('Αυτή η πλευρά δεν αναλύθηκε.', 'This side was not analysed.')
             : null;
-    const text = msg ?? (m?.coach ? (L(m.coach.el, m.coach.en)) : '');
+    const text = msg ?? (m?.coach ? Lt(m.coach) : '');
     const error = Boolean(m && !quiet && m.best && m.best.uci[0] !== m.uci && (m.nag === 2 || m.nag === 4 || m.nag === 6 || m.cls === 'missed'));
     return (
       <div className={`rv-coach${info && !quiet ? ` q-bd-${info.q}` : ''}`}>
@@ -663,7 +663,7 @@ export function ReviewPanel({ ctrl, fa, valid, names, style, graphOn, onToggleGr
                       <div className="rv-km-row">
                         <button className="rv-km-main" onClick={() => main[m.ply] && ctrl.goTo(main[m.ply])}>
                           <b className={`q-${q}`}>{moveText(m, style)}</b>
-                          {m.reason && <span className="rv-why">{L(m.reason.el, m.reason.en)}</span>}
+                          {m.reason && <span className="rv-why">{Lt(m.reason)}</span>}
                           {m.best?.san.length ? (
                             <span className="rv-best">
                               {L('καλύτερη', 'best')}: {displaySan(m.best.san[0], style)}
