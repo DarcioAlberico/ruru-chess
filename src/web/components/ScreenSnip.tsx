@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Crop, FileInput, Pencil, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { Position, START_FEN } from '../../core/chess.ts';
 import { api, onServerEvent } from '../api.ts';
-import { L, language } from '../i18n.ts';
+import { L, Ls, language } from '../i18n.ts';
 import { newTabId, reportError, useApp } from '../store.ts';
 import { Board } from './Board.tsx';
 import { setupProblem } from './GameDialogs.tsx';
@@ -236,7 +236,7 @@ async function detectDiagrams(pngB64: string): Promise<DetectedDiagram[]> {
       body: blob,
     });
     const data = (await res.json().catch(() => null)) as { diagrams?: DetectedDiagram[]; error?: string } | null;
-    if (!res.ok || !data) throw new Error(data?.error ?? `HTTP ${res.status}`);
+    if (!res.ok || !data) throw new Error(Ls(data?.error ?? `HTTP ${res.status}`));
     return Array.isArray(data.diagrams) ? data.diagrams : [];
   };
   const first = await run(true);

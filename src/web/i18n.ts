@@ -55,20 +55,90 @@ function useDict(dict: Record<string, string> | null): void {
   templateHits = new Map();
 }
 
-function fromTemplate(en: string): string {
-  const hit = templateHits.get(en);
+function fromTemplate(
+  text: string,
+  list: Template[] = templates,
+  hits: Map<string, string> = templateHits,
+  slot: (s: string) => string = (s) => s,
+): string {
+  const hit = hits.get(text);
   if (hit !== undefined) return hit;
-  let res = en;
-  for (const t of templates) {
-    if (!en.includes(t.hint)) continue;
-    const g = t.re.exec(en)?.groups;
+  let res = text;
+  for (const t of list) {
+    if (!text.includes(t.hint)) continue;
+    const g = t.re.exec(text)?.groups;
     if (!g) continue;
-    res = t.out.replace(PLACEHOLDER, (_, n: string) => g[`p${n}`] ?? '');
+    res = t.out.replace(PLACEHOLDER, (_, n: string) => slot(g[`p${n}`] ?? ''));
     break;
   }
-  if (templateHits.size >= 5000) templateHits.clear();
-  templateHits.set(en, res);
+  if (hits.size >= 5000) hits.clear();
+  hits.set(text, res);
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// Server messages: the server writes its errors, warnings and progress in Greek. Each language has a
+// dictionary keyed by the Greek text (locales/server/<lang>.json, {n} placeholders as above); languages
+// without one use the English dictionary.
+
+const GREEK = /[Ͱ-Ͽἀ-῿]/;
+const serverCache = new Map<AppLang, Record<string, string>>();
+let serverDict: Record<string, string> | null = null;
+let serverTemplates: Template[] = [];
+let serverHits = new Map<string, string>();
+
+function useServerDict(dict: Record<string, string> | null): void {
+  serverDict = dict;
+  serverTemplates = dict ? compileTemplates(dict) : [];
+  serverHits = new Map();
+}
+
+/** The server messages dictionary for a language (English for languages without their own); null in Greek. */
+async function loadServerTexts(l: AppLang): Promise<Record<string, string> | null> {
+  if (l === 'el') return null;
+  const key: AppLang = l === 'pt' ? 'pt' : 'en';
+  let dict = serverCache.get(key);
+  if (!dict) {
+    const mod = key === 'pt' ? await import('./locales/server/pt.json') : await import('./locales/server/en.json');
+    dict = mod.default as Record<string, string>;
+    serverCache.set(key, dict);
+  }
+  return dict;
+}
+
+/** A message the server wrote (in Greek), in the current language; other text unchanged. */
+export function Ls(text: string): string {
+  if (lang === 'el' || !serverDict || !text || !GREEK.test(text)) return text;
+  const tr = serverDict[text];
+  if (tr) return tr;
+  // a placeholder's text can itself be a server message ("First error: …")
+  return serverTemplates.length ? fromTemplate(text, serverTemplates, serverHits, Ls) : text;
+}
+
+/** Fields of server replies and events that carry its messages; `name` only as a whole known text (folders). */
+const SERVER_FIELDS = new Set(['error', 'message', 'title', 'note', 'name']);
+
+function localizeIn(v: unknown, depth: number): void {
+  if (depth > 6 || !v || typeof v !== 'object') return;
+  if (Array.isArray(v)) {
+    for (const x of v) if (x && typeof x === 'object') localizeIn(x, depth + 1);
+    return;
+  }
+  const o = v as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    const x = o[k];
+    if (typeof x === 'string') {
+      if (!SERVER_FIELDS.has(k) || !GREEK.test(x)) continue;
+      const tr = k === 'name' ? (serverDict?.[x] ?? x) : Ls(x);
+      if (tr !== x) o[k] = tr;
+    } else if (x && typeof x === 'object') localizeIn(x, depth + 1);
+  }
+}
+
+/** Translates, in place, the server messages in a reply or event just parsed from JSON. */
+export function localizeServer<T>(data: T): T {
+  if (lang !== 'el' && serverDict) localizeIn(data, 0);
+  return data;
 }
 
 export function setLocaleDict(l: AppLang, dict: Record<string, string>): void {
@@ -81,12 +151,16 @@ export function setLanguage(l: AppLang): void {
   const next = normalizeLang(l);
   lang = next;
   useDict(next === 'en' || next === 'el' ? null : (cache.get(next) ?? null));
+  useServerDict(next === 'el' ? null : (serverCache.get(next === 'pt' ? 'pt' : 'en') ?? null));
   if (typeof document !== 'undefined') document.documentElement.lang = next;
 }
 
 export async function loadLanguage(l: AppLang): Promise<void> {
   const next = normalizeLang(l);
   const seq = ++reqSeq;
+  const server = await loadServerTexts(next);
+  if (seq !== reqSeq) return;
+  useServerDict(server);
   if (next === 'en' || next === 'el') {
     setLanguage(next);
     return;

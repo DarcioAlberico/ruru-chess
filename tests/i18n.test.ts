@@ -12,7 +12,7 @@ import {
 } from '../src/core/lang.ts';
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
-import { L, decimalSep, fmtNum, language, loadLanguage, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { L, Ls, decimalSep, fmtNum, language, loadLanguage, localizeServer, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -477,5 +477,63 @@ describe('OTB and feedback multi-language integration', () => {
     expect(cleanFeedback({ kind: 'idea', text: 'Salom', lang: 'uz-Latn-UZ' })?.lang).toBe('uz');
     expect(cleanFeedback({ kind: 'idea', text: '你好世界', lang: 'zh-CN' })?.lang).toBe('zh');
     expect(cleanFeedback({ kind: 'idea', text: 'Olá', lang: 'pt-BR' })?.lang).toBe('pt');
+  });
+});
+
+describe('server messages (Greek on the server, translated by the window)', () => {
+  const SERVER_DIR = path.join(LOCALES_DIR, 'server');
+  const readDict = (l: string) => JSON.parse(fs.readFileSync(path.join(SERVER_DIR, `${l}.json`), 'utf8')) as Record<string, string>;
+  const slots = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join(',');
+
+  it('en and pt cover the same messages, with the same placeholders and no Greek left', () => {
+    const en = readDict('en');
+    const pt = readDict('pt');
+    expect(Object.keys(pt).sort()).toEqual(Object.keys(en).sort());
+    const bad: string[] = [];
+    for (const [k, v] of [...Object.entries(en), ...Object.entries(pt)].map(([k, v]) => [k, v] as const)) {
+      if (!v.trim() || slots(v) !== slots(k) || /[Ͱ-Ͽ]/.test(v) || /[–—«»]/.test(v)) bad.push(`${k} → ${v}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('every key is still written by the server (its fixed pieces appear in src/server)', () => {
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const f of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, f.name);
+        if (f.isDirectory()) walk(p);
+        else if (f.name.endsWith('.ts')) files.push(fs.readFileSync(p, 'utf8'));
+      }
+    };
+    walk(path.join(ROOT, 'src', 'server'));
+    const all = files.join('\n').replace(/\\(['"`])/g, '$1');
+    // pieces between placeholders, and between sentences (a message can be built from strings joined with +)
+    const pieces = (k: string) => k.split(/\{\d+\}|(?<=\.) /);
+    const stale = Object.keys(readDict('en')).filter((k) => pieces(k).some((piece) => piece.trim().length >= 3 && !all.includes(piece)));
+    expect(stale).toEqual([]);
+  });
+
+  it('Ls() and localizeServer() translate server text, nested messages included', async () => {
+    const pt = readDict('pt');
+    await loadLanguage('pt');
+    expect(Ls('Άγνωστη διαδρομή')).toBe(pt['Άγνωστη διαδρομή']);
+    expect(Ls('Πρώτο σφάλμα: άγνωστο σφάλμα')).toBe(pt['Πρώτο σφάλμα: {0}'].replace('{0}', pt['άγνωστο σφάλμα']));
+    expect(Ls('Not a server message')).toBe('Not a server message');
+    const reply = { error: 'Άγνωστη διαδρομή', items: [{ name: 'Λήψεις', white: 'Άγνωστη διαδρομή' }], job: { progress: { message: 'Ευρετήρια βάσης…' } } };
+    localizeServer(reply);
+    expect(reply.error).toBe(pt['Άγνωστη διαδρομή']);
+    expect(reply.items[0].name).toBe(pt['Λήψεις']);
+    // user data in other fields stays as it is
+    expect(reply.items[0].white).toBe('Άγνωστη διαδρομή');
+    expect(reply.job.progress.message).toBe(pt['Ευρετήρια βάσης…']);
+  });
+
+  it('Greek keeps the server text; languages without their own dictionary get English', async () => {
+    await loadLanguage('el');
+    expect(Ls('Άγνωστη διαδρομή')).toBe('Άγνωστη διαδρομή');
+    await loadLanguage('fr');
+    expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
+    await loadLanguage('en');
+    expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
   });
 });
