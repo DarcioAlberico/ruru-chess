@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { annotateDiagrams, type Item } from '../src/server/books/diagrams.ts';
 import { joinChapterNumbers, pageLines, toParagraphs, type Line } from '../src/server/books/pdf.ts';
-import { gameHeadOf, parseBook, tokenize, type BookParagraph } from '../src/core/bookparse.ts';
+import { gameHeadOf, parseBook, pgnName, tokenize, type BookParagraph } from '../src/core/bookparse.ts';
 
 const item = (str: string, x: number, y: number, w: number, size = 10) => ({ str, x, y, w, size, font: 'f1' });
 const para = (text: string, main = false, page = 1): BookParagraph => ({ page, indent: 0, heading: false, caption: false, runs: [{ text, main }], text });
@@ -392,6 +392,25 @@ describe('όνομα κάτω από τη λεζάντα ενός διαγράμ
       { title: 'T', author: '' },
     );
     expect(book.games.map((g) => g.headers.Black)).not.toContain('A.Yusupov');
+  });
+});
+
+describe('όνομα παίκτη σε μορφή PGN', () => {
+  it('θόρυβος του αναγνώστη πριν από όνομα με αρχικό: φεύγει', () => {
+    expect(pgnName('bawaé B.Larsen')).toBe('B.Larsen');
+    expect(pgnName('2 ptoxo V.Anand')).toBe('V.Anand');
+    expect(pgnName('Oe A.Yusupov')).toBe('A.Yusupov');
+  });
+
+  it('αρχικό κολλημένο στο όνομα: όπως στο βιβλίο, όχι αναποδογυρισμένο', () => {
+    expect(pgnName('A.Martin Gonzalez')).toBe('A.Martin Gonzalez');
+    expect(pgnName('J.Van der Wiel')).toBe('J.Van der Wiel');
+  });
+
+  it('τα υπόλοιπα όπως πριν: «Επώνυμο, Όνομα»', () => {
+    expect(pgnName('Mikhail Tal')).toBe('Tal, Mikhail');
+    expect(pgnName('H.V. von Hartingsveldt')).toBe('von Hartingsveldt, H.V.');
+    expect(pgnName('A. Yusupov')).toBe('Yusupov, A.');
   });
 });
 
