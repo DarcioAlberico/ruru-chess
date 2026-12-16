@@ -144,6 +144,15 @@ export function L(el: string, en: string): string {
   return templates.length ? fromTemplate(en) : en;
 }
 
+/** Long-form text kept in the data itself ({ el, en } and, when translated there, { pt, … }). */
+export type Texts = { el: string; en: string } & Partial<Record<AppLang, string>>;
+
+/** The data's own text in the current language, else L(el, en). */
+export function Lt(t: Texts): string {
+  const own = t[lang];
+  return typeof own === 'string' && own !== '' ? own : L(t.el, t.en);
+}
+
 const nf = () => new Intl.NumberFormat([intlLocale(lang), 'en']);
 
 export function fmtNum(n: number): string {

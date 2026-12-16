@@ -257,7 +257,43 @@ describe('pt.json (Brazilian Portuguese, full dictionary)', () => {
       }
     };
     walkEn(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'puzzle-themes.json'), 'utf8')));
+    // endgame course part names reach the lesson list as plain English (meta.fileEn)
+    walkEn(JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'lessons', 'endgame.json'), 'utf8')));
     expect(Object.keys(pt).filter((k) => !literals.has(k))).toEqual([]);
+  });
+
+  it('every lesson text has a pt translation, and translated PGN keeps the same moves', () => {
+    const moves = (pgn: string) => pgn.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim();
+    const missing: string[] = [];
+    const changed: string[] = [];
+    for (const file of ['endgame', 'games', 'playouts']) {
+      const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'lessons', `${file}.json`), 'utf8')) as { items: unknown[] };
+      const walk = (o: unknown, at: string, key: string): void => {
+        if (Array.isArray(o)) o.forEach((x, i) => walk(x, `${at}.${i}`, key));
+        else if (o && typeof o === 'object') {
+          const t = o as Record<string, unknown>;
+          if (typeof t.el === 'string' && typeof t.en === 'string') {
+            if (typeof t.pt !== 'string' || !t.pt.trim()) missing.push(at);
+            else if ((key === 'pgn' || key === 'solution') && moves(t.pt) !== moves(t.en)) changed.push(at);
+          }
+          for (const [k, v] of Object.entries(t)) walk(v, `${at}.${k}`, k);
+        }
+      };
+      walk(data.items, file, '');
+    }
+    expect(missing).toEqual([]);
+    expect(changed).toEqual([]);
+  });
+
+  it('legal texts in pt keep the English structure', () => {
+    const blocks = (s: string) => s.replace(/\r\n/g, '\n').trim().split(/\n{2,}/);
+    for (const [file, own] of [['TERMS.md', 'terms.pt.md'], ['PRIVACY.md', 'privacy.pt.md']]) {
+      const en = blocks(fs.readFileSync(path.join(ROOT, file), 'utf8').split('<!-- el -->')[0]);
+      const ptText = blocks(fs.readFileSync(path.join(LOCALES_DIR, 'legal', own), 'utf8'));
+      // one extra paragraph: the note that the English text prevails
+      expect(ptText.length, own).toBe(en.length + 1);
+      expect(ptText.filter((b) => b.startsWith('#')).length, own).toBe(en.filter((b) => b.startsWith('#')).length);
+    }
   });
 
   it('translates through L()', async () => {

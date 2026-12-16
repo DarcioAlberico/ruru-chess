@@ -11,7 +11,6 @@ import { solutionText } from './sections.ts';
 const PAGE = 100;
 
 export function CollectionBrowser({ sources, current, file, onSource, onFile, onPick }: { sources: SourceInfo[]; current: string; file: string; onSource: (key: string) => void; onFile: (file: string) => void; onPick: (index: number) => void }) {
-  const el = language() === 'el';
   const [info, setInfo] = useState<CollectionInfo | null>(null);
   const [items, setItems] = useState<CollectionItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -80,7 +79,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
                   </button>
                   {info.parts.map((x) => (
                     <button key={x.name} type="button" className={`chip${file === x.name ? ' is-on' : ''}`} aria-pressed={file === x.name} onClick={() => onFile(x.name)}>
-                      {(el ? x.name : x.en || x.name) || L('Άλλες', 'Other')} <span className="faint tnum">{fmtNum(x.n)}</span>
+                      {(x.en ? L(x.name, x.en) : x.name) || L('Άλλες', 'Other')} <span className="faint tnum">{fmtNum(x.n)}</span>
                     </button>
                   ))}
                 </div>
@@ -102,7 +101,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
               <span className="tx-colv-st" title={statusName(it.status)} aria-label={statusName(it.status)}>
                 {it.status === 'win' ? <Check className="ic ic-sm" aria-hidden /> : it.status === 'loss' ? <X className="ic ic-sm" aria-hidden /> : '·'}
               </span>
-              <span className="ellipsis">{(language() !== 'el' && it.titleEn) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
+              <span className="ellipsis">{it.titles?.[language()] || (language() !== 'el' && it.titleEn) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
               <span className="faint tnum">{it.rating}</span>
             </button>
           ))}
