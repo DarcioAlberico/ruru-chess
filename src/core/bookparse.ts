@@ -5475,13 +5475,14 @@ function freshOpening(p: BookParagraph, bare: boolean): { move: Extract<Token, {
 }
 
 function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResult {
-  // a name read as a heading right under a diagram's label, ahead of the diagram's moves ("Diagram 24-3" / "Zairab" /
-  // "1.♖e3!"): the study's composer, not a section; as a section it named every later game of the chapter
+  // a name read as a heading right under a diagram's label (and its caption), ahead of the diagram's moves ("Diagram 24-3" /
+  // "Zairab" / "1.♖e3!"; "Diagram 3-3 Variation from the game …" / "A.Yusupov" / "38.b4!"): the study's composer or the
+  // analysis's author, not a section; as a section it named every later game of the chapter
   for (let i = 1; i + 1 < paragraphs.length; i++) {
     const p = paragraphs[i];
     const prev = paragraphs[i - 1];
     const next = paragraphs[i + 1];
-    if (p.heading && !p.diagram && !prev.diagram && !prev.heading && /^\s*diagram\s+\d{1,3}(?:[-.]\d{1,3})?\s*$/i.test(prev.text) && /^\p{Lu}[\p{Ll}'’-]+(?:\s\p{Lu}[\p{Ll}'’-]+)?$/u.test(p.text.trim()) && !next.diagram && /^\s*1\s?\.(?:\s?\.\.)?\s?\S/.test(next.text)) paragraphs[i] = { ...p, heading: false };
+    if (p.heading && !p.diagram && !prev.diagram && !prev.heading && /^\s*diagram\s+\d{1,3}(?:[-.]\d{1,3})?(?:\s*$|\s+\D.{0,80}$)/i.test(prev.text) && (/^\p{Lu}[\p{Ll}'’-]+(?:\s\p{Lu}[\p{Ll}'’-]+)?$/u.test(p.text.trim()) || COMPOSER_RE.test(p.text.trim())) && !next.diagram && /^\s*\d{1,3}\s?\.(?:\s?\.\.)?\s?\S/.test(next.text)) paragraphs[i] = { ...p, heading: false };
   }
   const framed = paragraphs.some((p) => framedChapters.has(p));
   const games: Game[] = [];
