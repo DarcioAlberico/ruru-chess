@@ -2,7 +2,7 @@
 // zoned pages (full-width text between two-column zones), page headers with varying text,
 // and one-move-per-line books ("3 ... f5"), where the main line is saved by move position.
 import { describe, expect, it } from 'vitest';
-import { bookColumnHints, dropStrayLabels, fontRoles, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { bookColumnHints, dropStrayLabels, fontRoles, imageHoldsText, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
 import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
@@ -1070,5 +1070,29 @@ describe('σελίδες από εικόνα: διάγραμμα σε άλλη �
     ];
     const shape = toParagraphs(lines as never, ROLES as never).map((p) => (p.diagram ? 'D' : p.text.replace(/\s+/g, ' ').trim()));
     expect(shape.slice(shape.indexOf('D') + 1).join(' ')).toMatch(/2\.\.\.Kc6/);
+  });
+});
+
+describe('σελίδα με εικόνα σε όλη τη σελίδα: κρατά η εικόνα το κείμενο του PDF;', () => {
+  // σελίδα 400 × 600 pt, εικόνα 800 × 1200 px σε όλη τη σελίδα· 12 λέξεις σε στήλη (x 200–300)
+  const boxes = Array.from({ length: 12 }, (_, i) => [200, 100 + i * 20, 300, 112 + i * 20] as [number, number, number, number]);
+  const page = (inked: boolean) => {
+    const px = new Uint8Array(800 * 1200).fill(255);
+    // το περιθώριο αριστερά είναι γκρίζο (φόντο), όχι μελάνι
+    for (let y = 0; y < 1200; y++) for (let x = 0; x < 150; x++) px[y * 800 + x] = 200;
+    // σκαναρισμένη σελίδα: γράμματα κάτω από τις λέξεις (κάθετες γραμμές)
+    if (inked) for (const [x0, y0, x1, y1] of boxes) for (let y = y0 * 2; y < y1 * 2; y++) for (let x = x0 * 2; x < x1 * 2; x += 6) px[y * 800 + x] = 0;
+    return { img: { w: 800, h: 1200, px }, x0: 0, y0: 0, w: 400, h: 600 };
+  };
+
+  it('σκαναρισμένη σελίδα με κρυφό κείμενο: ναι· «editable» PDF που ζωγραφίζει το κείμενο πάνω σε φόντο: όχι', () => {
+    expect(imageHoldsText(page(true), boxes)).toBe(true);
+    expect(imageHoldsText(page(false), boxes)).toBe(false);
+  });
+
+  it('λίγες λέξεις πάνω στην εικόνα: δεν αποφασίζει', () => {
+    expect(imageHoldsText(page(false), boxes.slice(0, 5))).toBeNull();
+    // (έξω από την εικόνα: δεν μετρούν)
+    expect(imageHoldsText({ ...page(false), w: 100, h: 100 }, boxes)).toBeNull();
   });
 });
