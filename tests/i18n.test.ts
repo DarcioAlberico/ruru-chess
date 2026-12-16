@@ -251,8 +251,10 @@ describe('pt.json (Brazilian Portuguese, full dictionary)', () => {
     const walkEn = (o: unknown): void => {
       if (Array.isArray(o)) o.forEach(walkEn);
       else if (o && typeof o === 'object') {
-        const en = (o as { en?: unknown }).en;
+        const { en, descEn } = o as { en?: unknown; descEn?: unknown };
         if (typeof en === 'string') literals.add(en);
+        // puzzle theme descriptions (the tooltip of each theme)
+        if (typeof descEn === 'string') literals.add(descEn);
         Object.values(o).forEach(walkEn);
       }
     };
@@ -537,6 +539,25 @@ describe('server messages (Greek on the server, translated by the window)', () =
     expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
     await loadLanguage('en');
     expect(Ls('Άγνωστη διαδρομή')).toBe(readDict('en')['Άγνωστη διαδρομή']);
+  });
+});
+
+describe('puzzle themes in Portuguese', () => {
+  it('every theme has its name and description in pt.json, with no Greek or English left', () => {
+    const pt = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>;
+    const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'puzzle-themes.json'), 'utf8')) as {
+      groups: Record<string, { en: string }>;
+      categories: Record<string, { en: string }>;
+      difficulty: Record<string, { en: string }>;
+      themes: Array<{ key: string; en: string; descEn: string }>;
+    };
+    const texts = [...Object.values(data.groups), ...Object.values(data.categories), ...Object.values(data.difficulty)].map((x) => x.en);
+    for (const t of data.themes) texts.push(t.en, t.descEn);
+    expect(texts.filter((k) => !pt[k])).toEqual([]);
+    const bad = /[Ͱ-Ͽ]|(the|with|and|move|piece|king|mate in)/;
+    expect(data.themes.map((t) => pt[t.descEn]).filter((v) => bad.test(v))).toEqual([]);
+    // names are labels: capitalised, without an article
+    expect(data.themes.map((t) => pt[t.en]).filter((v) => !/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(v))).toEqual([]);
   });
 });
 

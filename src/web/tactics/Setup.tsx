@@ -1,7 +1,7 @@
 /** "Themes and difficulty": popover panel with difficulty, color, source (Lichess or collection), themes (in Greek, by category), and opening. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { L, Lo, fmtNum, language } from '../i18n.ts';
+import { L, Lo, fmtNum } from '../i18n.ts';
 import { reportError } from '../store.ts';
 import { normalize } from '../search.ts';
 import { Segmented } from '../components/ui/Segmented.tsx';
@@ -62,7 +62,6 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
     return () => clearTimeout(t);
   }, [oq]);
 
-  const el = language() === 'el';
   const set = (patch: Partial<PickFilters>) => onChange({ ...filters, ...patch });
   const toggle = (key: string) => set({ themes: filters.themes.includes(key) ? filters.themes.filter((k) => k !== key) : [...filters.themes, key] });
 
@@ -70,7 +69,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
     if (!info) return [];
     const nq = normalize(q.trim());
     // in Endgames, only endgame types
-    const themes = info.themes.filter((t) => t.bit !== null && (section !== 'endgame' || t.group === 'endgame') && (!nq || normalize(t.el).includes(nq) || normalize(t.en).includes(nq)));
+    const themes = info.themes.filter((t) => t.bit !== null && (section !== 'endgame' || t.group === 'endgame') && (!nq || normalize(t.el).includes(nq) || normalize(t.en).includes(nq) || normalize(L(t.el, t.en)).includes(nq)));
     return CATEGORY_ORDER.map((cat) => ({ cat, name: info.categories[cat], themes: themes.filter((t) => t.cat === cat) })).filter((g) => g.themes.length);
   }, [info, q, section]);
 
@@ -240,7 +239,7 @@ export function SetupPopover({ filters, onChange, onApply, onClose, onCollection
                         type="button"
                         className={`chip tx-theme${on ? ' is-on' : ''}${t.verdict === 'weak' ? ' is-weak' : ''}`}
                         aria-pressed={on}
-                        title={`${el ? t.descEl : t.descEn}${t.verdict === 'weak' ? L(' · αδύναμο θέμα σου', ' · one of your weak themes') : t.verdict === 'strong' ? L(' · δυνατό θέμα σου', ' · one of your strong themes') : ''}`}
+                        title={`${L(t.descEl, t.descEn)}${t.verdict === 'weak' ? L(' · αδύναμο θέμα σου', ' · one of your weak themes') : t.verdict === 'strong' ? L(' · δυνατό θέμα σου', ' · one of your strong themes') : ''}`}
                         onClick={() => toggle(t.key)}
                       >
                         {L(t.el, t.en)}
