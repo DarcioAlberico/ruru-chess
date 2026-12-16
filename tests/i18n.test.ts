@@ -12,7 +12,7 @@ import {
 } from '../src/core/lang.ts';
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
-import { L, fmtNum, language, loadLanguage, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { L, decimalSep, fmtNum, language, loadLanguage, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -316,6 +316,7 @@ describe('pt.json (Brazilian Portuguese, full dictionary)', () => {
     expect(L('Κεφαλίδα', 'Header')).toBe('Cabeçalho');
     expect(L('Κάτι άγνωστο', 'Unknown synthetic key 123')).toBe('Unknown synthetic key 123');
     expect(fmtNum(1234.5)).toBe('1.234,5');
+    expect(decimalSep()).toBe(',');
     // keys with placeholders translate the text a template literal built
     const n = 42;
     expect(L(`Σελίδα ${n}`, `Page ${n}`)).toBe('Página 42');

@@ -159,6 +159,11 @@ export function fmtNum(n: number): string {
   return nf().format(n);
 }
 
+/** The current language's decimal separator ('.' in English, ',' in Greek or Portuguese). */
+export function decimalSep(): string {
+  return nf().formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.';
+}
+
 export function fmtBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
