@@ -24,3 +24,19 @@ src/server/books/macos-ocr
 
 # σχέδια οθονών (HTML/PNG) και screenshots ελέγχου: μένουν μόνο τοπικά
 /mockups/
+
+# local agent/IDE configs, wrangler cache, internal notes, and user books/databases
+.claude/
+.wrangler/
+NEXT_CHAT_PROMPT.md
+HANDOFF.md
+FEATURES.md
+RELEASE.md
+ruru-context/
+*.pdf
+*.epub
+*.cbh
+*.cbv
+*.si4
+*.si5
+
