@@ -284,13 +284,108 @@ function imageRect(ctm: Mat, view: Mat): { x0: number; y0: number; w: number; h:
   return { x0, y0, w: Math.max(...corners.map((c) => c[0])) - x0, h: Math.max(...corners.map((c) => c[1])) - y0 };
 }
 
+/** A clipping path in page space: its polygons (curves by their points) and fill rule. */
+export interface Clip {
+  polys: Array<Array<[number, number]>>;
+  rule: 'nonzero' | 'evenodd';
+}
+
+/** The polygons of a pdf.js constructPath (args [op, [data], minMax]; moveTo 0, lineTo 1, curveTo 2, quadraticCurveTo 3, closePath 4). */
+export function clipPath(args: unknown[], ctm: Mat, rule: Clip['rule']): Clip | null {
+  const data = Array.isArray(args?.[1]) ? (args[1] as unknown[])[0] : null;
+  if (!data || typeof (data as ArrayLike<number>).length !== 'number') return null;
+  const d = data as ArrayLike<number>;
+  const at = (x: number, y: number): [number, number] => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]];
+  const polys: Clip['polys'] = [];
+  let cur: Array<[number, number]> = [];
+  for (let i = 0; i < d.length; ) {
+    const op = d[i++];
+    if (op === 0) {
+      if (cur.length > 2) polys.push(cur);
+      cur = [at(d[i], d[i + 1])];
+      i += 2;
+    } else if (op === 1) {
+      cur.push(at(d[i], d[i + 1]));
+      i += 2;
+    } else if (op === 2) {
+      cur.push(at(d[i], d[i + 1]), at(d[i + 2], d[i + 3]), at(d[i + 4], d[i + 5]));
+      i += 6;
+    } else if (op === 3) {
+      cur.push(at(d[i], d[i + 1]), at(d[i + 2], d[i + 3]));
+      i += 4;
+    } else if (op === 4) continue;
+    else return null;
+  }
+  if (cur.length > 2) polys.push(cur);
+  return polys.length ? { polys, rule } : null;
+}
+
+/**
+ * A scanned page whose picture comes in layers: a background and, drawn over it, sharper images
+ * clipped to the regions they hold (the boards of an exercise page in an "editable" book). The
+ * background alone has only the coordinates around empty squares. The layers are put together as
+ * the page shows them, at the finest resolution among them.
+ */
+export function layeredFrame(base: Frame, layers: Array<{ frame: Frame; clip?: Clip | null }>, view: Mat): Frame {
+  const scale = Math.min(4, Math.max(base.img.w / base.w, ...layers.map((l) => l.frame.img.w / l.frame.w)));
+  const W = Math.max(1, Math.round(base.w * scale));
+  const H = Math.max(1, Math.round(base.h * scale));
+  const px = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const sy = Math.min(base.img.h - 1, Math.floor(((y + 0.5) / H) * base.img.h));
+    for (let x = 0; x < W; x++) px[y * W + x] = base.img.px[sy * base.img.w + Math.min(base.img.w - 1, Math.floor(((x + 0.5) / W) * base.img.w))];
+  }
+  const toView = (p: [number, number]): [number, number] => [view[0] * p[0] + view[2] * p[1] + view[4], view[1] * p[0] + view[3] * p[1] + view[5]];
+  for (const { frame: f, clip } of layers) {
+    const polys = clip ? clip.polys.map((q) => q.map(toView)) : null;
+    for (let y = 0; y < H; y++) {
+      const vy = base.y0 + ((y + 0.5) / H) * base.h;
+      const fy = Math.floor(((vy - f.y0) / f.h) * f.img.h);
+      if (fy < 0 || fy >= f.img.h) continue;
+      // the row's spans inside the clipping path (crossings of its edges, with their direction)
+      let spans: Array<[number, number]> = [[f.x0, f.x0 + f.w]];
+      if (polys) {
+        const cross: Array<[number, number]> = [];
+        for (const q of polys)
+          for (let k = 0; k < q.length; k++) {
+            const [ax, ay] = q[k];
+            const [bx, by] = q[(k + 1) % q.length];
+            if (ay <= vy === by <= vy) continue;
+            cross.push([ax + ((vy - ay) / (by - ay)) * (bx - ax), by > ay ? 1 : -1]);
+          }
+        cross.sort((a, b) => a[0] - b[0]);
+        spans = [];
+        let wind = 0;
+        for (let k = 0; k < cross.length - 1; k++) {
+          wind += clip!.rule === 'evenodd' ? 1 : cross[k][1];
+          if (clip!.rule === 'evenodd' ? wind % 2 === 1 : wind !== 0) spans.push([cross[k][0], cross[k + 1][0]]);
+        }
+      }
+      for (const [a, b] of spans) {
+        const x0 = Math.max(0, Math.ceil(((Math.max(a, f.x0) - base.x0) / base.w) * W - 0.5));
+        const x1 = Math.min(W - 1, Math.floor(((Math.min(b, f.x0 + f.w) - base.x0) / base.w) * W - 0.5));
+        for (let x = x0; x <= x1; x++) {
+          const vx = base.x0 + ((x + 0.5) / W) * base.w;
+          const fx = Math.floor(((vx - f.x0) / f.w) * f.img.w);
+          if (fx >= 0 && fx < f.img.w) px[y * W + x] = f.img.px[fy * f.img.w + fx];
+        }
+      }
+    }
+  }
+  return { img: { w: W, h: H, px }, x0: base.x0, y0: base.y0, w: base.w, h: base.h };
+}
+
 /** Images on a page (pdf.js) with their transform matrix; images inside forms (XObject) as well. */
-async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnType<Awaited<ReturnType<NonNullable<typeof pdfjs>['getDocument']>['promise']>['getPage']>>): Promise<Array<{ ctm: Mat; get: () => Promise<Gray | null> }>> {
+async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnType<Awaited<ReturnType<NonNullable<typeof pdfjs>['getDocument']>['promise']>['getPage']>>): Promise<Array<{ ctm: Mat; get: () => Promise<Gray | null>; clip?: Clip | null }>> {
   const ops = await page.getOperatorList();
   const { OPS } = lib;
-  const out: Array<{ ctm: Mat; get: () => Promise<Gray | null> }> = [];
+  const out: Array<{ ctm: Mat; get: () => Promise<Gray | null>; clip?: Clip | null }> = [];
   let ctm: Mat = [1, 0, 0, 1, 0, 0];
   const stack: Mat[] = [];
+  // clipping path in effect (page space): undefined = none, null = one this reader cannot follow
+  let clip: Clip | null | undefined;
+  const clips: Array<Clip | null | undefined> = [];
+  let clipNext: 'nonzero' | 'evenodd' | null = null;
   const obj = (id: string) =>
     new Promise<Gray | null>((resolve) => {
       const store = id.startsWith('g_') ? page.commonObjs : page.objs;
@@ -304,16 +399,29 @@ async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnTy
   for (let i = 0; i < ops.fnArray.length; i++) {
     const f = ops.fnArray[i];
     const a = ops.argsArray[i] as unknown[];
-    if (f === OPS.save) stack.push(ctm);
-    else if (f === OPS.restore) ctm = stack.pop() ?? ctm;
-    else if (f === OPS.transform) ctm = mul(ctm, a as Mat);
+    if (f === OPS.save) {
+      stack.push(ctm);
+      clips.push(clip);
+    } else if (f === OPS.restore) {
+      ctm = stack.pop() ?? ctm;
+      clip = clips.length ? clips.pop() : clip;
+    } else if (f === OPS.transform) ctm = mul(ctm, a as Mat);
+    else if (f === OPS.clip || f === OPS.eoClip) clipNext = f === OPS.clip ? 'nonzero' : 'evenodd';
+    else if (f === OPS.constructPath) {
+      if (clipNext) clip = clip === undefined ? clipPath(a, ctm, clipNext) : null;
+      clipNext = null;
+    } else if (f === OPS.rectangle && clipNext) {
+      const [x, y, w, h] = a as number[];
+      clip = clip === undefined ? clipPath([0, [[0, x, y, 1, x + w, y, 1, x + w, y + h, 1, x, y + h, 4]]], ctm, clipNext) : null;
+      clipNext = null;
+    }
     else if (f === OPS.paintFormXObjectBegin) {
       stack.push(ctm);
       if (Array.isArray(a[0]) && a[0].length === 6) ctm = mul(ctm, a[0] as Mat);
     } else if (f === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm;
     else if (f === OPS.paintImageXObject) {
       const id = String(a[0]);
-      out.push({ ctm, get: () => obj(id) });
+      out.push({ ctm, get: () => obj(id), ...(clip !== undefined ? { clip } : {}) });
     } else if (f === OPS.paintInlineImageXObject) {
       const o = a[0] as never;
       out.push({ ctm, get: async () => grayOf(o) });
@@ -1110,11 +1218,22 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       const page = await doc.getPage(p).catch(() => null);
       if (!page) return null;
       try {
-        const imgs = await pageImages(lib, page).catch(() => []);
+        const imgs: Awaited<ReturnType<typeof pageImages>> = await pageImages(lib, page).catch(() => []);
         const area = (m: Mat) => Math.abs(m[0] * m[3] - m[1] * m[2]);
         const big = imgs.length ? imgs.reduce((a, b) => (area(b.ctm) > area(a.ctm) ? b : a)) : null;
         const g = big ? await big.get() : null;
-        return g ? frameOf(g, big!.ctm, page.getViewport({ scale: 1 }).transform as Mat) : null;
+        if (!g) return null;
+        const vp = page.getViewport({ scale: 1 });
+        const view = vp.transform as Mat;
+        const frame = frameOf(g, big!.ctm, view);
+        // (layers over it: images of at least 5% of the page drawn after it, except where their clip cannot be followed)
+        const layers: Array<{ frame: Frame; clip?: Clip | null }> = [];
+        for (const im of imgs.slice(imgs.indexOf(big!) + 1)) {
+          if (area(im.ctm) < 0.05 * vp.width * vp.height || im.clip === null) continue;
+          const li = await im.get();
+          if (li) layers.push({ frame: frameOf(li, im.ctm, view), clip: im.clip });
+        }
+        return layers.length ? layeredFrame(frame, layers, view) : frame;
       } finally {
         page.cleanup();
       }

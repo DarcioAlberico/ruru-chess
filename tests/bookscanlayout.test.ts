@@ -2,7 +2,7 @@
 // zoned pages (full-width text between two-column zones), page headers with varying text,
 // and one-move-per-line books ("3 ... f5"), where the main line is saved by move position.
 import { describe, expect, it } from 'vitest';
-import { bookColumnHints, dropStrayLabels, fontRoles, imageHoldsText, labelsFromImage, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { bookColumnHints, dropStrayLabels, fontRoles, clipPath, imageHoldsText, labelsFromImage, layeredFrame, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
 import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
@@ -1171,6 +1171,35 @@ describe('τάβλες ενός τεστ με κωδικό γράμματος α
   it('όχι με λιγότερες από 3 τέτοιες τάβλες στο βιβλίο', () => {
     const paras = toParagraphs(lines((n) => (n === 1 ? 'F-1' : 'Note')) as never, {});
     expect(paras.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual([null, null, null, null]);
+  });
+});
+
+describe('σκαναρισμένη σελίδα σε στρώσεις: φόντο και από πάνω εικόνα κομμένη σε περιοχές', () => {
+  // σελίδα 100 × 100 pt (view: y προς τα κάτω), φόντο 100 × 100 px λευκό, στρώση 200 × 200 px μαύρη
+  const view = [1, 0, 0, -1, 0, 100] as [number, number, number, number, number, number];
+  const gray = (w: number, h: number, v: number) => ({ w, h, px: new Uint8Array(w * h).fill(v) });
+  const base = { img: gray(100, 100, 255), x0: 0, y0: 0, w: 100, h: 100 };
+  const layer = { img: gray(200, 200, 0), x0: 0, y0: 0, w: 100, h: 100 };
+  const at = (f: { img: { w: number; px: Uint8Array }; w: number }, x: number, y: number) => {
+    const k = f.img.w / f.w;
+    return f.img.px[Math.floor(y * k) * f.img.w + Math.floor(x * k)];
+  };
+
+  it('η στρώση μπαίνει μόνο μέσα στο μονοπάτι αποκοπής της, στην πιο λεπτή ανάλυση', () => {
+    // αποκοπή: το τετράγωνο 10–40 × 10–40 του PDF (y προς τα πάνω) = 10–40 × 60–90 στη σελίδα
+    const clip = clipPath([28, [[0, 10, 10, 1, 40, 10, 1, 40, 40, 1, 10, 40, 4]]], [1, 0, 0, 1, 0, 0], 'nonzero');
+    const f = layeredFrame(base, [{ frame: layer, clip }], view);
+    expect(f.img.w).toBe(200);
+    expect(at(f, 25, 75)).toBe(0);
+    expect(at(f, 25, 25)).toBe(255);
+    expect(at(f, 75, 75)).toBe(255);
+  });
+
+  it('δύο τετράγωνα σε ένα μονοπάτι, και χωρίς αποκοπή όλη η στρώση', () => {
+    const clip = clipPath([28, [[0, 10, 10, 1, 20, 10, 1, 20, 20, 1, 10, 20, 4, 0, 60, 60, 1, 70, 60, 1, 70, 70, 1, 60, 70, 4]]], [1, 0, 0, 1, 0, 0], 'evenodd');
+    const f = layeredFrame(base, [{ frame: layer, clip }], view);
+    expect([at(f, 15, 85), at(f, 65, 35), at(f, 40, 50)]).toEqual([0, 0, 255]);
+    expect(at(layeredFrame(base, [{ frame: layer }], view), 50, 50)).toBe(0);
   });
 });
 
