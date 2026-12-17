@@ -257,9 +257,9 @@ export default {
         {
           title: 'Databases & Search',
           items: [
-            ['PGN, ChessBase & Scid', 'Open .pgn, .cbh, .cbv and .si4 files, even inside .7z/.zip, without altering originals.'],
+            ['PGN, ChessBase & Scid 5', 'Open .pgn, .cbh, .cbv, .si4 and .si5 files (even inside .7z/.zip) plus 1-click Lichess studies without altering originals.'],
             ['Deep search engine', 'Filter by player, Elo, ECO, year, exact position, material balance, or piece maneuvers.'],
-            ['Database cleanup & merge', 'Remove duplicate games, unify player name spellings, merge games with all variations, and manually sync Lichess / Chess.com “My Games”.'],
+            ['Database cleanup, Name Editor & Sync', 'Remove duplicates, rename or merge players/events/sites in bulk, autofill game details, merge games with variations, and sync Lichess / Chess.com “My Games” by date range.'],
             ['OTB Tournaments & Scouting', 'Live OTB tournament catalog with personal entry fees, hotel & early-bird offers, 79 currencies, .ics calendar export, and local Chess-Results (.xlsx) scouting.'],
           ],
         },
@@ -268,15 +268,15 @@ export default {
           items: [
             ['Full Game Review & Ruru Coach', 'Two-pass parallel engine (up to 4x faster), 100% local board-verified Coach explanations, Game Story, quality badges (including □), arrows, and “Practise my mistakes”.'],
             ['Stockfish, Lc0 & Maia', 'Run one or two engines side by side, safe pre-install probes, clock/eval notation toggles, plus optional 7-piece Syzygy endgame lookups.'],
-            ['Books: PDF & EPUB study', 'Study PDF and DRM-free EPUB books next to the board, with a local ONNX figurine classifier, Greek piece letters, and improved OCR / Snip.'],
-            ['Opening trees, training & Chess960', 'Build move trees from any database, spot theoretical novelties, move-by-move training, and full Chess960 support.'],
+            ['Books: PDF & EPUB study', 'Study PDF and DRM-free EPUB books next to the board, with an optional 4.7 MB layout model for multi-column scans, Header Snip, ONNX figurine classifier, and Global Screen Snip.'],
+            ['Opening trainer, coordinates & Chess960', 'Build move trees from any database, train opening lines and board coordinates, spot theoretical novelties, and play full Chess960.'],
           ],
         },
         {
           title: 'Craft & Privacy',
           items: [
             ['Desktop app for Windows, macOS & Linux', 'Standalone app with multi-window support, 5 classic pattern themes, new wood board, optional Christmas theme with snow, GPU board animations, and visual ↑ / ↓ notation navigation.'],
-            ['English & Greek', 'Figurine (♘f3), English (Nf3) or Greek (Ιf3) notation and real piece sounds.'],
+            ['10 interface languages', 'English, Greek, French, German, Spanish, Russian, Ukrainian, Turkish, Uzbek and Chinese (app and guest pages), plus figurine/letter notation and real piece sounds.'],
             ['Strict privacy by design', 'No ads, no analytics, no cookies. Online features only send what is documented.'],
             ['Open source licenses', 'GPL-3.0-or-later with AGPL-3.0 components; source code and credits are public.'],
           ],
@@ -663,9 +663,9 @@ export default {
         {
           title: 'Βάσεις & Αναζήτηση',
           items: [
-            ['PGN, ChessBase & Scid', 'Άνοιγμα .pgn, .cbh, .cbv και .si4, ακόμη και μέσα σε .7z/.zip, χωρίς αλλοίωση αρχικών.'],
+            ['PGN, ChessBase & Scid 5', 'Άνοιγμα .pgn, .cbh, .cbv, .si4 και .si5 (ακόμη και μέσα σε .7z/.zip) συν 1-click Μελέτες Lichess, χωρίς αλλοίωση αρχικών.'],
             ['Βαθιά αναζήτηση', 'Ανά παίκτη, Elo, ECO, χρονιά, θέση, υλικό ή διαδρομή κομματιού.'],
-            ['Καθαρισμός, συγχώνευση & Sync', 'Αφαίρεση διπλών παρτίδων, συγχώνευση παρτίδων με όλες τις βαριάντες και χειροκίνητος συγχρονισμός Lichess / Chess.com στις «Παρτίδες μου».'],
+            ['Καθαρισμός, Name Editor & Sync', 'Αφαίρεση διπλών, μαζική μετονομασία/συγχώνευση παικτών, αυτόματη συμπλήρωση, συγχώνευση παρτίδων και συγχρονισμός Lichess / Chess.com με επιλογή περιόδου.'],
             ['OTB Τουρνουά & Scouting', 'Ζωντανός κατάλογος τουρνουά OTB με το δικό σου παράβολο, «Προσφορές για μένα» (διαμονή/ξενοδοχεία), 79 νομίσματα, .ics και τοπικό scouting από Chess-Results (.xlsx).'],
           ],
         },
@@ -674,15 +674,15 @@ export default {
           items: [
             ['Πλήρης Ανάλυση & Ruru Coach', 'Παράλληλη μηχανή 2 περασμάτων (έως 4× πιο γρήγορη), 100% τοπικά σχόλια Coach, Ιστορία Παρτίδας, σήματα (και □), βέλη και «Εξάσκηση στα λάθη μου».'],
             ['Stockfish, Lc0 & Maia', 'Μία ή δύο μηχανές ταυτόχρονα, ασφαλής έλεγχος μηχανής, εμφάνιση/απόκρυψη χρόνων & eval, συν προαιρετικά Syzygy 7 κομματιών.'],
-            ['Βιβλία: Μελέτη PDF & EPUB', 'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα, με τοπικό ταξινομητή συμβόλων ONNX, ελληνικά γράμματα και αναβαθμισμένο OCR / Snip.'],
-            ['Δέντρα, εκπαίδευση & Chess960', 'Στατιστικά κινήσεων από κάθε βάση, εντοπισμός καινοτομιών, εκπαίδευση κίνηση προς κίνηση και πλήρης υποστήριξη Chess960.'],
+            ['Βιβλία: Μελέτη PDF & EPUB', 'Μελέτη βιβλίων PDF και EPUB (χωρίς DRM) δίπλα στη σκακιέρα, με προαιρετικό μοντέλο διάταξης 4,7 MB για δίστηλα scans, Header Snip, ONNX σύμβολα και Παγκόσμιο Screen Snip.'],
+            ['Ανοίγματα, συντεταγμένες & Chess960', 'Στατιστικά κινήσεων από κάθε βάση, νέα εκπαίδευση ανοιγμάτων & συντεταγμένων, εντοπισμός καινοτομιών και πλήρης υποστήριξη Chess960.'],
           ],
         },
         {
           title: 'Εμπειρία & Απόρρητο',
           items: [
             ['Αυτόνομη εφαρμογή Windows, macOS & Linux', 'Πολλαπλά παράθυρα, 5 νέα pattern θέματα, νέα ξύλινη σκακιέρα, προαιρετικό Χριστουγεννιάτικο θέμα με χιόνι, GPU animations και οπτική πλοήγηση ↑ / ↓ στη σημειογραφία.'],
-            ['Ελληνικά & Αγγλικά', 'Σύμβολα κομματιών (♘f3), αγγλικά ή ελληνικά γράμματα (Ιf3) και πραγματικοί ήχοι.'],
+            ['10 γλώσσες διεπαφής', 'Ελληνικά, Αγγλικά, Γαλλικά, Γερμανικά, Ισπανικά, Ρωσικά, Ουκρανικά, Τουρκικά, Ουζμπεκικά και Κινέζικα (εφαρμογή & καλεσμένοι), με σύμβολα και πραγματικούς ήχους.'],
             ['Απόρρητο από σχεδιασμό', 'Χωρίς διαφημίσεις, analytics ή cookies. Οι online λειτουργίες στέλνουν μόνο όσα γράφονται.'],
             ['Ανοιχτός κώδικας', 'Άδεια GPL-3.0-or-later με μέρη AGPL-3.0· ο κώδικας και οι πηγές είναι δημόσια.'],
           ],

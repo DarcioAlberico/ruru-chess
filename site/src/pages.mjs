@@ -2316,4 +2316,195 @@ export default [
       ctaLead: 'Δωρεάν και ανοιχτού κώδικα (GPL / AGPL) σε Windows, macOS και Linux, μαζί με τοπικές βάσεις, Stockfish, Ruru Coach και ζωντανή κοινή ανάλυση.',
     },
   },
+
+  {
+    slug: 'lichess-study-to-pgn-database',
+    img: 'reference',
+    homeSection: 'databases',
+    ctaDownloads: true,
+    en: {
+      navLabel: 'Lichess Studies & Game Sync',
+      title: 'Import Lichess Studies to Local Database & Sync Lichess / Chess.com Games | Ruru Chess',
+      description:
+        'Turn any public Lichess study into a searchable offline SQLite chess database in one click with chapters, comments, variations, and arrows intact. Sync Lichess and Chess.com games by date range and open Scid 5 (.si5), .cbh, .cbv, and .pgn files on Windows, macOS, and Linux.',
+      keywords:
+        'import lichess study to database, lichess study to pgn offline, download lichess study chapters, sync lichess and chess.com games offline, open si5 file scid 5, free chess database mac linux windows, ruru chess my games',
+      eyebrow: 'Lichess Studies, My Games Sync & Scid 5 · Free & Offline',
+      h1: 'Turn Lichess studies into local databases and sync your online games offline.',
+      lead: 'Paste any public Lichess study link or ID in <strong>Ruru Chess</strong> to turn every chapter (with variations, comments, and board arrows) into a fast local SQLite database. Keep your Lichess and Chess.com games synced by custom date range, open Scid 5 (.si5), .cbh, .cbv, and .pgn files, and run unlimited offline game reviews with Stockfish and Ruru Coach.',
+      cta: 'Download Ruru Chess Free',
+      ctaSub: 'v{version} · Windows, macOS and Linux · 100% Free & Open Source',
+      imgAlt: 'Local chess database and opening tree in Ruru Chess after importing games and Lichess studies',
+      stepsEyebrow: 'How it works',
+      stepsTitle: 'From Lichess studies and online games to your offline library in 4 steps',
+      steps: [
+        [
+          'Paste a Lichess study URL or ID',
+          'Click Lichess study in the Databases toolbar and paste any public study link. Every chapter becomes a searchable game in a new local database with all comments, variations, and colored arrows preserved.',
+        ],
+        [
+          'Connect Lichess and Chess.com in My Games',
+          'Enter your public Lichess and Chess.com usernames in My Games (no passwords needed) and keep both accounts organized inside one local database.',
+        ],
+        [
+          'Pick a date range to import past games',
+          'Choose from 1 month, 3 months, 6 months, 1 year, a custom number of months, or your full game history. Duplicates are skipped automatically.',
+        ],
+        [
+          'Review offline, clean names, and train openings',
+          'Run unlimited offline <a href="../free-chess-game-review/">Full Game Review with Ruru Coach</a>, unify player or event spellings with the bulk Name Editor, or drill chapters in the built-in Opening Trainer.',
+        ],
+      ],
+      featuresEyebrow: 'Built for everyday study',
+      featuresTitle: 'Your Lichess studies, online games, and desktop archives in one local workspace',
+      featuresLead:
+        'Instead of switching between browser tabs, manual PGN exports, and separate tools for Lichess, Chess.com, and desktop archives, Ruru Chess keeps everything locally on your computer with no subscriptions and no telemetry.',
+      cards: [
+        {
+          tag: '1-Click Study Import',
+          title: 'Full chapters, variations, comments and arrows',
+          text: 'Public Lichess studies are fetched through the official Lichess API and saved straight to a local SQLite database so you can study them offline, search positions, or export standard PGN anytime.',
+        },
+        {
+          tag: 'Lichess and Chess.com Sync',
+          title: 'Custom date range history and manual sync',
+          text: 'Sync new games whenever you want with one click, or pull months or years of past games into My Games with automatic duplicate detection and zero background tracking.',
+        },
+        {
+          tag: 'Scid 5, ChessBase and PGN',
+          title: 'Opens .si5, .si4, .cbh, .cbv and .pgn locally',
+          text: 'Bring your own desktop files alongside your online games (even inside .7z or .zip archives), autofill player/site/event tags, and clean typos across a database with the bulk Name Editor.',
+        },
+        {
+          tag: 'Video Walkthrough',
+          title: 'Watch Part 5 on YouTube (2 minutes)',
+          text: 'See Lichess and Chess.com date-range sync, offline Full Game Review with Ruru Coach, mistake practice, and 1-click Lichess study import in action in <a href="https://youtu.be/e2Clo06JKi4" rel="noopener" target="_blank">Inside Ruru Chess (Part 5)</a>.',
+        },
+      ],
+      compareEyebrow: 'Comparison',
+      compareTitle: 'Browser-only study tabs vs. Ruru Chess local databases',
+      compareCols: ['Capability', 'Browser tabs / manual PGN', 'Ruru Chess (Free Desktop)'],
+      compareRows: [
+        ['Offline access to Lichess studies', 'Requires internet or manual PGN downloads', '1-click import into searchable local SQLite database'],
+        ['Unified Lichess and Chess.com game archive', 'Split across two separate websites', 'Combined My Games database with date-range import'],
+        ['Unlimited offline game review & Coach', 'Paid limits on some sites or browser-only engines', 'Parallel local Stockfish, Ruru Coach and mistake practice'],
+        ['Open .si5, .si4, .cbh, .cbv and .pgn', 'Not supported in browser tools', 'Direct local read support on Windows, macOS and Linux'],
+        ['Bulk Name Editor & game autofill', 'Manual text editing in PGN files', 'Built-in Name Editor and database autofill with Today button'],
+      ],
+      faqEyebrow: 'Questions & Answers',
+      faqTitle: 'Lichess study import and game sync FAQ',
+      faq: [
+        [
+          'Do I need to enter my Lichess or Chess.com password?',
+          'No. Ruru Chess only uses your public username and public study URLs via the official public Lichess and Chess.com APIs. No passwords or accounts are required.',
+        ],
+        [
+          'Are variations, comments, and arrows kept when importing a Lichess study?',
+          'Yes. Chapters are imported with their move trees, sub-variations, text comments, NAG symbols, and board arrows/highlights into a local database you can use offline.',
+        ],
+        [
+          'Can Ruru Chess also open Scid 5 (.si5) and ChessBase (.cbh/.cbv) databases?',
+          'Yes. You can open your own .pgn, .cbh, .cbv, .si4, and .si5 files directly on Windows, macOS, and Linux (see the <a href="../open-cbh-cbv-files/">CBH/CBV guide</a>). No commercial databases are bundled, and Ruru Chess is not affiliated with ChessBase GmbH, Lichess, or Chess.com.',
+        ],
+        [
+          'Will importing past games create duplicates in My Games?',
+          'No. Ruru Chess checks existing games automatically and skips duplicates when syncing or importing a custom date range.',
+        ],
+      ],
+      ctaTitle: 'Keep your Lichess studies and online games together, free and offline.',
+      ctaLead: 'Free, open source (GPL / AGPL) in 10 languages for Windows, macOS, and Linux, with zero subscriptions, ads, or telemetry.',
+    },
+    el: {
+      navLabel: 'Μελέτες Lichess & Sync Παρτίδων',
+      title: 'Εισαγωγή Μελετών Lichess σε Τοπική Βάση & Sync Lichess / Chess.com | Ruru Chess',
+      description:
+        'Μετέτρεψε οποιαδήποτε δημόσια μελέτη Lichess σε τοπική βάση SQLite με ένα κλικ, διατηρώντας κεφάλαια, σχόλια, βαριάντες και βέλη. Συγχρόνισε παρτίδες Lichess και Chess.com με επιλογή περιόδου και άνοιξε αρχεία Scid 5 (.si5), .cbh, .cbv και .pgn σε Windows, macOS και Linux.',
+      keywords:
+        'εισαγωγή μελέτης lichess σε βάση, lichess study σε pgn offline, συγχρονισμός παρτίδων lichess chess.com, άνοιγμα si5 scid 5, δωρεάν σκακιστική βάση windows mac linux, ruru chess οι παρτίδες μου',
+      eyebrow: 'Μελέτες Lichess, Sync Παρτίδων & Scid 5 · Δωρεάν & Offline',
+      h1: 'Μετέτρεψε μελέτες Lichess σε τοπικές βάσεις και συγχρόνισε τις παρτίδες σου offline.',
+      lead: 'Κάνε επικόλληση οποιοδήποτε δημόσιο link μελέτης Lichess στο <strong>Ruru Chess</strong> για να μετατραπεί κάθε κεφάλαιο (με βαριάντες, σχόλια και βέλη) σε γρήγορη τοπική βάση SQLite. Συγχρόνισε τις παρτίδες σου από Lichess και Chess.com επιλέγοντας χρονικό διάστημα, άνοιξε αρχεία Scid 5 (.si5), .cbh, .cbv και .pgn, και τρέξε απεριόριστη offline ανάλυση με Stockfish και Ruru Coach.',
+      cta: 'Κατέβασε Δωρεάν το Ruru Chess',
+      ctaSub: 'v{version} · Windows, macOS & Linux · 100% Δωρεάν & Ανοιχτός Κώδικας',
+      imgAlt: 'Τοπική σκακιστική βάση και δέντρο ανοιγμάτων στο Ruru Chess μετά από εισαγωγή μελετών Lichess',
+      stepsEyebrow: 'Πώς λειτουργεί',
+      stepsTitle: 'Από μελέτες Lichess και online παρτίδες στη βιβλιοθήκη σου σε 4 βήματα',
+      steps: [
+        [
+          'Επικόλλησε link ή ID μελέτης Lichess',
+          'Πάτα «Μελέτη Lichess» στη γραμμή των Βάσεων και βάλε οποιοδήποτε δημόσιο link. Κάθε κεφάλαιο αποθηκεύεται ως ξεχωριστή παρτίδα σε νέα τοπική βάση με όλα τα σχόλια, τις βαριάντες και τα βέλη.',
+        ],
+        [
+          'Σύνδεσε Lichess και Chess.com στις Παρτίδες μου',
+          'Βάλε απλά το δημόσιο username σου από Lichess και Chess.com (χωρίς κωδικούς ή συνδέσεις λογαριασμού) για να έχεις όλες τις παρτίδες σου σε μία τοπική βάση.',
+        ],
+        [
+          'Διάλεξε χρονικό διάστημα ιστορικού',
+          'Επίλεξε 1 μήνα, 3 μήνες, 6 μήνες, 1 χρόνο, προσαρμοσμένο αριθμό μηνών ή όλο το ιστορικό σου. Οι διπλές παρτίδες παραλείπονται αυτόματα.',
+        ],
+        [
+          'Ανάλυσε offline, καθάρισε ονόματα και εξασκήσου',
+          'Τρέξε απεριόριστη offline <a href="../free-chess-game-review/">Πλήρη Ανάλυση με τον Ruru Coach</a>, διόρθωσε ονόματα μαζικά με τον Name Editor ή εξασκήσου στα κεφάλαια με τον Εκπαιδευτή Ανοιγμάτων.',
+        ],
+      ],
+      featuresEyebrow: 'Φτιαγμένο για καθημερινή μελέτη',
+      featuresTitle: 'Μελέτες Lichess, online παρτίδες και τοπικά αρχεία σε ένα πρόγραμμα',
+      featuresLead:
+        'Αντί για δεκάδες καρτέλες στον browser και χειροκίνητες εξαγωγές PGN, το Ruru Chess κρατάει τις μελέτες και τις παρτίδες σου τοπικά στον υπολογιστή σου χωρίς συνδρομές και χωρίς τηλεμετρία.',
+      cards: [
+        {
+          tag: 'Εισαγωγή με 1 κλικ',
+          title: 'Όλα τα κεφάλαια, βαριάντες, σχόλια και βέλη',
+          text: 'Οι δημόσιες μελέτες κατεβαίνουν από το επίσημο API του Lichess και αποθηκεύονται απευθείας σε τοπική βάση SQLite για offline μελέτη, αναζήτηση θέσεων και εξαγωγή PGN.',
+        },
+        {
+          tag: 'Sync Lichess & Chess.com',
+          title: 'Ιστορικό κατά περίοδο και χειροκίνητο Sync',
+          text: 'Συγχρόνισε τις νέες σου παρτίδες όποτε θέλεις με ένα κλικ ή φέρε παλιότερους μήνες και χρόνια στις «Παρτίδες μου» με αυτόματο έλεγχο διπλοεγγραφών.',
+        },
+        {
+          tag: 'Scid 5, ChessBase & PGN',
+          title: 'Ανοίγει .si5, .si4, .cbh, .cbv και .pgn τοπικά',
+          text: 'Φέρε τα δικά σου αρχεία δίπλα στις online παρτίδες σου (ακόμα και σε .7z/.zip), χρησιμοποίησε αυτόματη συμπλήρωση ονομάτων και διόρθωσε τυπογραφικά μαζικά με τον Name Editor.',
+        },
+        {
+          tag: 'Βίντεο Παρουσίαση',
+          title: 'Δες το Part 5 στο YouTube (2 λεπτά)',
+          text: 'Δες στην πράξη το Lichess & Chess.com Sync, την offline Πλήρη Ανάλυση με τον Ruru Coach, την εξάσκηση λαθών και την εισαγωγή Μελέτης Lichess στο <a href="https://youtu.be/e2Clo06JKi4" rel="noopener" target="_blank">Inside Ruru Chess (Part 5)</a>.',
+        },
+      ],
+      compareEyebrow: 'Σύγκριση',
+      compareTitle: 'Καρτέλες στον browser έναντι τοπικών βάσεων στο Ruru Chess',
+      compareCols: ['Δυνατότητα', 'Μόνο browser / χειροκίνητα PGN', 'Ruru Chess (Δωρεάν Desktop)'],
+      compareRows: [
+        ['Offline πρόσβαση σε μελέτες Lichess', 'Θέλει internet ή χειροκίνητο κατέβασμα PGN', 'Εισαγωγή με 1 κλικ σε τοπική βάση SQLite'],
+        ['Ενιαίο αρχείο Lichess & Chess.com', 'Σπασμένο σε δύο διαφορετικά sites', 'Ενιαία βάση «Οι παρτίδες μου» με επιλογή περιόδου'],
+        ['Απεριόριστη offline ανάλυση & Coach', 'Όρια σε πληρωμένα sites ή αργός browser engine', 'Παράλληλος τοπικός Stockfish, Ruru Coach & εξάσκηση λαθών'],
+        ['Άνοιγμα .si5, .si4, .cbh, .cbv & .pgn', 'Δεν υποστηρίζεται στον browser', 'Απευθείας τοπική ανάγνωση σε Windows, macOS & Linux'],
+        ['Μαζικός Name Editor & autofill', 'Χειροκίνητη διόρθωση σε αρχεία κειμένου', 'Ενσωματωμένος Name Editor και αυτόματη συμπλήρωση'],
+      ],
+      faqEyebrow: 'Συχνές Ερωτήσεις',
+      faqTitle: 'Ερωτήσεις για Μελέτες Lichess & Sync Παρτίδων',
+      faq: [
+        [
+          'Χρειάζεται να βάλω κωδικό Lichess ή Chess.com;',
+          'Όχι. Το Ruru Chess χρησιμοποιεί μόνο το δημόσιο username σου και δημόσια links μελετών μέσω των επίσημων δημόσιων APIs. Δεν ζητάει κωδικούς.',
+        ],
+        [
+          'Κρατάει τις βαριάντες, τα σχόλια και τα βέλη από τη μελέτη Lichess;',
+          'Ναι. Όλα τα κεφάλαια εισάγονται με τις βαριάντες, τα σχόλια κειμένου, τα σύμβολα αξιολόγησης και τα βέλη στη σκακιέρα.',
+        ],
+        [
+          'Ανοίγει και βάσεις Scid 5 (.si5) και ChessBase (.cbh/.cbv);',
+          'Ναι. Μπορείς να ανοίξεις τα δικά σου αρχεία .pgn, .cbh, .cbv, .si4 και .si5 σε Windows, macOS και Linux (δες τον <a href="../open-cbh-cbv-files/">οδηγό CBH/CBV</a>). Δεν περιλαμβάνονται εμπορικές βάσεις και το Ruru Chess δεν σχετίζεται με ChessBase GmbH, Lichess ή Chess.com.',
+        ],
+        [
+          'Θα μπουν διπλές παρτίδες αν κάνω εισαγωγή παλιών μηνών;',
+          'Όχι. Το Ruru Chess ελέγχει αυτόματα τις υπάρχουσες παρτίδες και παραλείπει τις διπλοεγγραφές.',
+        ],
+      ],
+      ctaTitle: 'Κράτα τις μελέτες Lichess και τις παρτίδες σου μαζί, δωρεάν και offline.',
+      ctaLead: 'Δωρεάν και ανοιχτού κώδικα (GPL / AGPL) σε 10 γλώσσες για Windows, macOS και Linux, χωρίς συνδρομές, διαφημίσεις ή τηλεμετρία.',
+    },
+  },
 ];
