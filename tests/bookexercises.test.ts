@@ -295,3 +295,37 @@ describe('τάβλες που ήρθαν με τον αριθμό της άσκ�
   });
 });
 
+describe('άσκηση κεφαλαίου ανοιγμάτων: η λύση είναι όλη η παρτίδα από την αρχή', () => {
+  const book = (mark: string) =>
+    parseBook(
+      [
+        diagram({ placement: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', label: '1-1', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1-2', turn: 'b' }),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: '1-3', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        para(`1.e4 e5 2.Nf3 Nc6 ${mark} 3.Bb5! (2 points) 3...a6 4.Ba4`),
+        para('Ex. 1-2'),
+        para('T.Brown - J.Green Paris 1910'),
+        para('1...Ra1 mate (1 point)'),
+      ],
+      { title: 'Test', author: '' },
+    );
+
+  it('με «Diagram Ex. 1-1» εκεί που φτάνει στη θέση: η παρτίδα από την αρχική θέση, με τους παίκτες της', () => {
+    const g = book('Diagram Ex. 1-1').games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(g.headers.White).toBe('J.Smith');
+    expect(g.headers.FEN).toBeUndefined();
+    expect(g.root.children[0]?.san).toBe('e4');
+    const sans: string[] = [];
+    for (let n = g.root.children[0]; n; n = n.children[0]) sans.push(n.san);
+    expect(sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']);
+  });
+
+  it('χωρίς το σημάδι: η άσκηση μένει χωρίς λύση, όπως πριν', () => {
+    const g = book('').games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(g.root.children.length).toBe(0);
+  });
+});
+

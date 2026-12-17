@@ -4562,8 +4562,8 @@ function playersKey(text: string): string {
   return a.length >= 3 && b.length >= 3 ? `${a}|${b}` : '';
 }
 
-function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>; consumed: Set<number>; breaks?: Map<number, { head: string; skip: boolean }> } {
-  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[] }>();
+function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean }>; consumed: Set<number>; breaks?: Map<number, { head: string; skip: boolean }> } {
+  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean }>();
   const consumed = new Set<number>();
   const byLabel = new Map<string, number[]>();
   // (also by caption players: in two-column image diagrams, the number sometimes drifts to the adjacent
@@ -4825,6 +4825,15 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     // (from the first numbered move: before it the prose has squares, "a6, b6 and c6", that are not moves)
     const at = first ? (FIRST_MOVE_RE.exec(first.text)?.index ?? 0) : 0;
     if (!first || firstMoveFits(paras[d].diagram!, first.text.slice(at), bare) !== false) continue;
+    // (unless the game names its exercise where it reaches the position, "… 8...♘ge7?? Diagram Ex. 4-3 Danger! 9.♗xc4!":
+    // an opening chapter's exercise whose solution is the whole game from move 1; it starts from the initial position)
+    const label = paras[d].diagram!.label ?? '';
+    const mark = /^\d{1,2}-\d{1,2}$/.test(label) ? new RegExp(`diagram\\s+ex\\s?\\.?\\s?${label.replace('-', '\\s?[-–]\\s?')}(?!\\d)`, 'i') : null;
+    const from = first.text.slice(at).trimStart();
+    if (mark && /^1\s?\./.test(from) && firstMoveFits({ placement: START_FEN.split(' ')[0], turn: 'w', label: null, caption: '' }, from, bare) === true && sol.paras.some((q) => mark.test(q.text))) {
+      sol.fromStart = true;
+      continue;
+    }
     solutions.delete(d);
     // (not the paragraph shared with the previous solution, when the label was stuck inside it)
     for (const k of sol.ex!) if (![...solutions.values()].some((o) => o.ex?.includes(k))) consumed.delete(k);
@@ -5927,7 +5936,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   let exerciseGames = 0;
   // after an exercise diagram: moveless text until the next exercise belongs to the page (headers, etc.)
   let afterExercise = false;
-  const exerciseGame = (d: BookDiagram, solution: { head: string; paras: BookParagraph[]; loose?: boolean } | undefined) => {
+  const exerciseGame = (d: BookDiagram, solution: { head: string; paras: BookParagraph[]; loose?: boolean; fromStart?: boolean } | undefined) => {
     finish();
     const h = exerciseHeaders(solution?.head || d.caption);
     // (exercise with its solution in the theory section: "Exercise 3" and the chapter containing the solution)
@@ -5951,8 +5960,11 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       b.note(`Η λύση είναι στη θεωρία του κεφαλαίου ${ref.chapter}${ref.title ? ` (${ref.title})` : ''}, σελίδα ${ref.page} του βιβλίου.`);
     }
     b.exercise = true;
-    if (!b.startFrom(d.placement, d.turn, d.fen)) b.note('(Η θέση του διαγράμματος δεν αναγνωρίστηκε.)');
-    if (d.id !== undefined) Object.assign(b, { probe: { id: d.id, turn: d.turn, moves: [] }, fromImage: true });
+    // (a solution that is the whole game from move 1: from the initial position, the exercise's position on its way)
+    if (!solution?.fromStart) {
+      if (!b.startFrom(d.placement, d.turn, d.fen)) b.note('(Η θέση του διαγράμματος δεν αναγνωρίστηκε.)');
+      if (d.id !== undefined) Object.assign(b, { probe: { id: d.id, turn: d.turn, moves: [] }, fromImage: true });
+    }
     if (!h.white && !ref && (solution?.head || d.caption)) b.note(solution?.head || d.caption);
     // (after `startFrom`, which creates a new game)
     if (ref) exerciseOf.set(b.game, ref);
@@ -6019,6 +6031,16 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
           if (sol.intro) builder.note(sol.intro);
           if (sol.loose) builder.note('(Η λύση του βιβλίου δεν ταιριάζει στη θέση του διαγράμματος: λάθος του βιβλίου ή του PDF.)');
           for (const sp of sol.paras) builder.paragraph(sp);
+          if (sol.fromStart) {
+            // (the game passes through the exercise's position, or says so)
+            let n: GameNode | undefined = builder.game.root;
+            let seen = false;
+            while (n && !seen) {
+              seen = n.fen.split(' ')[0] === d.placement;
+              n = n.children[0];
+            }
+            if (!seen) builder.note('(Η λύση του βιβλίου δεν ταιριάζει στη θέση του διαγράμματος: λάθος του βιβλίου ή του PDF.)');
+          }
           finish();
         }
       } else {
