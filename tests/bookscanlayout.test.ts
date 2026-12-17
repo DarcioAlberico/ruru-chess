@@ -1234,3 +1234,20 @@ describe('πρώτη σελίδα κεφαλαίου: πλαίσιο «Contents�
   });
 });
 
+describe('επικεφαλίδα σπασμένη σε δύο γραμμές, η δεύτερη στο μέγεθος του κειμένου', () => {
+  const body = (y0: number) => Array.from({ length: 24 }, (_, k) => row(1, y0 - k * 12, 'Pawn endings are an ideal training ground'.split(' ').map((w, j) => seg(w, 50 + j * 45))));
+  const head = (font = 'ocr-b', end = 'with the') => ({ ...row(1, 720, `The most important methods of play ${end}`.split(' ').map((w, j) => seg(w, 50 + j * 50, font))), size: 14 });
+  const tail = (font = 'ocr-b') => row(1, 707, [seg('bishop', 50, font), seg('pair', 85, font)]);
+
+  it('σύντομη γραμμή από λέξεις αμέσως από κάτω, στο ίδιο περιθώριο και στα ίδια έντονα: η συνέχεια της επικεφαλίδας', () => {
+    const paras = toParagraphs([head(), tail(), ...body(690)] as never, {});
+    expect(paras.filter((p) => p.heading).map((p) => p.text)).toEqual(['The most important methods of play with the bishop pair']);
+    expect(paras[1].text).toMatch(/^Pawn endings/);
+  });
+
+  it('όχι σε κανονικά γράμματα, ούτε μετά από τελεία', () => {
+    expect(toParagraphs([head(), tail('ocr'), ...body(690)] as never, {}).filter((p) => p.heading).map((p) => p.text)).toEqual(['The most important methods of play with the']);
+    expect(toParagraphs([head('ocr-b', 'with the end.'), tail(), ...body(690)] as never, {}).filter((p) => p.heading).map((p) => p.text)).toEqual(['The most important methods of play with the end.']);
+  });
+});
+
