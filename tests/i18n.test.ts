@@ -553,7 +553,7 @@ describe('the "My Games" database name', () => {
     expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['My Games', 'My Games', 'Club games']);
     setLocaleDict('pt', JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>);
     await loadLanguage('pt');
-    expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['Minhas partidas', 'My Games', 'Club games']);
+    expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['Minhas Partidas', 'My Games', 'Club games']);
   });
 });
 
