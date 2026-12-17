@@ -329,3 +329,27 @@ describe('άσκηση κεφαλαίου ανοιγμάτων: η λύση εί
   });
 });
 
+describe('παρτίδα ανοίγματος με χαλασμένο λάθος πριν από τη θέση της άσκησης', () => {
+  it('η λύση συνεχίζει από την τάβλα, στο «Diagram Ex. 1-1», και τα προηγούμενα μένουν ως σχόλιο', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R', label: '1-1', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1-2', turn: 'b' }),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: '1-3', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        // (ο αναγνώστης χάλασε το «3.Bc4»)
+        para('1.e4 e5 2.Nf3 Nc6 3..?c4 Nf6 Diagram Ex. 1-1 4.Ng5! (2 points) 4...d5 5.exd5 Na5 6.Bb5+ c6 7.dxc6 bxc6'),
+        para('Ex. 1-2'),
+        para('T.Brown - J.Green Paris 1910'),
+        para('1...Ra1 mate (1 point)'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const g = res.games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(g.headers.White).toBe('J.Smith');
+    expect(g.root.children[0]?.san).toBe('Ng5');
+  });
+});
+
