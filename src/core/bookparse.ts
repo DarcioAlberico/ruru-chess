@@ -4617,7 +4617,8 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
   });
   const exRe = either(EX_LABEL_RE, TEST_LABEL_RE);
   const midRe = either(EX_LABEL_MID_RE, TEST_LABEL_MID_RE);
-  const exOnly = exLabels.length >= 3 || lettered;
+  // (or boards that came with their exercise number, "1-5", read above each one)
+  const exOnly = exLabels.length >= 3 || lettered || paras.filter((p) => /^\d{1,2}-\d{1,2}$/.test(p.diagram?.label ?? '')).length >= 3;
   if (exOnly) {
     for (const [i, label, j] of exLabels) {
       paras[i] = { ...paras[i], diagram: { ...paras[i].diagram!, label } };
