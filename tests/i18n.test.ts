@@ -542,6 +542,28 @@ describe('server messages (Greek on the server, translated by the window)', () =
   });
 });
 
+describe('bots in Portuguese', () => {
+  afterEach(async () => {
+    await loadLanguage('en');
+  });
+
+  it('every bot has its name, description and lines in Portuguese, with Brazilian names', async () => {
+    const { ENGINE_BOTS, LEELA_BOT, maiaBot } = await import('../src/web/play/bots.ts');
+    // other tests leave a small test dictionary cached for pt
+    setLocaleDict('pt', JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>);
+    await loadLanguage('pt');
+    const t2 = (p: [string, string]) => L(p[0], p[1]);
+    const left: string[] = [];
+    for (const b of [...ENGINE_BOTS, LEELA_BOT, maiaBot(1500)]) {
+      for (const p of [b.blurb, b.says.hi, b.says.won, b.says.lost, b.says.draw]) if (t2(p) === p[1]) left.push(p[1]);
+      if (b.kind !== 'leela' && b.kind !== 'maia' && t2(b.name) === b.name[1]) left.push(b.name[1]);
+    }
+    expect(left).toEqual([]);
+    expect(ENGINE_BOTS.map((b) => t2(b.name)).slice(0, 3)).toEqual(['Marcos, o iniciante', 'Lili, a pequena', 'João do café']);
+    expect(t2(maiaBot(1500).blurb)).toBe('Joga como um humano de rating 1500: as mesmas ideias e os mesmos erros.');
+  });
+});
+
 describe('puzzle themes in Portuguese', () => {
   it('every theme has its name and description in pt.json, with no Greek or English left', () => {
     const pt = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>;
