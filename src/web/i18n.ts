@@ -125,6 +125,11 @@ function localizeIn(v: unknown, depth: number): void {
     return;
   }
   const o = v as Record<string, unknown>;
+  // the "My Games" database gets its name when created, in that language: shown in the current one
+  if (o.kind === 'mygames' && o.name === 'My Games') {
+    const mine = L('Οι παρτίδες μου', 'My games');
+    if (mine !== 'My games') o.name = mine;
+  }
   for (const k of Object.keys(o)) {
     const x = o[k];
     if (typeof x === 'string') {

@@ -542,6 +542,21 @@ describe('server messages (Greek on the server, translated by the window)', () =
   });
 });
 
+describe('the "My Games" database name', () => {
+  afterEach(async () => {
+    await loadLanguage('en');
+  });
+
+  it('shows in the current language when it kept its default name; other databases keep theirs', async () => {
+    const reply = () => ({ items: [{ id: 'a', kind: 'mygames', name: 'My Games' }, { id: 'b', kind: 'user', name: 'My Games' }, { id: 'c', kind: 'mygames', name: 'Club games' }] });
+    await loadLanguage('en');
+    expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['My Games', 'My Games', 'Club games']);
+    setLocaleDict('pt', JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>);
+    await loadLanguage('pt');
+    expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['Minhas partidas', 'My Games', 'Club games']);
+  });
+});
+
 describe('bots in Portuguese', () => {
   afterEach(async () => {
     await loadLanguage('en');
