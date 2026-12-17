@@ -2,7 +2,7 @@
 // zoned pages (full-width text between two-column zones), page headers with varying text,
 // and one-move-per-line books ("3 ... f5"), where the main line is saved by move position.
 import { describe, expect, it } from 'vitest';
-import { bookColumnHints, dropStrayLabels, fontRoles, clipPath, imageHoldsText, labelsFromImage, layeredFrame, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
+import { bookColumnHints, contentsBoxColumn, dropStrayLabels, fontRoles, clipPath, imageHoldsText, labelsFromImage, layeredFrame, lineBase, pageLines, ppBodyPt, ppBoldThreshold, ppItems, ppSizes, ppWeight, scanPitch, toParagraphs, type PpHeld } from '../src/server/books/pdf.ts';
 import { gameHeadOf } from '../src/core/bookparse.ts';
 
 const word = (str: string, x: number, y: number, w = 47, font = 'ocr') => ({ str, x, y, w, size: 10, font });
@@ -1200,6 +1200,37 @@ describe('σκαναρισμένη σελίδα σε στρώσεις: φόντ�
     const f = layeredFrame(base, [{ frame: layer, clip }], view);
     expect([at(f, 15, 85), at(f, 65, 35), at(f, 40, 50)]).toEqual([0, 0, 255]);
     expect(at(layeredFrame(base, [{ frame: layer }], view), 50, 50)).toBe(0);
+  });
+});
+
+describe('πρώτη σελίδα κεφαλαίου: πλαίσιο «Contents» αριστερά, τίτλος και κείμενο δεξιά', () => {
+  const wide = (text: string, x: number) => ({ text, font: 'ocr-h', x, end: x + text.length * 9 });
+  const page = () => [
+    row(1, 600, [seg('CHAPTER', 50, 'ocr-h')]),
+    row(1, 560, [seg('Contents', 70, 'ocr-h')]),
+    row(1, 556, [wide('Trapping', 220), wide('pieces', 300)]),
+    row(1, 540, [seg('Attacking pieces', 50)]),
+    row(1, 534, [seg('It is not only the king which can', 220)]),
+    row(1, 528, [seg('Trapping the queen', 50)]),
+    // (μία γραμμή και των δύο στηλών)
+    row(1, 518, [seg('Trapping the', 50), seg('be attacked; unprotected pieces', 220)]),
+    row(1, 506, [seg('Typical traps', 50)]),
+    row(1, 496, [seg('are also targets for this.', 220)]),
+  ];
+
+  it('πρώτα το πλαίσιο, μετά η δεξιά στήλη· η κοινή γραμμή χωρίζεται', () => {
+    const out = contentsBoxColumn(page() as never).map((l) => l.segs.map((sg) => sg.text).join(' '));
+    expect(out).toEqual(['CHAPTER', 'Contents', 'Attacking pieces', 'Trapping the queen', 'Trapping the', 'Typical traps', 'Trapping pieces', 'It is not only the king which can', 'be attacked; unprotected pieces', 'are also targets for this.']);
+  });
+
+  it('ο τίτλος δίπλα στο «Contents», μετρημένος στο μέγεθος του πλαισίου, παίρνει το μέγεθος των γραμμάτων του', () => {
+    const t = contentsBoxColumn(page() as never).find((l) => l.segs[0].text === 'Trapping')!;
+    expect(t.size).toBeCloseTo(18, 0);
+  });
+
+  it('χωρίς πλαίσιο «Contents»: όπως ήταν', () => {
+    const lines = page().filter((l) => l.segs[0].text !== 'Contents');
+    expect(contentsBoxColumn(lines as never)).toEqual(lines);
   });
 });
 

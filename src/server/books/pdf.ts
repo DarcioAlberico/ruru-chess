@@ -2368,9 +2368,77 @@ export function joinChapterNumbers(lines: Line[]): Line[] {
   return gone.size ? out.filter((l) => !gone.has(l)) : lines;
 }
 
+/**
+ * A chapter's first page in a scanned book with a "Contents" box at the left and the chapter's title and
+ * opening text at the right: the reader returns the two columns interleaved by height ("Contents" and the title
+ * "Trapping pieces" four points apart made one paragraph), and now and then one line of both ("Candidate moves are
+ * missed" + "calculating variations", the title's second line). Over the box's height the lines are split at the
+ * widest empty gap between the columns and put in order: the box first, then the right column.
+ */
+export function contentsBoxColumn(lines: Line[]): Line[] {
+  let out = lines;
+  for (const c of lines) {
+    if (c.diagram || !c.segs.every((s) => s.font.startsWith('ocr')) || c.segs.length !== 1 || !/^contents$/i.test(c.segs[0].text.trim())) continue;
+    const sz = c.size;
+    const page = out.filter((l) => l.page === c.page && !l.diagram);
+    // the box: lines below with a word starting under "Contents", each close to the one before
+    const box: Line[] = [];
+    let y = c.y;
+    for (const o of page.filter((o) => o.y < c.y && o.segs.some((sg) => sg.x < c.x + 3 * sz)).sort((p, q) => q.y - p.y)) {
+      if (y - o.y > (box.length ? 2.2 : 3.2) * sz) break;
+      box.push(o);
+      y = o.y;
+    }
+    if (box.length < 2) continue;
+    const top = c.y + 2.5 * sz;
+    const bottom = y - 0.6 * sz;
+    const region = page.filter((l) => l.y <= top && l.y >= bottom);
+    // the widest gap between columns no word covers, right of "Contents"
+    const lo = c.x + 4 * sz;
+    const hi = c.x + 25 * sz;
+    const covered = new Uint8Array(Math.ceil(hi - lo));
+    for (const l of region) for (const sg of l.segs) for (let x = Math.max(lo, sg.x); x < Math.min(hi, sg.end); x++) covered[Math.floor(x - lo)] = 1;
+    let best: [number, number] = [0, 0];
+    for (let a = 0; a < covered.length; a++) {
+      if (covered[a]) continue;
+      let b = a;
+      while (b < covered.length && !covered[b]) b++;
+      if (b - a > best[1] - best[0]) best = [a, b];
+      a = b;
+    }
+    if (best[1] - best[0] < 2 * sz || best[1] >= covered.length) continue;
+    const cut = lo + (best[0] + best[1]) / 2;
+    const left: Line[] = [];
+    const right: Line[] = [];
+    for (const l of region) {
+      const a = l.segs.filter((sg) => sg.end <= cut);
+      const b = l.segs.filter((sg) => sg.x >= cut);
+      if (a.length + b.length !== l.segs.length) return out;
+      // (the box's lines at the box's size: one line of both columns has the title's)
+      if (a.length) left.push(b.length ? { ...l, x: a[0].x, size: Math.min(l.size, sz), segs: a } : l);
+      if (b.length) right.push(a.length ? { ...l, x: b[0].x, segs: b } : l);
+    }
+    if (!right.length || !left.some((l) => box.includes(l))) continue;
+    const byY = (p: Line, q: Line) => q.y - p.y;
+    right.sort(byY);
+    // (the title beside "Contents", which the reader measured at the box's size although its letters are wider than
+    // those of "Contents": the size its letters show)
+    const per = (l: Line) => l.segs.reduce((m, sg) => m + sg.end - sg.x, 0) / Math.max(1, l.segs.reduce((m, sg) => m + sg.text.length, 0));
+    const t = right[0];
+    if (Math.abs(t.y - c.y) <= 1.5 * sz && t.size <= sz * 1.05 && t.segs.length <= 6 && t.segs.every((sg) => /^\p{L}[\p{L}'’-]*$/u.test(sg.text)) && per(t) >= 1.25 * per(c))
+      right[0] = { ...t, size: (sz * per(t)) / per(c) };
+    const set = new Set(region);
+    const at = out.findIndex((l) => set.has(l));
+    const rest = out.filter((l) => !set.has(l));
+    out = [...rest.slice(0, at), ...left.sort(byY), ...right, ...rest.slice(at)];
+  }
+  return out;
+}
+
 export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Paragraph[] {
   if (!lines.length) return [];
   lines = joinChapterNumbers(lines);
+  lines = contentsBoxColumn(lines);
   const all = lines;
   lines = lines.filter((l) => !l.diagram);
   if (!lines.length) return [];
