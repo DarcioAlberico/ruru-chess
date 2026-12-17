@@ -1,7 +1,7 @@
 /** A standalone collection: its positions in order, grouped by section (file or theme), with their status; click a position to solve it. */
 import { useEffect, useState } from 'react';
 import { Check, Play, X } from 'lucide-react';
-import { L, Lsec, fmtNum, language } from '../i18n.ts';
+import { L, Lpos, Lsec, fmtNum, language } from '../i18n.ts';
 import { reportError } from '../store.ts';
 import { Spinner } from '../components/ui/Progress.tsx';
 import { Tag } from '../components/ui/Chip.tsx';
@@ -101,7 +101,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
               <span className="tx-colv-st" title={statusName(it.status)} aria-label={statusName(it.status)}>
                 {it.status === 'win' ? <Check className="ic ic-sm" aria-hidden /> : it.status === 'loss' ? <X className="ic ic-sm" aria-hidden /> : '·'}
               </span>
-              <span className="ellipsis">{it.titles?.[language()] || (language() !== 'el' && it.titleEn && Lsec(it.titleEn)) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
+              <span className="ellipsis">{it.titles?.[language()] || (language() !== 'el' && it.titleEn && Lpos(it.titleEn)) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
               <span className="faint tnum">{it.rating}</span>
             </button>
           ))}

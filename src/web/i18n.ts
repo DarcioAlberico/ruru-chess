@@ -164,6 +164,35 @@ export function Lsec(name: string): string {
   return m && sectionsPt[m[1]] ? `${sectionsPt[m[1]]}.${m[2]}` : name;
 }
 
+/** One " · " piece of a position title: a section prefix, a numbered section, a place with its year, "nach X". */
+function titlePiece(p: string): string {
+  const t = sectionsPt!;
+  if (t[p]) return t[p];
+  let m = /^(.+?): (.+)$/.exec(p); // Transsiberian: "Decoy: Moskau (1956)"
+  if (m && t[m[1]]) return `${t[m[1]]}: ${titlePiece(m[2])}`;
+  m = /^(.+) - (\d+)$/.exec(p); // UNED: "Pin - 12"
+  if (m && t[m[1]]) return `${t[m[1]]} - ${m[2]}`;
+  m = /^(.+) (\([^)]*\))$/.exec(p); // "Moskau (1956)", "Isla de El Hierro (2013.12.01)"
+  if (m && t[m[1]]) return `${t[m[1]]} ${m[2]}`;
+  m = /^(Nach|nach|aus) (.+)$/.exec(p); // Auerswald: "Nach Stamma" (after Stamma)
+  if (m) return `${m[1] === 'Nach' ? 'Segundo' : m[1] === 'nach' ? 'segundo' : 'de'} ${m[2]}`;
+  return p;
+}
+
+/**
+ * A position title of a tactics collection in the current language. Titles come from the sources'
+ * labels: players, events and problem books stay as they are; section names, notes ("Several
+ * variants."), German and Spanish words, and the field names of the pawn endings ("Event: ...") change.
+ */
+export function Lpos(title: string): string {
+  if (lang !== 'pt' || !sectionsPt || !title) return title;
+  const t = sectionsPt;
+  if (/^Event: /.test(title)) return title.replace(/\b(Event|Site|Date|White|Black|Result): /g, (_x, k: string) => `${t[`${k}:`] ?? `${k}:`} `);
+  const sec = Lsec(title);
+  if (sec !== title) return sec;
+  return title.split(' · ').map(titlePiece).join(' · ');
+}
+
 /** One piece of a name; puzzle tags drop the apostrophe ("Kings Pawn Game"), so that spelling is tried too. */
 function openingPiece(p: string): string {
   const t = openingsPt!;

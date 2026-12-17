@@ -12,7 +12,7 @@ import {
 } from '../src/core/lang.ts';
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
-import { L, Lo, Ls, Lsec, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { L, Lo, Lpos, Ls, Lsec, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -584,6 +584,23 @@ describe('tactics collection sections in Portuguese (locales/collections/pt.json
     expect(Lsec('Undermine.001')).toBe('Solapamento.001');
     expect(Lsec('Giri-Nakamura')).toBe('Giri-Nakamura');
     expect(Lsec('Kasparov – Topalov, Wijk aan Zee, 1999')).toBe('Kasparov – Topalov, Wijk aan Zee, 1999');
+  });
+
+  it('Lpos() translates the words of position titles and keeps names', async () => {
+    expect(Lpos('Decoy - 33 · UNED chess school')).toBe('Decoy - 33 · UNED chess school');
+    await loadLanguage('pt');
+    expect(Lpos('Decoy - 33 · UNED chess school')).toBe('Atração - 33 · Escola de xadrez da UNED');
+    expect(Lpos('Removal: Moskau (1955) · Borissenko-Simagin')).toBe('Liberação: Moscou (1955) · Borissenko-Simagin');
+    expect(Lpos('N.N.-N.N. · Several variants.')).toBe('N.N.-N.N. · Várias variantes.');
+    expect(Lpos('Nach Stamma · Just to get an advantage.')).toBe('Segundo Stamma · Só para obter vantagem.');
+    expect(Lpos('Finales desde básicos a complejos · Isla de El Hierro (2013.11.30)')).toBe('Finais do básico ao complexo · Ilha de El Hierro (2013.11.30)');
+    expect(Lpos('Event: Open, Site: Pula CRO, Date: 2009.06.28, White: Saric, Ante-Black: Luca, Ionel, Result: 1-0')).toBe(
+      'Torneio: Open, Local: Pula CRO, Data: 2009.06.28, Brancas: Saric, Ante-Pretas: Luca, Ionel, Resultado: 1-0',
+    );
+    expect(Lpos('Undermine.001')).toBe('Solapamento.001');
+    // players, events and places without a Portuguese name stay as they are
+    expect(Lpos('Wroclaw (1979) · Gliksman-Popovic')).toBe('Wroclaw (1979) · Gliksman-Popovic');
+    expect(Lpos('Anish Giri – Hikaru Nakamura, Tata Steel, 2011')).toBe('Anish Giri – Hikaru Nakamura, Tata Steel, 2011');
   });
 });
 
