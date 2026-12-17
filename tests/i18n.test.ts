@@ -13,6 +13,7 @@ import {
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
 import { L, Lo, Lpos, Ls, Lsec, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { folderLabel } from '../src/web/libraryView.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -688,5 +689,24 @@ describe('opening names in Portuguese (locales/openings/pt.json)', () => {
     expect(left).toEqual([]);
     await loadLanguage('fr');
     expect(Lo('Sicilian Defense')).toBe('Sicilian Defense');
+  });
+});
+
+describe('folders Ruru makes in its databases folder', () => {
+  afterEach(async () => {
+    await loadLanguage('en');
+  });
+
+  it('are named in Portuguese there; elsewhere, and in other languages, folders keep their names', async () => {
+    const db = 'C:/Users/u/Documents/Ruru';
+    setLocaleDict('pt', JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>);
+    await loadLanguage('pt');
+    expect(['Τακτική', 'engines', '_downloads', 'Chess'].map((n) => folderLabel(n, `${db}/`, db.toLowerCase()))).toEqual(['Táticas', 'Motores', 'Downloads', 'Chess']);
+    expect(folderLabel('engines', 'C:/Users/u/Desktop', db)).toBe('engines');
+    // Windows paths, with a trailing backslash
+    expect(folderLabel('engines', 'C:\\Ruru\\', 'C:\\Ruru')).toBe('Motores');
+    expect(folderLabel('Τακτική', db, undefined)).toBe('Τακτική');
+    await loadLanguage('en');
+    expect(folderLabel('engines', db, db)).toBe('engines');
   });
 });
