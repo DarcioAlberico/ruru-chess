@@ -12,7 +12,7 @@ import {
 } from '../src/core/lang.ts';
 import { cleanFeedback } from '../src/core/feedback.ts';
 import { buildTranslateUrl, countryDisplayName } from '../src/core/otb.ts';
-import { L, Lo, Ls, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
+import { L, Lo, Ls, Lsec, decimalSep, fmtNum, language, loadLanguage, localizeServer, openingPt, setLanguage, setLocaleDict } from '../src/web/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const LOCALES_DIR = path.join(ROOT, 'src', 'web', 'locales');
@@ -554,10 +554,36 @@ describe('puzzle themes in Portuguese', () => {
     const texts = [...Object.values(data.groups), ...Object.values(data.categories), ...Object.values(data.difficulty)].map((x) => x.en);
     for (const t of data.themes) texts.push(t.en, t.descEn);
     expect(texts.filter((k) => !pt[k])).toEqual([]);
-    const bad = /[Ͱ-Ͽ]|(the|with|and|move|piece|king|mate in)/;
+    const bad = /[Ͱ-Ͽ]|\b(the|with|and|move|piece|king|mate in)\b/;
     expect(data.themes.map((t) => pt[t.descEn]).filter((v) => bad.test(v))).toEqual([]);
     // names are labels: capitalised, without an article
     expect(data.themes.map((t) => pt[t.en]).filter((v) => !/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(v))).toEqual([]);
+  });
+});
+
+describe('tactics collection sections in Portuguese (locales/collections/pt.json)', () => {
+  afterEach(async () => {
+    await loadLanguage('en');
+  });
+
+  it('every section of every collection has Portuguese, and Lsec() uses it', async () => {
+    const { SOURCES } = await import('../src/server/tactics/sources.ts');
+    const table = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'collections', 'pt.json'), 'utf8')) as Record<string, string>;
+    const parts = new Set(SOURCES.flatMap((s) => (s.files ?? []).map((f) => f.path.split('/').pop()!.replace(/\.(fns|lst)$/, ''))));
+    // proper names that stay as they are
+    const keep = new Set(['Giri-Nakamura']);
+    expect([...parts].filter((p) => !table[p] && !keep.has(p))).toEqual([]);
+    // STS categories (from the ids in the EPD file: "STS(v1.0) Undermine.001")
+    const sts = ['Undermine', 'Open Files and Diagonals', 'Knight Outposts/Repositioning/Centralization', 'Square Vacancy', 'Bishop vs Knight', 'Recapturing', 'Offer of Simplification', 'AKPC', 'Advancement of a/b/c pawns', 'Simplification', 'King Activity', 'Center Control', 'Pawn Play in the Center', '7th Rank', 'AT'];
+    expect(sts.filter((p) => !table[p])).toEqual([]);
+    expect(Object.values(table).filter((v) => /\b(the|and|with|of|Mate in|Level|Endings)\b/.test(v))).toEqual([]);
+    expect(Lsec('Decoy')).toBe('Decoy');
+    await loadLanguage('pt');
+    expect(Lsec('Decoy')).toBe('Atração');
+    expect(Lsec('Endings, rooks and pawns')).toBe('Finais, torres e peões');
+    expect(Lsec('Undermine.001')).toBe('Solapamento.001');
+    expect(Lsec('Giri-Nakamura')).toBe('Giri-Nakamura');
+    expect(Lsec('Kasparov – Topalov, Wijk aan Zee, 1999')).toBe('Kasparov – Topalov, Wijk aan Zee, 1999');
   });
 });
 

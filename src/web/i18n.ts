@@ -147,8 +147,21 @@ export function localizeServer<T>(data: T): T {
 
 let openingsPt: Record<string, string> | null = null;
 
+// Sections of the tactics collections are the source's file names, in English ("Decoy", "Mate in 2",
+// "Endings, rooks and pawns"); STS positions are titled by their category ("Undermine.001").
+let sectionsPt: Record<string, string> | null = null;
+
 async function loadOpeningTexts(): Promise<void> {
   openingsPt ??= (await import('./locales/openings/pt.json')).default as Record<string, string>;
+  sectionsPt ??= (await import('./locales/collections/pt.json')).default as Record<string, string>;
+}
+
+/** A collection section name (or an item title "Section.NNN") in the current language. */
+export function Lsec(name: string): string {
+  if (lang !== 'pt' || !sectionsPt || !name) return name;
+  if (sectionsPt[name]) return sectionsPt[name];
+  const m = /^(.+)\.(\d+)$/.exec(name);
+  return m && sectionsPt[m[1]] ? `${sectionsPt[m[1]]}.${m[2]}` : name;
 }
 
 /** One piece of a name; puzzle tags drop the apostrophe ("Kings Pawn Game"), so that spelling is tried too. */

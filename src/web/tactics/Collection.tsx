@@ -1,7 +1,7 @@
 /** A standalone collection: its positions in order, grouped by section (file or theme), with their status; click a position to solve it. */
 import { useEffect, useState } from 'react';
 import { Check, Play, X } from 'lucide-react';
-import { L, fmtNum, language } from '../i18n.ts';
+import { L, Lsec, fmtNum, language } from '../i18n.ts';
 import { reportError } from '../store.ts';
 import { Spinner } from '../components/ui/Progress.tsx';
 import { Tag } from '../components/ui/Chip.tsx';
@@ -79,7 +79,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
                   </button>
                   {info.parts.map((x) => (
                     <button key={x.name} type="button" className={`chip${file === x.name ? ' is-on' : ''}`} aria-pressed={file === x.name} onClick={() => onFile(x.name)}>
-                      {(x.en ? L(x.name, x.en) : x.name) || L('Άλλες', 'Other')} <span className="faint tnum">{fmtNum(x.n)}</span>
+                      {(x.en ? L(x.name, x.en) : Lsec(x.name)) || L('Άλλες', 'Other')} <span className="faint tnum">{fmtNum(x.n)}</span>
                     </button>
                   ))}
                 </div>
@@ -89,7 +89,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
                   <Play className="ic" aria-hidden />
                   {L('Λύσε με τη σειρά', 'Solve in order')}
                 </button>
-                <span className="faint">{L(`από τη θέση ${fmtNum(firstOpen + 1)}${file ? ` της ενότητας «${file}»` : ''}`, `from position ${fmtNum(firstOpen + 1)}${file ? ` of “${file}”` : ''}`)}</span>
+                <span className="faint">{L(`από τη θέση ${fmtNum(firstOpen + 1)}${file ? ` της ενότητας «${file}»` : ''}`, `from position ${fmtNum(firstOpen + 1)}${file ? ` of “${Lsec(file)}”` : ''}`)}</span>
               </div>
             </>
           )}
@@ -101,7 +101,7 @@ export function CollectionBrowser({ sources, current, file, onSource, onFile, on
               <span className="tx-colv-st" title={statusName(it.status)} aria-label={statusName(it.status)}>
                 {it.status === 'win' ? <Check className="ic ic-sm" aria-hidden /> : it.status === 'loss' ? <X className="ic ic-sm" aria-hidden /> : '·'}
               </span>
-              <span className="ellipsis">{it.titles?.[language()] || (language() !== 'el' && it.titleEn) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
+              <span className="ellipsis">{it.titles?.[language()] || (language() !== 'el' && it.titleEn && Lsec(it.titleEn)) || it.title || L(`Θέση ${it.seq}`, `Position ${it.seq}`)}</span>
               <span className="faint tnum">{it.rating}</span>
             </button>
           ))}
