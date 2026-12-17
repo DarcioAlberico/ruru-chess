@@ -130,6 +130,10 @@ function localizeIn(v: unknown, depth: number): void {
     const mine = L('Οι παρτίδες μου', 'My games');
     if (mine !== 'My games') o.name = mine;
   }
+  // an opponent's preparation database is always created as "Αντίπαλος - <name>" (the server finds it by that prefix)
+  if (typeof o.kind === 'string' && typeof o.name === 'string' && o.name.startsWith('Αντίπαλος - ')) {
+    o.name = `${L('Αντίπαλος', 'Opponent')} - ${o.name.slice('Αντίπαλος - '.length)}`;
+  }
   for (const k of Object.keys(o)) {
     const x = o[k];
     if (typeof x === 'string') {

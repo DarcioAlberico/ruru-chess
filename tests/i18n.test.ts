@@ -555,6 +555,18 @@ describe('the "My Games" database name', () => {
     await loadLanguage('pt');
     expect(localizeServer(reply()).items.map((d) => d.name)).toEqual(['Minhas Partidas', 'My Games', 'Club games']);
   });
+
+  it('an opponent preparation database ("Αντίπαλος - …") shows its prefix in the current language', async () => {
+    const reply = () => ({ items: [{ id: 'p', kind: 'user', name: 'Αντίπαλος - Magnus Carlsen' }, { id: 'q', kind: 'user', name: 'Αντίπαλος' }], prep: { name: 'Αντίπαλος - x' } });
+    setLocaleDict('pt', JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'pt.json'), 'utf8')) as Record<string, string>);
+    await loadLanguage('pt');
+    const r = localizeServer(reply());
+    expect(r.items.map((d) => d.name)).toEqual(['Adversário - Magnus Carlsen', 'Αντίπαλος']);
+    // only database entries (with a kind), not other objects' names
+    expect(r.prep.name).toBe('Αντίπαλος - x');
+    await loadLanguage('en');
+    expect(localizeServer(reply()).items[0].name).toBe('Opponent - Magnus Carlsen');
+  });
 });
 
 describe('bots in Portuguese', () => {
