@@ -14,7 +14,7 @@ export default {
     schemaFeatures: [
       'Native local chess database in 10 interface languages for Windows, macOS (Apple Silicon & Intel), and Linux (.AppImage & .deb) opening .pgn, .cbh, .cbv, .si4 and .si5 (Scid 5, even inside .7z/.zip), plus 1-click Lichess Study import and bulk Name Editor',
       'Shared live chess analysis on play.ruruchess.com (no guest account, 10 languages) with multi-camera grid & Spotlight, Raise Hand queue, host Hide Notation mode, encrypted WebRTC voice, synced video, Play a Friend with Owl Emotes, Friends & Study Teams',
-      'PDF & DRM-free EPUB chess book study, Book to Database with AI page layout (PP-DocLayout-S), Header Snip, native macOS Vision OCR, Win/Mac/Linux Scan Packs, and Global Desktop Screen Snip (multi-page floating bar)',
+      'PDF & DRM-free EPUB chess book study, Book to Database with ONNX page layout (PP-DocLayout-S), Header Snip, native macOS Vision OCR, Win/Mac/Linux Scan Packs, and Global Desktop Screen Snip (multi-page floating bar)',
       'Two-pass parallel Full Game Review with audited deterministic offline Ruru Coach, mistake practice, Stockfish, Leela Chess Zero & Maia',
       'OTB Tournaments finder with personalized filters (entry fees, Offers for me, 79 currencies, .ics export & Chess-Results .xlsx scouting) and Opponent Preparation across FIDE, Lichess & Chess.com',
       'Opening Repertoire Trainer, Coordinate Trainer, Glicko-2 tactics trainer, 50 strategy lessons, 36 endgames, Watch Live and 10 human-like bots',
@@ -420,7 +420,7 @@ export default {
     schemaFeatures: [
       'Εγγενής τοπική βάση σκακιού σε 10 γλώσσες για Windows, macOS (Apple Silicon & Intel) και Linux (.AppImage & .deb) με άνοιγμα .pgn, .cbh, .cbv, .si4 και .si5 (Scid 5, ακόμα και σε .7z/.zip), εισαγωγή Μελέτης Lichess με 1 κλικ και μαζικό Name Editor',
       'Ζωντανή κοινή ανάλυση στο play.ruruchess.com (χωρίς λογαριασμό, 10 γλώσσες) με πολλές κάμερες (Grid & Spotlight), Χεράκι (Raise Hand), απόκρυψη παρτιτούρας από θεατές, κρυπτογραφημένη φωνή WebRTC, συγχρονισμένο βίντεο, Παίξε με φίλο με Owl Emotes, Φίλους & Ομάδες Μελέτης',
-      'Μελέτη βιβλίων PDF & EPUB, Βιβλίο σε Βάση με AI διάταξη σελίδας (PP-DocLayout-S), Header Snip, εγγενές macOS Vision OCR, Scan Packs (Win/Mac/Linux) και Παγκόσμιο Απόκομμα Οθόνης (έως 8 σελίδες)',
+      'Μελέτη βιβλίων PDF & EPUB, Βιβλίο σε Βάση με διάταξη σελίδας ONNX (PP-DocLayout-S), Header Snip, εγγενές macOS Vision OCR, Scan Packs (Win/Mac/Linux) και Παγκόσμιο Απόκομμα Οθόνης (έως 8 σελίδες)',
       'Πλήρης Ανάλυση 2 περασμάτων με αναβαθμισμένο τοπικό Ruru Coach χωρίς LLM, εξάσκηση στα λάθη σου, Stockfish, Leela Chess Zero & Maia',
       'Εύρεση OTB τουρνουά με προσωπικά φίλτρα (παράβολο για μένα, Προσφορές για μένα, 79 νομίσματα, .ics και Chess-Results .xlsx scouting) και Προετοιμασία Αντιπάλου από FIDE, Lichess & Chess.com',
       'Εκπαίδευση Ρεπερτορίου Ανοιγμάτων, Εκπαιδευτής Συντεταγμένων, προπόνηση τακτικής με Glicko-2, 50 μαθήματα στρατηγικής, 36 φινάλε, Watch Live και 10 bots',
