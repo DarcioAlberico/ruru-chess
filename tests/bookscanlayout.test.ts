@@ -1096,3 +1096,21 @@ describe('σελίδα με εικόνα σε όλη τη σελίδα: κρατ
     expect(imageHoldsText({ ...page(false), w: 100, h: 100 }, boxes)).toBeNull();
   });
 });
+
+describe('πίνακας βαθμολογίας στο τέλος του κεφαλαίου, τυπωμένος μεγαλύτερος από το κείμενο', () => {
+  it('οι σειρές του («25 points and above Excellent», «Good») δεν είναι επικεφαλίδες· μια πραγματική επικεφαλίδα μένει', () => {
+    const big = (y: number, words: string[], x = 60) => ({ ...row(5, y, words.map((w, k) => seg(w, x + k * 40, 'ocr-b'))), size: 14 });
+    const lines = [
+      ...Array.from({ length: 12 }, (_, k) => row(5, 700 - k * 12, [seg('Some body text of the solutions that goes on here.', 50)])),
+      big(540, ['Rook', 'endings']),
+      row(5, 520, [seg('Maximum number of points is 28', 50)]),
+      big(500, ['25', 'points', 'and', 'above', 'Excellent']),
+      big(482, ['Good'], 220),
+      big(464, ['15', 'points', 'Pass', 'mark']),
+      row(5, 440, [seg('If you scored less, read the chapter again.', 50)]),
+    ];
+    const paras = toParagraphs(lines as never, {});
+    const heads = paras.filter((p) => p.heading).map((p) => p.text);
+    expect(heads).toEqual(['Rook endings']);
+  });
+});

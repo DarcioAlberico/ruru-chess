@@ -2359,6 +2359,12 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
     for (const l of lines) if (scannedLine(l)) (by.get(l.page) ?? by.set(l.page, []).get(l.page)!).push(Math.round(l.size * 10) / 10);
     for (const [pg, xs] of by) if (xs.length >= 5) pageBase.set(pg, mode(xs));
   }
+  // a chapter's score table ("25 points and above  Excellent", "15 points  Pass mark") is printed larger than the
+  // body text; its rows became headings, named games after "Excellent" and opened empty games of their own
+  const rowOf = (l: Line) => l.segs.map((s) => s.text).join(' ').trim();
+  const scoreRow = (l: Line) => /^\W{0,3}(?:\S\s)?\d{1,3}\s?points?/i.test(rowOf(l));
+  const scorePages = new Set(lines.filter(scoreRow).map((l) => l.page));
+  const scoreLine = (l: Line) => scoreRow(l) || (scorePages.has(l.page) && /^\W{0,3}(?:excellent|very good|good|pass\s?mark)\W{0,3}$/i.test(rowOf(l)));
   const runningTop = (l: Line) => scannedLine(l) && l.y >= top.get(l.page)! - 1 && l.y >= usualTop - 1.5 * base && (topPages.get(topKey(l))?.size ?? 0) >= 3;
   // (image-based pages with bold text: main line is detected by stroke weight, not line geometry)
   const ppBold =Object.keys(roles).some((f) => f.startsWith('ocr-') && (roles[f] === 'main' || roles[f] === 'top'));
@@ -2561,7 +2567,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
           : 'single'
         : false;
     const headScale = l.segs.every((s) => s.font === 'ocr') || midMove === 'single' ? 1.35 : 1.12;
-    const heading = hasLetter && midMove !== 'multi' && (capsLine(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
+    const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
     // line with image symbols only ("⩲" wrapped to the next line after "15.♕xa7"): paragraph continuation
     const symbolsOnly = l.segs.every((s) => s.font === SYMBOL_FONT || !s.text.trim()) && cur !== null && !cur.diagram && !cur.heading;
     const caption = !symbolsOnly && (l.segs.every((s) => role(s.font, s.text) === 'caption' || roles[s.font] === 'piece') || /^(position after|(analysis )?diagram)\b/i.test(t));

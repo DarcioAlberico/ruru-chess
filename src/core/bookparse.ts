@@ -5988,6 +5988,10 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         // the text (`trusted`); following moves are always recorded (`probe`)
         const image = d.id !== undefined;
         const trusted = !image || (opts.trusted?.(d.id!) ?? false);
+        // (a board that is not an exercise ends the text after the last exercise: the text below it is its own, not a
+        // prompt to drop; otherwise the boards after the last solution of a chapter, with no heading between, lost their
+        // text and were dropped as empty games)
+        if (trusted && !(image && floating)) afterExercise = false;
         const record = () => {
           if (image && builder) (builder as Builder).probe = { id: d.id!, turn: d.turn, moves: [] };
         };

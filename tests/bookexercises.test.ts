@@ -227,3 +227,25 @@ describe('ασκήσεις με ετικέτα «Ex. 1-1» και σελίδα �
     expect(game && [game.headers.Exercise, game.headers.White, game.headers.Black, game.headers.Site, game.headers.Date]).toEqual([undefined, 'E.White', 'F.Black', 'Rome', '1950.??.??']);
   });
 });
+
+describe('τάβλες μετά την τελευταία λύση, χωρίς επικεφαλίδα ανάμεσα', () => {
+  it('δεν είναι ασκήσεις: το κείμενο κάτω από την καθεμία μένει δικό της και οι παρτίδες δεν χάνονται', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', label: '1', caption: 'Smith – Jones, London 1900', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '2', caption: 'Brown – Green, Paris 1910', turn: 'b' }),
+        para('1. John Smith – Bill Jones, London 1900 30.Ra8 mate 1–0'),
+        para('2. Tom Brown – Joe Green, Paris 1910 25...Ra1 mate 0–1'),
+        para('Count one point for each correct answer.'),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', turn: 'w', id: 7 }, 3),
+        para('The king in front of its pawn wins.', { page: 3 }),
+        diagram({ placement: '8/8/8/3k4/8/8/3K4/R7', turn: 'w', id: 8 }, 3),
+        para('The rook mates alone.', { page: 3 }),
+      ],
+      { title: 'Test', author: '', trusted: () => true },
+    );
+    const comment = (fen: string) => res.games.find((g) => g.headers.FEN?.startsWith(fen))?.root.comment;
+    expect(comment('8/8/4k3/8/8/4K3/4P3/8')).toMatch(/in front of its pawn/);
+    expect(comment('8/8/8/3k4/8/8/3K4/R7')).toMatch(/mates alone/);
+  });
+});
