@@ -228,6 +228,33 @@ describe('ασκήσεις με ετικέτα «Ex. 1-1» και σελίδα �
   });
 });
 
+describe('ετικέτα λύσης με τον αριθμό της καρτέλας του κεφαλαίου μπροστά («20 Ex. 1-1»)', () => {
+  it('είναι η ετικέτα της λύσης', () => {
+    const res = parseBook(
+      [
+        para('Ex. 1-1', { page: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', turn: 'w' }),
+        para('Ex. 1-2', { page: 1 }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', turn: 'b' }),
+        para('Ex. 1-3', { page: 1 }),
+        diagram({ placement: '7k/8/6K1/8/8/8/8/R7', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('20 Ex. 1-1'),
+        para('1.Ra8#'),
+        para('Ex. 1-2'),
+        para('1...Ra1#'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const ex = res.games.filter((g) => g.headers.Exercise);
+    expect(ex.map((g) => [g.headers.Exercise, g.mainline().map((n) => n.san).join(' ')])).toEqual([
+      ['1-1', 'Ra8#'],
+      ['1-2', 'Ra1#'],
+      ['1-3', ''],
+    ]);
+  });
+});
+
 describe('τάβλες μετά την τελευταία λύση, χωρίς επικεφαλίδα ανάμεσα', () => {
   it('δεν είναι ασκήσεις: το κείμενο κάτω από την καθεμία μένει δικό της και οι παρτίδες δεν χάνονται', () => {
     const res = parseBook(

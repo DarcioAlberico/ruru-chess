@@ -1918,12 +1918,35 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
   const g = depth < 2 ? (gutterOf(items) ?? narrowOcrGutter(items) ?? (hint ? hintedGutter(items, hint) : null)) : null;
   if (!g) return depth === 0 && cells && cells.length > 1 ? cellLines(items, page, cells) : groupLines(items, page);
   const mid = (g.left + g.right) / 2;
+  // a word the reader ran across the gutter, from the end of a left line into the start of the right one ("♕c5" and
+  // "1.♘d5!" read as one word): split where a move number begins, at the place nearest the right column's edge
+  items = items.flatMap((it) => {
+    if (it.diagram || !(it.x < g.left - 1 && it.x + it.w > g.right + 1)) return [it];
+    const n = it.str.length;
+    let at = -1;
+    let dist = Infinity;
+    for (let k = 1; k < n; k++) {
+      // (not inside the number: "h4|12.f5" and "♕c5|1.♘d5", not "h41|2.f5" nor "c|51.♘d5")
+      if (/\s/.test(it.str[k - 1]) || !/^\d{1,3}\.(?:\.\.)?\S/.test(it.str.slice(k)) || /(?:[a-h][1-8]\d|[a-h])$/.test(it.str.slice(0, k))) continue;
+      const d = Math.abs(it.x + (it.w * k) / n - g.right);
+      if (d < dist) [at, dist] = [k, d];
+    }
+    if (at < 0 || dist > 2 * it.size) return [it];
+    const x = it.x + (it.w * at) / n;
+    return [
+      { ...it, str: it.str.slice(0, at), w: x - it.x },
+      { ...it, str: it.str.slice(at), x, w: it.x + it.w - x },
+    ];
+  });
   const nonDiag = items.filter((it) => !it.diagram);
   const ocrSizes = nonDiag.filter((it) => it.str.trim()).map((it) => it.size).sort((a, b) => a - b);
   const bodySize = ocrSizes[ocrSizes.length >> 1] ?? 10;
   const tightOcr = nonDiag.length > 0 && g.right - g.left < bodySize * 0.75 && nonDiag.every((it) => it.systemOcr === true);
   const pad = tightOcr ? bodySize * 0.6 : 1;
-  const wide = items.filter((it) => it.x < g.left - pad && it.x + it.w > g.right + pad);
+  const sameRow = (o: Item, it: Item) => Math.abs(o.y - it.y) <= Math.max(2, 0.35 * Math.min(o.size, it.size));
+  // (not a word whose box runs over the first word of the right column on its line, "principal|dxe5" read as
+  // "principald" reaching into it: the reader's box overshot the gutter, the line is two columns as the others)
+  const wide = items.filter((it) => it.x < g.left - pad && it.x + it.w > g.right + pad && (it.diagram || !items.some((o) => o !== it && !o.diagram && o.str.trim() && sameRow(o, it) && o.x >= g.right - pad - 1 && o.x < it.x + it.w)));
   // word crossing the column gutter: its entire line is full-width (page header split into words,
   // "GAME 2: A. | KHALIFMAN | - E. SVESHNIKOV 17": otherwise its fragments went to the start of each column)
   for (const s of [...wide]) {
@@ -2985,6 +3008,9 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       moveLine(prev) ||
       gameLine(l) ||
       gameLine(prev) ||
+      // image page: an exercise's solution label in bold ("Ex. 2-8"), at the top of the next column or after a result the
+      // reader garbled, starts the solution and does not end the one before it
+      (scan && /^ocr-[bh]/.test(l.segs[0].font) && /^Ex\s?\.?\s?\d{1,2}\s?[-–]\s?\d{1,2}(?!\d)/.test(t)) ||
       // image page: section with a dotted label ("A. 8.a3", "B1. 11.f4"), and lines of the
       // section index before it ("A. 8.a3 - page 79")
       (ppBold && /^[A-Z]\d{0,2}[a-z]?\.\s*\d{1,3}\.\S/.test(t)) ||

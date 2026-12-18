@@ -4018,8 +4018,9 @@ const SOLUTION_RE = /^\s*(?:(?:exercise|ex\.|position|puzzle|problem|test|diagra
 /** Exercise code with letter and chapter ("E3.01 **"): below the diagram, and at the start of the solution. */
 const CODE_LABEL_RE = /^\s*(?:[WB]\s+)?([A-Z]\d{1,2}\.\d{1,3})(?=[\s*/]|$)/;
 const CODE_SOLUTION_RE = /^\s*([A-Z]\d{1,2}\.\d{1,3})()\s+(\S.*)$/;
-// exercise label "Ex. 6-7" (chapter-number; from an image, with junk around it: ">Ex. 6-1<", "YEx. 6-4 ★")
-const EX_LABEL_RE = /^\W{0,2}\p{Lu}?\W?Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
+// exercise label "Ex. 6-7" (chapter-number; from an image, with junk around it: ">Ex. 6-1<", "YEx. 6-4 ★", a number from the
+// margin's chapter tab before it)
+const EX_LABEL_RE = /^\W{0,2}(?:\d{1,2}\s)?\p{Lu}?\W?Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
 const EX_LABEL_REST_RE = /^[\s<>★*.]*/;
 // "Ex. 6-11" stuck to the end of the previous solution (after the end of a sentence or an evaluation sign)
 const EX_LABEL_MID_RE = /(?<=[.!?+#)–-]\s{0,2}|\b[01½]-[01½]\s)Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
