@@ -353,3 +353,54 @@ describe('παρτίδα ανοίγματος με χαλασμένο λάθος
   });
 });
 
+describe('σημάδι «Diagram 1-1» χωρίς «Ex.» στη λύση που είναι όλη η παρτίδα', () => {
+  const others = [
+    diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1-2', turn: 'b' }),
+    diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: '1-3', turn: 'w' }),
+  ];
+  const rest = [para('Ex. 1-2'), para('T.Brown - J.Green Paris 1910'), para('1...Ra1 mate (1 point)')];
+  const line = (g: { root: { children: Array<{ san: string; children: unknown[] }> } }) => {
+    const sans: string[] = [];
+    for (let n = g.root.children[0] as { san: string; children: unknown[] } | undefined; n; n = n.children[0] as typeof n) sans.push(n.san);
+    return sans;
+  };
+
+  it('μόνο του σε κεντραρισμένη γραμμή, μετά από βαριάντα: η παρτίδα συνεχίζει από τη θέση της τάβλας', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: 'r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/RNBQK2R', label: '1-1', turn: 'w' }),
+        ...others,
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        para('1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5? (5...Na5)'),
+        para('Diagram 1-1', { centered: true }),
+        para('6.Nxf7! (2 points) 6...Kxf7 7.Qf3+ Ke6'),
+        ...rest,
+      ],
+      { title: 'Test', author: '' },
+    );
+    const g = res.games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(g.headers.White).toBe('J.Smith');
+    expect(line(g)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5', 'Nxf7', 'Kxf7', 'Qf3+', 'Ke6']);
+  });
+
+  it('το πρώτο κίνημα παίζεται κατά τύχη και στην τάβλα: η λύση από την τάβλα, στο σημάδι', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: 'rn1qkb1r/ppp1pppp/5n2/3pNb2/3P4/8/PPP1PPPP/RNBQKB1R', label: '1-1', turn: 'w' }),
+        ...others,
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        para('1.Nf3 d5 2.Ne5 Nf6 3.d4 Bf5 Diagram 1-1 4.c4! (1 point) 4...e6 5.Nc3 c6 6.Qb3'),
+        ...rest,
+      ],
+      { title: 'Test', author: '' },
+    );
+    const g = res.games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(line(g)).toEqual(['c4', 'e6', 'Nc3', 'c6', 'Qb3']);
+    expect(g.root.comment).toMatch(/1\.Nf3 d5/);
+  });
+});
+
