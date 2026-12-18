@@ -1237,13 +1237,16 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
         const vp = page.getViewport({ scale: 1 });
         const view = vp.transform as Mat;
         const frame = frameOf(g, big!.ctm, view);
-        // (layers over it: images of at least 5% of the page drawn after it, except where their clip cannot be followed)
+        // (layers over it: images of at least 5% of the page drawn after it, except where their clip cannot be followed;
+        // only over a background that is the page's picture, not a heading strip on a text page whose other images
+        // would together pass for one)
         const layers: Array<{ frame: Frame; clip?: Clip | null }> = [];
-        for (const im of imgs.slice(imgs.indexOf(big!) + 1)) {
-          if (area(im.ctm) < 0.05 * vp.width * vp.height || im.clip === null) continue;
-          const li = await im.get();
-          if (li) layers.push({ frame: frameOf(li, im.ctm, view), clip: im.clip });
-        }
+        if (area(big!.ctm) >= 0.5 * vp.width * vp.height)
+          for (const im of imgs.slice(imgs.indexOf(big!) + 1)) {
+            if (area(im.ctm) < 0.05 * vp.width * vp.height || im.clip === null) continue;
+            const li = await im.get();
+            if (li) layers.push({ frame: frameOf(li, im.ctm, view), clip: im.clip });
+          }
         return layers.length ? layeredFrame(frame, layers, view) : frame;
       } finally {
         page.cleanup();
