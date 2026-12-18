@@ -374,3 +374,14 @@ describe('άνοιγμα κεφαλαίου σε σαρωμένη σελίδα: 
     expect(whites).toContain('2. Evaluation of the position');
   });
 });
+
+describe('όνομα κάτω από την ετικέτα ενός διαγράμματος, πριν από τις κινήσεις του', () => {
+  it('ο συνθέτης της σπουδής («Diagram 24-3» / «Zairab» / «1.Re3!»): όχι ενότητα για τις επόμενες παρτίδες', () => {
+    const book = parseBook(
+      [heading('Chapter 24'), heading('Rook against knight'), para('Diagram 24-3'), heading('Zairab'), para('1.e4 e5 2.Nf3 Nc6'), para('Diagram 24-4'), para('1.d4 d5 2.c4 e6')],
+      { title: 'T', author: '' },
+    );
+    expect(book.games.map((g) => g.headers.Black)).not.toContain('Zairab');
+  });
+});
+
