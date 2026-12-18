@@ -4011,6 +4011,10 @@ const EX_LABEL_RE = /^\W{0,2}\p{Lu}?\W?Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})
 const EX_LABEL_REST_RE = /^[\s<>★*.]*/;
 // "Ex. 6-11" stuck to the end of the previous solution (after the end of a sentence or an evaluation sign)
 const EX_LABEL_MID_RE = /(?<=[.!?+#)–-]\s{0,2}|\b[01½]-[01½]\s)Ex\s?\.?\s?(\d{1,2})\s?[-–]\s?(\d{1,2})(?!\d)/u;
+/** A test's letter code ("F-4", "F-12 Tactics/Chapter 20 …"), at the start of a solution, after up to one short word of reader noise. */
+const TEST_LABEL_RE = /^\W{0,2}(?:\p{L}{1,4}\s)?([A-Z])\s?[-–]\s?(\d{1,2})(?!\d)(?=\s|$)/u;
+/** The same code inside a paragraph, where the previous solution ends (after a sentence or an evaluation sign). */
+const TEST_LABEL_MID_RE = /(?<=[.!?+#)±∓=–-]\s{1,2}|\b[01½]-[01½]\s)([A-Z])\s?[-–]\s?(\d{1,2})(?!\d)(?=\s)/u;
 /** Exercise number as stored in `diagram.label`: "07" = "7", code "E3.01" as is. */
 const labelOf = (s: string) => (/^\d+$/.test(s) ? String(Number(s)) : s);
 /** First numbered move inside the text (including piece symbols). */
@@ -4591,7 +4595,20 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     const m = EX_LABEL_RE.exec(t);
     if (m && t.length === m[0].length + EX_LABEL_REST_RE.exec(t.slice(m[0].length))![0].length) exLabels.push([i, `${m[1]}-${m[2]}`, i - 1]);
   });
-  const exOnly = exLabels.length >= 3;
+  // (a test whose boards carry letter codes, "F-4": its solutions start with the code, as with "Ex. 6-7")
+  const lettered = paras.filter((p) => /^[A-Z]-\d{1,2}$/.test(p.diagram?.label ?? '')).length >= 3;
+  // (both kinds in one book: the earlier match; the two give their label in the same groups)
+  const either = (a: RegExp, b: RegExp) => ({
+    exec: (t: string) => {
+      const m = a.exec(t);
+      const n = lettered ? b.exec(t) : null;
+      return !n || (m && m.index <= n.index) ? m : n;
+    },
+    test: (t: string) => a.test(t) || (lettered && b.test(t)),
+  });
+  const exRe = either(EX_LABEL_RE, TEST_LABEL_RE);
+  const midRe = either(EX_LABEL_MID_RE, TEST_LABEL_MID_RE);
+  const exOnly = exLabels.length >= 3 || lettered;
   if (exOnly) {
     for (const [i, label, j] of exLabels) {
       paras[i] = { ...paras[i], diagram: { ...paras[i].diagram!, label } };
@@ -4613,6 +4630,12 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
   // Year", as in the other exercises; "Variation from the game" goes to the opening comment
   const exHead = (c: NonNullable<typeof cur>, text: string) => {
     let t = text.replace(/\s+/g, ' ').trim();
+    // (a test's reference to the chapter it repeats, "Positional play/Chapter 21": to the opening comment too)
+    const ref = /^\p{L}[\p{L} ]{2,30}\/\s?chapter\s?\d{1,2}\b/iu.exec(t);
+    if (ref) {
+      c.intro = [c.intro, ref[0]].filter(Boolean).join(' ');
+      t = t.slice(ref[0].length).trim();
+    }
     const v = /variation from the game/i.exec(t);
     if (v) {
       c.intro = [c.intro, v[0]].filter(Boolean).join(' ');
@@ -4631,7 +4654,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
   // the first part stays in this one and the rest opens the other
   const takeMoves = (q: BookParagraph, i: number) => {
     for (;;) {
-      const mid = EX_LABEL_MID_RE.exec(q.text);
+      const mid = midRe.exec(q.text);
       const at = mid ? (byLabel.get(`${mid[1]}-${mid[2]}`) ?? []).filter((d) => d < i && !solutions.has(d)) : [];
       if (!mid || !at.length) {
         if (q.text.trim()) cur!.paras.push(q);
@@ -4653,7 +4676,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     if (consumed.has(i)) continue;
     // an "Ex. 6-7" solution on the solutions page: the label, then the players, the year, the site (headings or short
     // paragraphs without moves: the solution's header), then the moves
-    const ex = exOnly && !p.diagram ? EX_LABEL_RE.exec(p.text) : null;
+    const ex = exOnly && !p.diagram ? exRe.exec(p.text) : null;
     const exAt = ex ? (byLabel.get(`${ex[1]}-${ex[2]}`) ?? []).filter((d) => d < i && !solutions.has(d)) : [];
     if (ex && exAt.length) {
       const rest = p.text.slice(ex[0].length).replace(EX_LABEL_REST_RE, '');
@@ -4661,7 +4684,12 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
       const moves = FIRST_MOVE_RE.test(rest) || /^\d{1,3}\s?\./.test(rest);
       cur = { head: '', paras: [], ex: [i], d: exAt[0] };
       solutions.set(exAt[0], cur);
-      if (moves) takeMoves({ ...p, runs: sliceRuns(p.runs, from), text: rest, lineStarts: undefined }, i);
+      // (the header before the first move, "F-1 Tactics/Chapter 2 J.Smith - B.Jones London 1900 30.Ra8", as when the
+      // solution starts inside a paragraph)
+      const mv = moves ? FIRST_MOVE_RE.exec(rest) : null;
+      const lead = mv && mv.index > 0 ? mv.index + (/^\s/.test(mv[0]) ? 1 : 0) : 0;
+      if (lead) exHead(cur, rest.slice(0, lead));
+      if (moves) takeMoves({ ...p, runs: sliceRuns(p.runs, from + lead), text: rest.slice(lead), lineStarts: undefined }, i);
       else if (rest.trim()) exHead(cur, rest);
       consumed.add(i);
       continue;
@@ -4677,7 +4705,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
       consumed.add(i);
       continue;
     }
-    if (cur?.ex && !p.diagram && !p.heading && EX_LABEL_MID_RE.test(p.text)) {
+    if (cur?.ex && !p.diagram && !p.heading && midRe.test(p.text)) {
       cur.ex.push(i);
       consumed.add(i);
       takeMoves(p, i);
@@ -4799,7 +4827,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
   for (let k = 0; exOnly && k < paras.length; k++) {
     const q = paras[k];
     // (not the label above its diagram, which was left without a solution)
-    const m = !consumed.has(k) && !q.diagram && !paras[k + 1]?.diagram ? EX_LABEL_RE.exec(q.text) : null;
+    const m = !consumed.has(k) && !q.diagram && !paras[k + 1]?.diagram ? exRe.exec(q.text) : null;
     if (!m) continue;
     const c: NonNullable<typeof cur> = { head: '', paras: [] };
     const rest = q.text.slice(m[0].length).replace(EX_LABEL_REST_RE, '');
@@ -4807,7 +4835,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     if (skip) exHead(c, rest);
     for (let j = k + 1; skip && j < paras.length; j++) {
       const h = paras[j];
-      if (consumed.has(j) || h.diagram || FIRST_MOVE_RE.test(h.text) || EX_LABEL_RE.test(h.text) || !(h.heading || h.centered || h.text.length <= 80)) break;
+      if (consumed.has(j) || h.diagram || FIRST_MOVE_RE.test(h.text) || exRe.test(h.text) || !(h.heading || h.centered || h.text.length <= 80)) break;
       const ls = h.lineStarts ?? [];
       [0, ...ls].forEach((a, n) => exHead(c, h.text.slice(a, ls[n] ?? h.text.length)));
       consumed.add(j);

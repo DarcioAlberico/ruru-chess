@@ -249,3 +249,25 @@ describe('τάβλες μετά την τελευταία λύση, χωρίς �
     expect(comment('8/8/8/3k4/8/8/3K4/R7')).toMatch(/mates alone/);
   });
 });
+
+describe('λύσεις ενός τεστ με κωδικούς γράμματος («F-2 Tactics/Chapter 20 …»)', () => {
+  it('κάθε λύση πηγαίνει στην τάβλα με τον κωδικό της, και όταν αρχίζει μέσα στην προηγούμενη', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', label: 'F-1', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: 'F-2', turn: 'b' }),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: 'F-3', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('F-1 Tactics/Chapter 2 J.Smith - B.Jones London 1900 30.Ra8 mate (1 point) F-2 Strategy/Chapter 5 T.Brown - J.Green Paris 1910 25...Ra1 mate'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const game = (code: string) => res.games.find((g) => g.headers.Exercise === code);
+    expect(game('F-1')?.headers.White).toBe('J.Smith');
+    expect(game('F-1')?.root.children[0]?.san).toBe('Ra8#');
+    expect(game('F-2')?.headers.Black).toBe('J.Green');
+    expect(game('F-2')?.root.children[0]?.san).toBe('Ra1#');
+    expect(game('F-1')?.headers.White).not.toMatch(/Chapter/);
+  });
+});
+
