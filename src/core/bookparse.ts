@@ -1668,6 +1668,18 @@ class Builder {
     return null;
   }
 
+  /**
+   * A mark in the text naming the exercise's board ("Diagram 18-4"), in a game played from move 1: the game is there,
+   * so the text goes on from that node, also on the main line after a paragraph that ended in a variation
+   * ("7...♕xf6? (7...gxf6)", "Diagram 18-4", "8.♗g5!").
+   */
+  markAt(placement: string, turn: 'w' | 'b' | null): boolean {
+    const n = this.atPlacement(placement, turn);
+    if (!n) return false;
+    if (this.mainNodes.has(n)) this.resume = { at: n, colon: false, diagram: true };
+    return true;
+  }
+
   private reset(fen: string): void {
     const headers = this.game.headers;
     // (the text before the diagram, e.g. a section intro, is kept: all of it used to be lost)
@@ -4742,6 +4754,14 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
       lastLabel = Number(m![1]);
       continue;
     }
+    // (a lone "Diagram 18-4" line, centered, in a solution that is the whole game: it marks where the game reaches the
+    // exercise's position, the solution goes on)
+    if (cur?.ex && cur.paras.length && p.centered && !p.heading && !p.diagram && /^\s*diagram\s+(?:ex\s?\.?\s?)?\d{1,2}\s?[-–]\s?\d{1,2}\s*$/i.test(p.text)) {
+      cur.paras.push(p);
+      cur.ex.push(i);
+      consumed.add(i);
+      continue;
+    }
     if (p.diagram || p.heading || p.centered) {
       // (margin caption right after the solution heading: stays in the solution)
       if (cur?.titled && !cur.paras.length && p.centered && !p.heading && !p.diagram) {
@@ -4824,13 +4844,20 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     const first = sol.ex && sol.paras.find((q) => FIRST_MOVE_RE.test(q.text) || /^\s*\d{1,3}\s?\./.test(q.text));
     // (from the first numbered move: before it the prose has squares, "a6, b6 and c6", that are not moves)
     const at = first ? (FIRST_MOVE_RE.exec(first.text)?.index ?? 0) : 0;
-    if (!first || firstMoveFits(paras[d].diagram!, first.text.slice(at), bare) !== false) continue;
-    // (unless the game names its exercise where it reaches the position, "… 8...♘ge7?? Diagram Ex. 4-3 Danger! 9.♗xc4!":
-    // an opening chapter's exercise whose solution is the whole game from move 1; it starts from the initial position)
+    if (!first) continue;
+    // (a game from move 1 that names its exercise where it reaches the position, "… 8...♘ge7?? Diagram Ex. 4-3 Danger!
+    // 9.♗xc4!", or "Diagram 18-4" under the solution's own "Ex. 18-4": an opening chapter's exercise whose solution is
+    // the whole game; it starts from the initial position. When its first move also plays on the board, "1.?f3" as
+    // ♘e5-f3, the mark lets the game go on from the board there, if that reads more moves)
     const label = paras[d].diagram!.label ?? '';
-    const mark = /^\d{1,2}-\d{1,2}$/.test(label) ? new RegExp(`diagram\\s+ex\\s?\\.?\\s?${label.replace('-', '\\s?[-–]\\s?')}(?!\\d)`, 'i') : null;
+    const mark = /^\d{1,2}-\d{1,2}$/.test(label) ? new RegExp(`diagram\\s+(?:ex\\s?\\.?\\s?)?${label.replace('-', '\\s?[-–]\\s?')}(?!\\d)`, 'i') : null;
     const from = first.text.slice(at).trimStart();
-    if (mark && /^1\s?\./.test(from) && firstMoveFits({ placement: START_FEN.split(' ')[0], turn: 'w', label: null, caption: '' }, from, bare) === true && sol.paras.some((q) => mark.test(q.text))) {
+    const marked = mark !== null && /^1\s?\./.test(from) && sol.paras.some((q) => mark.test(q.text));
+    if (firstMoveFits(paras[d].diagram!, first.text.slice(at), bare) !== false) {
+      if (marked) sol.mark = mark;
+      continue;
+    }
+    if (marked && firstMoveFits({ placement: START_FEN.split(' ')[0], turn: 'w', label: null, caption: '' }, from, bare) === true) {
       sol.fromStart = true;
       sol.mark = mark;
       continue;
@@ -6036,18 +6063,21 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         let sol = d.label ? ex.solutions.get(pi) : undefined;
         // (a whole game from move 1 that does not reach the board's position, a move the reader garbled on the way: the
         // solution from the board, at "Diagram Ex. 4-1", and the moves before it as the book prints them)
-        if (sol?.fromStart && sol.mark) {
+        if (sol?.mark) {
           const trial = new Builder({}, bare);
+          const placed = sol.fromStart || trial.startFrom(d.placement, d.turn, d.fen);
           for (const sp of sol.paras) trial.paragraph(sp);
-          let seen = false;
-          for (let n: GameNode | undefined = trial.game.root; n && !seen; n = n.children[0]) seen = n.fen.split(' ')[0] === d.placement;
+          let seen = !placed;
+          for (let n: GameNode | undefined = trial.game.root; sol.fromStart && n && !seen; n = n.children[0]) seen = n.fen.split(' ')[0] === d.placement;
           const k = seen ? -1 : sol.paras.findIndex((q) => sol!.mark!.test(q.text));
           if (k >= 0) {
             const q = sol.paras[k];
             const m = sol.mark.exec(q.text)!;
             const cut = m.index + m[0].length;
             const before = [...sol.paras.slice(0, k).map((x) => x.text), q.text.slice(0, m.index)].join(' ').replace(/\s+/g, ' ').trim();
-            const board = { ...sol, fromStart: false, intro: [sol.intro, before].filter(Boolean).join(' '), paras: [{ ...q, runs: sliceRuns(q.runs, cut), text: q.text.slice(cut) }, ...sol.paras.slice(k + 1)] };
+            // (as text: the pieces as letters, not the reader's placeholders)
+            const shown = glyphShown(before).replace(/[\ue0a0-\ue0ef\ue0fa-\ue0fe]/g, (c) => glyphHint(c) ?? c);
+            const board = { ...sol, fromStart: false, intro: [sol.intro, shown].filter(Boolean).join(' '), paras: [{ ...q, runs: sliceRuns(q.runs, cut), text: q.text.slice(cut) }, ...sol.paras.slice(k + 1)] };
             // (whichever reads more moves: a move garbled late in the game leaves more before it than after)
             const other = new Builder({}, bare);
             if (other.startFrom(d.placement, d.turn, d.fen)) {
@@ -6063,7 +6093,14 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
         if (sol) {
           if (sol.intro) builder.note(sol.intro);
           if (sol.loose) builder.note('(Η λύση του βιβλίου δεν ταιριάζει στη θέση του διαγράμματος: λάθος του βιβλίου ή του PDF.)');
-          for (const sp of sol.paras) builder.paragraph(sp);
+          for (const sp of sol.paras) {
+            // (the lone mark line, "Diagram 18-4": the text below it plays from the board)
+            if (sol.fromStart && sol.mark?.test(sp.text) && sp.text.trim().length <= 20) {
+              builder.markAt(d.placement, d.turn);
+              continue;
+            }
+            builder.paragraph(sp);
+          }
           if (sol.fromStart) {
             // (the game passes through the exercise's position, or says so)
             let n: GameNode | undefined = builder.game.root;
