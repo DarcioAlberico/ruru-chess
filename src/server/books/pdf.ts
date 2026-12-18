@@ -169,6 +169,34 @@ interface OcrJob {
   ph: number;
   scanned: boolean | 'auto';
   boards?: { items: Item[]; areas: Array<[number, number, number, number]> };
+  /** the page's PDF text, boxes in page points (y downward): to tell whether the page image holds it */
+  text?: Array<[number, number, number, number]>;
+}
+
+/**
+ * Does the page image hold the page's PDF text? A scan with hidden OCR text does: there is ink under its words. An
+ * "editable" PDF draws its text over a background picture of the page (margins, bars, diagram frames) that has the
+ * text taken out: reading that picture alone loses the page's text. `null` when too few words fall on the image.
+ */
+export function imageHoldsText(fr: Frame, boxes: ReadonlyArray<readonly [number, number, number, number]>): boolean | null {
+  const { img } = fr;
+  const sx = img.w / fr.w;
+  const sy = img.h / fr.h;
+  let seen = 0;
+  let inked = 0;
+  for (const [x0, y0, x1, y1] of boxes) {
+    const a = Math.max(0, Math.floor((x0 - fr.x0) * sx));
+    const b = Math.min(img.w, Math.ceil((x1 - fr.x0) * sx));
+    const c = Math.max(0, Math.floor((y0 - fr.y0) * sy));
+    const d = Math.min(img.h, Math.ceil((y1 - fr.y0) * sy));
+    if (b - a < 4 || d - c < 4) continue;
+    seen++;
+    let n = 0;
+    for (let y = c; y < d; y++) for (let x = a; x < b; x++) if (img.px[y * img.w + x] < 128) n++;
+    // (a word in the picture covers at least a few percent of its box with ink)
+    if (n >= 0.04 * (b - a) * (d - c)) inked++;
+  }
+  return seen >= 8 ? inked >= 0.5 * seen : null;
 }
 
 interface Frame {
@@ -971,6 +999,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
   const ocrJobs: OcrJob[] = [];
   const pack = images ? (opts.ppocr === undefined ? findPpocr() : opts.ppocr) : null;
   const geo = new Map<number, { view: Mat; pw: number; ph: number }>();
+  const texts = new Map<number, Array<[number, number, number, number]>>();
   let ocrPages = 0;
   const ocrPageSet = new Set<number>();
   try {
@@ -997,6 +1026,8 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       const items = textItems(lib, tc, view, vp.height);
       const { diagrams, rest } = findDiagrams(items);
       const quality = opts.asScan ? 'garbage' : textQuality(rest);
+      // (words of two letters or more, as boxes for imageHoldsText: at most 200 per page)
+      if (images && !opts.asScan) texts.set(p, rest.filter((it) => it.str.trim().length >= 2).slice(0, 200).map((it) => [it.x, vp.height - it.y - it.size * 0.7, it.x + it.w, vp.height - it.y] as [number, number, number, number]));
       const lines: Line[] = [];
       geo.set(p, { view, pw: vp.width, ph: vp.height });
       // images (pdf.js command list) only where needed: pages without normal text, or the second
@@ -1009,7 +1040,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       const scanned = big !== null && area(big.ctm) > vp.width * vp.height * 0.5;
       if (images && quality !== 'good' && (scanned || quality === 'garbage')) {
         // OCR later, all together
-        ocrJobs.push({ page: p, view, pw: vp.width, ph: vp.height, scanned, ...(scanned || opts.asScan ? {} : { boards: await pictureBoards(imgs, view, vp.width, vp.height, cells, crops) }) });
+        ocrJobs.push({ page: p, view, pw: vp.width, ph: vp.height, scanned, ...(texts.get(p)?.length ? { text: texts.get(p) } : {}), ...(scanned || opts.asScan ? {} : { boards: await pictureBoards(imgs, view, vp.width, vp.height, cells, crops) }) });
       } else {
         let syms: Item[] = [];
         if (symbolPages !== 'no' && quality === 'good' && rest.length) {
@@ -1051,7 +1082,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
     };
     if (pack && !opts.asScan && (textWarning(scan) === 'garbled' || boldless()) && !textGood()) {
       const queued = new Set(ocrJobs.map((j) => j.page));
-      for (const [p, g] of geo) if (!queued.has(p)) ocrJobs.push({ page: p, ...g, scanned: 'auto' });
+      for (const [p, g] of geo) if (!queued.has(p)) ocrJobs.push({ page: p, ...g, scanned: 'auto', ...(texts.get(p)?.length ? { text: texts.get(p) } : {}) });
       ocrJobs.sort((a, b) => a.page - b.page);
       later.length = 0;
     }
@@ -1098,7 +1129,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       );
       if (!started) pp.close();
       else {
-        const win = ocrRuntimeAvailable() && ocrJobs.some((j) => j.scanned !== true) ? new SystemOcr(path.resolve(file)) : null;
+        const win = ocrRuntimeAvailable() && ocrJobs.some((j) => j.scanned !== true || j.text) ? new SystemOcr(path.resolve(file)) : null;
         // (if Windows cannot open the PDF, pages it would render keep their text; same outside
         // Windows, where page rendering is unavailable: only pages with a full-page image are read)
         win?.ready.catch(() => {});
@@ -1138,11 +1169,13 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
               frame = await scanFrame(job.page);
               // (text page: only if its image covers the whole page, i.e., scanned with hidden text)
               if (frame && job.scanned === 'auto' && frame.w * frame.h < 0.5 * job.pw * job.ph) frame = null;
+              // (page image without the text the PDF draws over it: the page as rendered, below)
+              if (frame && job.text && imageHoldsText(frame, job.text) === false) frame = null;
               // small image: upscale so letters have enough pixels for glyphs (up to ×3)
               const k = frame ? Math.min(3, (frame.w > frame.h ? 4000 : 2400) / Math.max(frame.img.w, 1)) : 1;
               if (frame && k > 1.15) frame = { ...frame, img: resize(frame.img, Math.round(frame.img.w * k), Math.round(frame.img.h * k)) };
             }
-            if (!frame && win && job.scanned !== true) {
+            if (!frame && win && (job.scanned !== true || job.text)) {
               // as rendered by Windows (2400 px on the short side of a standard page)
               const bmp = path.join(tmp, `p${job.page}.bmp`);
               const width = Math.min(4800, Math.max(2400, Math.round((job.pw / Math.max(1, Math.min(job.pw, job.ph))) * 2400)));
@@ -1286,6 +1319,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
             if (signal?.aborted) throw new Error('aborted');
             const bmp = path.join(tmp, `p${job.page}.bmp`);
             let frame = job.scanned ? await scanFrame(job.page) : null;
+            if (frame && job.text && imageHoldsText(frame, job.text) === false) frame = null;
             // (scanned page with an unreadable image and no PDF on Windows: skipped)
             if (!frame && !withPdf) {
               onOcr?.(++done, ocrJobs.length);
