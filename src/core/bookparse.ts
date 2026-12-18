@@ -4562,8 +4562,8 @@ function playersKey(text: string): string {
   return a.length >= 3 && b.length >= 3 ? `${a}|${b}` : '';
 }
 
-function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean }>; consumed: Set<number>; breaks?: Map<number, { head: string; skip: boolean }> } {
-  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean }>();
+function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean; mark?: RegExp }>; consumed: Set<number>; breaks?: Map<number, { head: string; skip: boolean }> } {
+  const solutions = new Map<number, { head: string; paras: BookParagraph[]; loose?: boolean; intro?: string; ex?: number[]; fromStart?: boolean; mark?: RegExp }>();
   const consumed = new Set<number>();
   const byLabel = new Map<string, number[]>();
   // (also by caption players: in two-column image diagrams, the number sometimes drifts to the adjacent
@@ -4832,6 +4832,7 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     const from = first.text.slice(at).trimStart();
     if (mark && /^1\s?\./.test(from) && firstMoveFits({ placement: START_FEN.split(' ')[0], turn: 'w', label: null, caption: '' }, from, bare) === true && sol.paras.some((q) => mark.test(q.text))) {
       sol.fromStart = true;
+      sol.mark = mark;
       continue;
     }
     solutions.delete(d);
@@ -5945,7 +5946,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
   let exerciseGames = 0;
   // after an exercise diagram: moveless text until the next exercise belongs to the page (headers, etc.)
   let afterExercise = false;
-  const exerciseGame = (d: BookDiagram, solution: { head: string; paras: BookParagraph[]; loose?: boolean; fromStart?: boolean } | undefined) => {
+  const exerciseGame = (d: BookDiagram, solution: { head: string; paras: BookParagraph[]; loose?: boolean; fromStart?: boolean; intro?: string } | undefined) => {
     finish();
     const h = exerciseHeaders(solution?.head || d.caption);
     // (exercise with its solution in the theory section: "Exercise 3" and the chapter containing the solution)
@@ -6032,7 +6033,30 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       started = true;
       if (d.label || exerciseRefs.has(d)) {
         // exercise: its solution (from the solution pages) or the text that follows
-        const sol = d.label ? ex.solutions.get(pi) : undefined;
+        let sol = d.label ? ex.solutions.get(pi) : undefined;
+        // (a whole game from move 1 that does not reach the board's position, a move the reader garbled on the way: the
+        // solution from the board, at "Diagram Ex. 4-1", and the moves before it as the book prints them)
+        if (sol?.fromStart && sol.mark) {
+          const trial = new Builder({}, bare);
+          for (const sp of sol.paras) trial.paragraph(sp);
+          let seen = false;
+          for (let n: GameNode | undefined = trial.game.root; n && !seen; n = n.children[0]) seen = n.fen.split(' ')[0] === d.placement;
+          const k = seen ? -1 : sol.paras.findIndex((q) => sol!.mark!.test(q.text));
+          if (k >= 0) {
+            const q = sol.paras[k];
+            const m = sol.mark.exec(q.text)!;
+            const cut = m.index + m[0].length;
+            const before = [...sol.paras.slice(0, k).map((x) => x.text), q.text.slice(0, m.index)].join(' ').replace(/\s+/g, ' ').trim();
+            const board = { ...sol, fromStart: false, intro: [sol.intro, before].filter(Boolean).join(' '), paras: [{ ...q, runs: sliceRuns(q.runs, cut), text: q.text.slice(cut) }, ...sol.paras.slice(k + 1)] };
+            // (whichever reads more moves: a move garbled late in the game leaves more before it than after)
+            const other = new Builder({}, bare);
+            if (other.startFrom(d.placement, d.turn, d.fen)) {
+              for (const sp of board.paras) other.paragraph(sp);
+              const count = (n: GameNode): number => n.children.reduce((m, c) => m + 1 + count(c), 0);
+              if (count(other.game.root) >= count(trial.game.root)) sol = board;
+            }
+          }
+        }
         builder = exerciseGame(d, sol);
         exerciseGames++;
         afterExercise = true;
