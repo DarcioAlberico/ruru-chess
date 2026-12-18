@@ -1251,3 +1251,30 @@ describe('επικεφαλίδα σπασμένη σε δύο γραμμές, η
   });
 });
 
+describe('σελίδα ασκήσεων: «Ex. 1-5» πάνω από κάθε τάβλα, σε δύο στήλες', () => {
+  const board = (x: number, y: number, id: number) => ({ page: 1, x: 40, y, size: 17, segs: [], diagram: { placement: '8/8/8/8/8/8/8/8', turn: null, label: null, caption: '', x, y, id } });
+  const lines = (six = 'Ex.1-6') => [
+    // (η ετικέτα 1-4 χάθηκε, η 1-2 επίσης· η 1-5 σε δύο κομμάτια)
+    row(1, 600, [seg('>Ex.1-1<', 68, 'ocr-b'), seg('★★', 134, 'ocr-h')]),
+    board(66, 593, 1),
+    board(268, 593, 4),
+    row(1, 405, [seg('>Ex.', 270, 'ocr-h'), seg('1-5<', 296, 'ocr-b')]),
+    board(66, 398, 2),
+    board(268, 398, 5),
+    row(1, 210, [seg('>Ex.', 68, 'ocr-b'), seg('1-3<', 94, 'ocr-b'), seg(`>${six}`, 269, 'ocr-b')]),
+    board(66, 203, 3),
+    board(268, 203, 6),
+    ...Array.from({ length: 12 }, (_, k) => row(2, 600 - k * 12, [seg('Some text of the page that is not about the boards.', 50)])),
+  ];
+  const labels = (ls: ReturnType<typeof lines>) => toParagraphs(ls as never, {}).filter((p) => p.diagram).map((p) => p.diagram!.label);
+
+  it('κάθε ετικέτα στην τάβλα της, και οι χαμένες από τη θέση τους, κάτω σε κάθε στήλη', () => {
+    expect(labels(lines())).toEqual(['1-1', '1-4', '1-2', '1-5', '1-3', '1-6']);
+    expect(toParagraphs(lines() as never, {}).map((p) => p.text).join(' ')).not.toMatch(/Ex\.|★/);
+  });
+
+  it('ετικέτα με χαμένο ψηφίο («Ex. 7-6» αντί για 1-6) ακολουθεί την αρίθμηση των άλλων', () => {
+    expect(labels(lines('Ex.7-6'))).toEqual(['1-1', '1-4', '1-2', '1-5', '1-3', '1-6']);
+  });
+});
+

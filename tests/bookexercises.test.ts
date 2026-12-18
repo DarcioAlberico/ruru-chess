@@ -271,3 +271,27 @@ describe('λύσεις ενός τεστ με κωδικούς γράμματο�
   });
 });
 
+describe('τάβλες που ήρθαν με τον αριθμό της άσκησης («1-2»), χωρίς παράγραφο ετικέτας', () => {
+  it('οι λύσεις «Ex. 1-2 …» πηγαίνουν στις τάβλες τους', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', label: '1-1', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1-2', turn: 'b' }),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: '1-3', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        para('1.Ra8 mate (1 point)'),
+        para('Ex. 1-2'),
+        para('T.Brown - J.Green Paris 1910'),
+        para('1...Ra1 mate (1 point)'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const game = (code: string) => res.games.find((g) => g.headers.Exercise === code);
+    expect(game('1-1')?.root.children[0]?.san).toBe('Ra8#');
+    expect(game('1-2')?.headers.White).toBe('T.Brown');
+    expect(game('1-2')?.root.children[0]?.san).toBe('Ra1#');
+  });
+});
+

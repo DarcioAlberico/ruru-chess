@@ -2774,6 +2774,75 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       }
     }
   }
+  // an exercise page's boards labeled "Ex. 1-5" just above each one, at its left edge, two columns to a page: the label
+  // comes in pieces (">Ex." | "1-5<"), both labels of a row on one line, or not at all where the reader lost it. Each
+  // label read goes to its board; on a page of two columns with as many boards each, the boards the reader left
+  // without one are numbered from those read, down each column, when at least two of them agree
+  {
+    const num = (t: string) => (t === 'to' ? '10' : t.replace(/[lI|]/g, '1').replace(/[oO]/g, '0'));
+    const EX_RE = /^[>)\-–\s]*Ex\s?\.?\s?([\dlI|oO]{1,2})\s?[-–]\s?([\dlI|oO]{1,2}|to)(?![\d])\s?[<(\-–:]*$/;
+    const boards = seq.filter((d) => d.diagram && !d.diagram.label && scannedLine(d));
+    const read = new Map<Line, { ch: number; n: number; lab: Line; segs: number[] }>();
+    for (const d of boards) {
+      const x = d.diagram!.x ?? d.x;
+      for (const l of seq) {
+        if (l.page !== d.page || l.diagram || !scannedLine(l) || l.y < d.y || l.y - d.y > 2.5 * base) continue;
+        const k = l.segs.findIndex((sg) => Math.abs(sg.x - x) <= 2 * base);
+        if (k < 0) continue;
+        let m: RegExpExecArray | null = null;
+        let j = k;
+        for (; j < Math.min(l.segs.length, k + 3) && l.segs[j].x < x + 10 * base; j++) {
+          m = EX_RE.exec(l.segs.slice(k, j + 1).map((sg) => sg.text.trim()).join(' '));
+          if (m) break;
+        }
+        if (!m) continue;
+        const used = [];
+        for (let u = k; u <= j; u++) used.push(u);
+        // (with the difficulty stars that follow it)
+        for (let u = j + 1; u < l.segs.length && /^[★☆*]+$/.test(l.segs[u].text.trim()); u++) used.push(u);
+        read.set(d, { ch: Number(num(m[1])), n: Number(num(m[2])), lab: l, segs: used });
+        break;
+      }
+    }
+    if (read.size >= 3) {
+      const label = new Map<Line, string>();
+      for (const [d, r] of read) if (r.n >= 1) label.set(d, `${r.ch}-${r.n}`);
+      for (const page of new Set(boards.map((d) => d.page))) {
+        const on = boards.filter((d) => d.page === page).sort((p, q) => (p.diagram!.x ?? p.x) - (q.diagram!.x ?? q.x));
+        const cols: Line[][] = [];
+        for (const d of on) {
+          const last = cols[cols.length - 1];
+          if (last && (d.diagram!.x ?? d.x) - (last[0].diagram!.x ?? last[0].x) < 8 * base) last.push(d);
+          else cols.push([d]);
+        }
+        const k = cols[0]?.length ?? 0;
+        if (cols.length !== 2 || k < 2 || k > 4 || cols[1].length !== k) continue;
+        for (const c of cols) c.sort((p, q) => q.y - p.y);
+        const known = cols.flatMap((c, ci) => c.map((d, ri) => ({ d, at: ci * k + ri, r: read.get(d) }))).filter((o) => o.r);
+        // (the numbering most of them agree on: a label read with a digit lost, "Ex. 4-11" for 14-11, follows it too)
+        const votes = new Map<string, number>();
+        for (const o of known) votes.set(`${o.r!.ch}:${o.r!.n - o.at}`, (votes.get(`${o.r!.ch}:${o.r!.n - o.at}`) ?? 0) + 1);
+        const [top, second] = [...votes.entries()].sort((p, q) => q[1] - p[1]);
+        if (!top || top[1] < 2 || (second && second[1] >= top[1])) continue;
+        const [ch, first] = top[0].split(':').map(Number);
+        if (first < 1) continue;
+        cols.forEach((c, ci) => c.forEach((d, ri) => label.set(d, `${ch}-${first + ci * k + ri}`)));
+      }
+      const drop = new Map<Line, Set<number>>();
+      for (const [, r] of read) {
+        const gone = drop.get(r.lab) ?? new Set<number>();
+        for (const u of r.segs) gone.add(u);
+        drop.set(r.lab, gone);
+      }
+      for (const [d, lb] of label) seq[seq.indexOf(d)] = { ...d, diagram: { ...d.diagram!, label: lb } };
+      for (const [lab, gone] of drop) {
+        const rest = lab.segs.filter((_, j) => !gone.has(j));
+        const at = seq.indexOf(lab);
+        if (rest.length) seq[at] = { ...lab, x: rest[0].x, segs: rest };
+        else seq.splice(at, 1);
+      }
+    }
+  }
   const out: Paragraph[] = [];
   let cur: Paragraph | null = null;
   let prev: Line | null = null;
