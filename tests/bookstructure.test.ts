@@ -385,3 +385,13 @@ describe('όνομα κάτω από την ετικέτα ενός διαγρά
   });
 });
 
+describe('όνομα κάτω από τη λεζάντα ενός διαγράμματος, πριν από τις κινήσεις του', () => {
+  it('ο αναλυτής («Diagram 3-3 Variation from the game …» / «A.Yusupov» / «38.b4!»): όχι ενότητα', () => {
+    const book = parseBook(
+      [heading('Chapter 3'), heading('Pawn endings'), para('Diagram 3-3 Variation from the game Mugerman – Makariev'), heading('A.Yusupov'), para('1.e4 e5 2.Nf3 Nc6'), para('Diagram 3-4'), para('1.d4 d5 2.c4 e6')],
+      { title: 'T', author: '' },
+    );
+    expect(book.games.map((g) => g.headers.Black)).not.toContain('A.Yusupov');
+  });
+});
+

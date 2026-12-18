@@ -1131,3 +1131,22 @@ describe('επικεφαλίδα που ο αναγνώστης εικόνας �
   });
 });
 
+describe('υπότιτλοι κεφαλαίου σε έντονα, στο μέγεθος του κειμένου, που επαναλαμβάνουν το πλαίσιο «Contents»', () => {
+  const words = (page: number, y: number, text: string, font = 'ocr', x = 50) => row(page, y, text.split(' ').map((w, j) => seg(w, x + j * 45, font)));
+  const book = (sub: string) => {
+    const lines = [words(1, 640, 'Contents', 'ocr-h', 80), words(1, 615, '√ Positions without pawns', 'ocr-b', 60), words(1, 603, '√ Rook and pawn against', 'ocr-b', 60), words(1, 591, 'knight', 'ocr-b', 70)];
+    for (let page = 1; page <= 2; page++) for (let k = 0; k < 14; k++) lines.push(words(page, 500 - k * 12, 'the king in front of its pawn wins the game'));
+    lines.push(words(2, 540, sub, 'ocr-b'));
+    return toParagraphs(lines as never, {}).filter((p) => p.heading).map((p) => p.text);
+  };
+
+  it('γραμμή του πλαισίου σε επόμενη σελίδα: επικεφαλίδα', () => {
+    expect(book('Rook and pawn against knight')).toEqual(['Rook and pawn against knight']);
+  });
+
+  it('όχι μια έντονη γραμμή που δεν είναι στο πλαίσιο, ούτε μισή γραμμή από μικρό γράμμα', () => {
+    expect(book('Rook and bishop against knight')).toEqual([]);
+    expect(book('pawn against knight')).toEqual([]);
+  });
+});
+

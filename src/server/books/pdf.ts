@@ -2473,6 +2473,29 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
     return ws.length >= 20 ? ws[ws.length >> 1] : null;
   })();
   const wideLine = (l: Line) => letterW !== null && !l.diagram && l.segs.length <= 4 && l.segs.every((sg) => sg.font === 'ocr-h' && /^\p{L}[\p{L}'’-]*$/u.test(sg.text)) && l.size <= base * 1.02 && (perLetter(l) ?? 0) >= 2.2 * letterW;
+  // section headings of a scanned chapter printed in bold at body size ("Positions without pawns"), which the reader also
+  // marks bold in plain text now and then: a short line of words from a capital, mostly bold, without a final stop, that repeats part of
+  // the chapter's "Contents" box (its lines, without their √ marks, joined), on a later page of the same chapter
+  const norm = (t: string) => t.replace(/[√✓✔]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const contents: Array<{ page: number; text: string }> = [];
+  for (const c of lines) {
+    if (c.diagram || !scannedLine(c) || !/^contents$/i.test(textOf(c))) continue;
+    const box: string[] = [];
+    let y = c.y;
+    for (const o of lines.filter((o) => o.page === c.page && o.y < c.y && !o.diagram && Math.min(...o.segs.map((sg) => sg.x)) < c.x + 3 * c.size).sort((p, q) => q.y - p.y)) {
+      if (y - o.y > (box.length ? 2.2 : 3.2) * c.size) break;
+      box.push(o.segs.map((sg) => sg.text).join(' '));
+      y = o.y;
+    }
+    if (box.length >= 2) contents.push({ page: c.page, text: ` ${norm(box.join(' '))} ` });
+  }
+  const subhead = (l: Line): boolean => {
+    if (!contents.length || l.diagram || !scannedLine(l) || l.segs.length > 8) return false;
+    const box = contents.filter((c) => c.page < l.page).pop();
+    if (!box || contents.some((c) => c.page === l.page) || !/^\p{Lu}/u.test(l.segs[0].text) || !l.segs.every((sg) => /^\p{L}[\p{L}'’-]*$/u.test(sg.text))) return false;
+    const t = norm(l.segs.map((sg) => sg.text).join(' '));
+    return t.replace(/ /g, '').length >= 5 && l.segs.filter((sg) => /^ocr-[bh]/.test(sg.font)).length * 2 > l.segs.length && box.text.includes(` ${t} `);
+  };
   const capsLine = (l: Line) => ppBold && !l.diagram && l.segs.every((s) => /^ocr-[bh]$/.test(s.font)) && /^[\p{Lu}\d\s.,:'’&–-]{4,40}$/u.test(textOf(l)) && /\p{Lu}{4}/u.test(textOf(l));
   // section title at the top of an image page ("1.e4 c5 2.♘f3 e6 3.d4 cd4" / "4.♘d4 ♘c6 5.♘b5 d6
   // 6.♗f4 e5" / "QUICK REPERTOIRE", top right): the part's moves with the uppercase title below. Column
@@ -2581,7 +2604,7 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
           : 'single'
         : false;
     const headScale = l.segs.every((s) => s.font === 'ocr') || midMove === 'single' ? 1.35 : 1.12;
-    const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || wideLine(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
+    const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || wideLine(l) || subhead(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
     // line with image symbols only ("⩲" wrapped to the next line after "15.♕xa7"): paragraph continuation
     const symbolsOnly = l.segs.every((s) => s.font === SYMBOL_FONT || !s.text.trim()) && cur !== null && !cur.diagram && !cur.heading;
     const caption = !symbolsOnly && (l.segs.every((s) => role(s.font, s.text) === 'caption' || roles[s.font] === 'piece') || /^(position after|(analysis )?diagram)\b/i.test(t));
