@@ -4037,7 +4037,16 @@ const NAME_PARTICLE_RE = /^(?:van|von|de|der|den|da|di|du|le|la|ter|ten|dos|del|
 export function pgnName(name: string): string {
   // (image-based book: concatenated names, "ShakhriyarMamedyarov", "LeifErlandJohannessen"; not "McDonald", "MacKenzie")
   const t = imageText ? name.trim().replace(/(\p{Lu}\p{Ll}{3,})(?=\p{Lu}\p{Ll}{2,})/gu, '$1 ') : name.trim();
-  const w = t.split(/\s+/);
+  let w = t.split(/\s+/);
+  // (reader noise before a name that starts with an initial, "bawaé B.Larsen", "2 ptoxo V.Anand", "Oe A.Yusupov": words with
+  // a digit, lowercase words that are not particles, or of at most two letters without a dot)
+  const junk = (x: string) => /\d/.test(x) || (/^\p{Ll}+$/u.test(x.replace(/[^\p{L}]/gu, '')) && !NAME_PARTICLE_RE.test(x)) || (!x.includes('.') && x.replace(/[^\p{L}]/gu, '').length <= 2);
+  let lead = 0;
+  while (lead < w.length - 1 && junk(w[lead])) lead++;
+  if (lead && /^\p{Lu}\./u.test(w[lead])) w = w.slice(lead);
+  // (initials glued to the name, "A.Martin Gonzalez", "J.Van der Wiel": as the book prints it, like "A.Yusupov"; turning it
+  // round made "Gonzalez, A.Martin")
+  if (/^(?:\p{Lu}\.){1,3}\p{Lu}\p{Ll}/u.test(w[0])) return w.join(' ');
   if (w.length < 2 || t.includes(',') || /^(?:jr|sr)\.?$/i.test(w[w.length - 1]) || /\d/.test(w[w.length - 1])) return t;
   let k = w.length - 1;
   while (k > 1 && NAME_PARTICLE_RE.test(w[k - 1])) k--;
