@@ -2230,8 +2230,28 @@ export function scanPitch(lines: Line[], base: number): number {
   return near[near.length >> 1];
 }
 
+/**
+ * A chapter's number printed large beside its "CHAPTER" (a scanned chapter opening) is read as a line of its own,
+ * its baseline a little lower. Alone, "CHAPTER" at the top of many pages was dropped as a running head and the number
+ * as a page number, and no chapter began: the two make one line, "CHAPTER 2", as when the reader keeps them together.
+ */
+export function joinChapterNumbers(lines: Line[]): Line[] {
+  const textOf = (l: Line) => l.segs.map((s) => s.text).join('').trim();
+  const gone = new Set<Line>();
+  const out = lines.map((l) => {
+    if (l.diagram || !/^(?:chapter|κεφάλαιο|kapitel|глава)$/i.test(textOf(l))) return l;
+    const end = Math.max(...l.segs.map((s) => s.end));
+    const num = lines.find((o) => o !== l && !gone.has(o) && o.page === l.page && !o.diagram && /^\d{1,3}$/.test(textOf(o)) && Math.abs(o.y - l.y) <= 0.5 * Math.max(o.size, l.size) && Math.min(...o.segs.map((s) => s.x)) >= end - l.size && Math.min(...o.segs.map((s) => s.x)) - end < 3 * Math.max(o.size, l.size));
+    if (!num) return l;
+    gone.add(num);
+    return { ...l, size: Math.max(l.size, num.size), segs: [...l.segs.slice(0, -1), { ...l.segs[l.segs.length - 1], text: `${l.segs[l.segs.length - 1].text.trimEnd()} ` }, ...num.segs] };
+  });
+  return gone.size ? out.filter((l) => !gone.has(l)) : lines;
+}
+
 export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Paragraph[] {
   if (!lines.length) return [];
+  lines = joinChapterNumbers(lines);
   const all = lines;
   lines = lines.filter((l) => !l.diagram);
   if (!lines.length) return [];

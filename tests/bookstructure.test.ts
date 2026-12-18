@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { annotateDiagrams, type Item } from '../src/server/books/diagrams.ts';
-import { pageLines, toParagraphs } from '../src/server/books/pdf.ts';
+import { joinChapterNumbers, pageLines, toParagraphs, type Line } from '../src/server/books/pdf.ts';
 import { gameHeadOf, parseBook, tokenize, type BookParagraph } from '../src/core/bookparse.ts';
 
 const item = (str: string, x: number, y: number, w: number, size = 10) => ({ str, x, y, w, size, font: 'f1' });
@@ -350,5 +350,27 @@ describe('κεφάλαια με παρτίδες «GAME N» στη μέση', ()
     expect(res.games).toHaveLength(1);
     expect(res.games[0].headers).toMatchObject({ White: 'Knorre, Victor', Black: 'Chigorin, Mikhail', Site: 'St Petersburg', Date: '1874.??.??' });
     expect(res.pgn).toMatch(/1\. e4 e5 2\. Nf3 Nc6 3\. Bc4 Bc5 4\. d3 \{The Giuoco Pianissimo\.\} 4\.\.\. d6 5\. O-O Nf6\s+6\. Bg5 h6 7\. Bh4 g5/);
+  });
+});
+
+describe('άνοιγμα κεφαλαίου σε σαρωμένη σελίδα: «CHAPTER» και ο μεγάλος αριθμός του', () => {
+  const line = (text: string, x: number, y: number, size: number, page = 21): Line => ({ page, x, y, size, segs: [{ text, font: 'ocr-h', x, end: x + text.length * size * 0.6 }] });
+
+  it('ο αριθμός λίγο πιο χαμηλά, δεξιά από το «CHAPTER»: μία γραμμή «CHAPTER 2»', () => {
+    const out = joinChapterNumbers([line('CHAPTER', 62, 633, 13.4), line('2', 215, 629, 33.7), line('Contents', 84, 592, 9.5)]);
+    expect(out.map((l) => l.segs.map((s) => s.text).join(''))).toEqual(['CHAPTER 2', 'Contents']);
+    expect(out[0].size).toBeCloseTo(33.7);
+  });
+
+  it('όχι αριθμός σε άλλο ύψος ή σε άλλη σελίδα (αριθμός σελίδας)', () => {
+    const lines = [line('CHAPTER', 62, 633, 13.4), line('20', 230, 25, 9.5), line('2', 215, 629, 33.7, 22)];
+    expect(joinChapterNumbers(lines)).toBe(lines);
+  });
+
+  it('το «Contents» πριν από τον τίτλο: η εισαγωγή χωρίς κινήσεις παίρνει τον τίτλο του κεφαλαίου', () => {
+    const book = parseBook([heading('Chapter 2'), para('Contents'), heading('Evaluation of the'), heading('position'), para('1.e4 e5 2.Nf3 Nc6')], { title: 'T', author: '' });
+    const whites = book.games.map((g) => g.headers.White);
+    expect(whites).not.toContain('2.');
+    expect(whites).toContain('2. Evaluation of the position');
   });
 });

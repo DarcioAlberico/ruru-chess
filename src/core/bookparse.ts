@@ -6291,6 +6291,17 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
       exercises = /exercis|ασκήσ|aufgab|test your/i.test(chapterTitle);
       // "Game 7" followed by "Spielmann - Wahle": the game's players
       const players = gameChapter ? /^(.+?)\s+[-–]\s+(.+)$/.exec(chapterTitle) : null;
+      // (the chapter's intro read before its title, a "Contents" box beside "CHAPTER 2": that game, still without
+      // moves, takes the title, instead of staying "2." with the title starting an empty game of its own)
+      const intro = builder as Builder | null;
+      if (!players && intro?.empty && intro.game.headers.White === `${chapterNo}.`) {
+        intro.game.headers.White = chapterName();
+        intro.game.headers.Black = exercises ? 'Ασκήσεις' : 'Εισαγωγή';
+        titleOpen = bare;
+        headTitle = { kind: 'chapter', pi, text };
+        lastRealHeadPi = pi;
+        continue;
+      }
       if (players) start(players[1], players[2]);
       else start(chapterName(), exercises ? 'Ασκήσεις' : 'Εισαγωγή', !gameChapter);
       titleOpen = bare && !players;
@@ -6302,7 +6313,7 @@ function parseBookOnce(paragraphs: BookParagraph[], opts: BookOptions): BookResu
     }
     // two-line title: "Ready for the pole position:" / "The Grand Prix Attack against the Sicilian"
     const open = builder as Builder | null;
-    if (p.heading && !bare && headTitle && pi === headTitle.pi + 1 && open?.empty && !open.game.root.comment && titleGoesOn(headTitle.text, text)) {
+    if (p.heading && !bare && headTitle && pi === headTitle.pi + 1 && open?.empty && (!open.game.root.comment || headTitle.kind === 'chapter') && titleGoesOn(headTitle.text, text)) {
       const sep = /[\p{L}\d]-$/u.test(headTitle.text) ? '' : ' ';
       if (headTitle.kind === 'chapter') {
         chapterTitle = `${chapterTitle}${sep}${text}`;
