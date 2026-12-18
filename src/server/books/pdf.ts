@@ -2822,6 +2822,31 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
         : false;
     const headScale = l.segs.every((s) => s.font === 'ocr') || midMove === 'single' ? 1.35 : 1.12;
     const heading = hasLetter && midMove !== 'multi' && !scoreLine(l) && (capsLine(l) || wideLine(l) || subhead(l) || l.size > (scan ? Math.max(base, pageBase.get(l.page) ?? base) : base) * headScale);
+    // a heading broken over two lines whose second line the size alone missed ("The most important methods of play with the" /
+    // "bishop pair"): a short line of words right under it, at its margin and in its bold, after a line that reached the
+    // column's end without a stop
+    if (
+      !heading &&
+      scan &&
+      cur !== null &&
+      cur.heading &&
+      prev !== null &&
+      !prev.diagram &&
+      prev.page === l.page &&
+      prev.y - l.y > 0 &&
+      prev.y - l.y <= 1.7 * l.size &&
+      Math.abs(l.segs[0].x - prev.segs[0].x) <= base &&
+      l.segs.length <= 4 &&
+      /^ocr-[bh]/.test(prev.segs[0].font) &&
+      prev.segs.every((sg) => sg.font === prev!.segs[0].font) &&
+      l.segs.every((sg) => sg.font === prev!.segs[0].font && /^\p{L}[\p{L}'’-]*$/u.test(sg.text)) &&
+      endOf(prev) >= right - 3 * base &&
+      !/[.:;!?]$/.test(textOf(prev))
+    ) {
+      cur.runs.push({ text: ' ' + rowText(l), main: false });
+      prev = l;
+      continue;
+    }
     // line with image symbols only ("⩲" wrapped to the next line after "15.♕xa7"): paragraph continuation
     const symbolsOnly = l.segs.every((s) => s.font === SYMBOL_FONT || !s.text.trim()) && cur !== null && !cur.diagram && !cur.heading;
     const caption = !symbolsOnly && (l.segs.every((s) => role(s.font, s.text) === 'caption' || roles[s.font] === 'piece') || /^(position after|(analysis )?diagram)\b/i.test(t));
