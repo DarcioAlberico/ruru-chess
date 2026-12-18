@@ -1918,10 +1918,10 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
   const g = depth < 2 ? (gutterOf(items) ?? narrowOcrGutter(items) ?? (hint ? hintedGutter(items, hint) : null)) : null;
   if (!g) return depth === 0 && cells && cells.length > 1 ? cellLines(items, page, cells) : groupLines(items, page);
   const mid = (g.left + g.right) / 2;
-  // a word the reader ran across the gutter, from the end of a left line into the start of the right one ("♕c5" and
+  // a word the page reader ran across the gutter, from the end of a left line into the start of the right one ("♕c5" and
   // "1.♘d5!" read as one word): split where a move number begins, at the place nearest the right column's edge
   items = items.flatMap((it) => {
-    if (it.diagram || !(it.x < g.left - 1 && it.x + it.w > g.right + 1)) return [it];
+    if (it.diagram || !it.font.startsWith('ocr') || !(it.x < g.left - 1 && it.x + it.w > g.right + 1)) return [it];
     const n = it.str.length;
     let at = -1;
     let dist = Infinity;
@@ -1946,7 +1946,7 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
   const sameRow = (o: Item, it: Item) => Math.abs(o.y - it.y) <= Math.max(2, 0.35 * Math.min(o.size, it.size));
   // (not a word whose box runs over the first word of the right column on its line, "principal|dxe5" read as
   // "principald" reaching into it: the reader's box overshot the gutter, the line is two columns as the others)
-  const wide = items.filter((it) => it.x < g.left - pad && it.x + it.w > g.right + pad && (it.diagram || !items.some((o) => o !== it && !o.diagram && o.str.trim() && sameRow(o, it) && o.x >= g.right - pad - 1 && o.x < it.x + it.w)));
+  const wide = items.filter((it) => it.x < g.left - pad && it.x + it.w > g.right + pad && (it.diagram || !it.font.startsWith('ocr') || !items.some((o) => o !== it && !o.diagram && o.str.trim() && sameRow(o, it) && o.x >= g.right - pad - 1 && o.x < it.x + it.w)));
   // word crossing the column gutter: its entire line is full-width (page header split into words,
   // "GAME 2: A. | KHALIFMAN | - E. SVESHNIKOV 17": otherwise its fragments went to the start of each column)
   for (const s of [...wide]) {
