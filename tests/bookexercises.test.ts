@@ -253,6 +253,31 @@ describe('ετικέτα λύσης με τον αριθμό της καρτέλ
       ['1-3', ''],
     ]);
   });
+
+  it('και όταν ο αριθμός διαβάστηκε με ένα ή δύο ψηφία παραπάνω («202 Ex. 1-1», «2002 Ex. 1-2»)', () => {
+    const res = parseBook(
+      [
+        para('Ex. 1-1', { page: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', turn: 'w' }),
+        para('Ex. 1-2', { page: 1 }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', turn: 'b' }),
+        para('Ex. 1-3', { page: 1 }),
+        diagram({ placement: '7k/8/6K1/8/8/8/8/R7', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('202 Ex. 1-1'),
+        para('1.Ra8#'),
+        para('2002 Ex. 1-2'),
+        para('1...Ra1#'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const ex = res.games.filter((g) => g.headers.Exercise);
+    expect(ex.map((g) => [g.headers.Exercise, g.mainline().map((n) => n.san).join(' ')])).toEqual([
+      ['1-1', 'Ra8#'],
+      ['1-2', 'Ra1#'],
+      ['1-3', ''],
+    ]);
+  });
 });
 
 describe('τάβλες μετά την τελευταία λύση, χωρίς επικεφαλίδα ανάμεσα', () => {
@@ -353,6 +378,33 @@ describe('άσκηση κεφαλαίου ανοιγμάτων: η λύση εί
   it('χωρίς το σημάδι: η άσκηση μένει χωρίς λύση, όπως πριν', () => {
     const g = book('').games.find((x) => x.headers.Exercise === '1-1')!;
     expect(g.root.children.length).toBe(0);
+  });
+});
+
+describe('λύση που είναι όλη η παρτίδα και συνεχίζει στην επόμενη σελίδα, κάτω από την επικεφαλίδα «Solutions»', () => {
+  it('φτάνει στο «Diagram Ex. 1-1» μετά την επικεφαλίδα και συνεχίζει από εκεί', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R', label: '1-1', turn: 'w' }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1-2', turn: 'b' }),
+        diagram({ placement: '8/8/4k3/8/8/4K3/4P3/8', label: '1-3', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('J.Smith - B.Jones London 1900'),
+        para('1.e4 e5 2.Nf3 Nc6', { page: 2 }),
+        para('Solutions', { heading: true, page: 3 }),
+        para('2 Diagram Ex. 1-1 3.Bb5! (2 points) 3...a6 4.Ba4', { page: 3 }),
+        para('Ex. 1-2', { page: 3 }),
+        para('T.Brown - J.Green Paris 1910', { page: 3 }),
+        para('1...Ra1 mate (1 point)', { page: 3 }),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const g = res.games.find((x) => x.headers.Exercise === '1-1')!;
+    expect(g.headers.White).toBe('J.Smith');
+    const sans: string[] = [];
+    for (let n = g.root.children[0]; n; n = n.children[0]) sans.push(n.san);
+    expect(sans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']);
   });
 });
 
