@@ -1156,8 +1156,22 @@ describe('σελίδα με εικόνα σε όλη τη σελίδα: κρατ
     expect(imageHoldsText(page(false), boxes)).toBe(false);
   });
 
-  it('λίγες λέξεις πάνω στην εικόνα: δεν αποφασίζει', () => {
+  it('λίγες λέξεις πάνω στην εικόνα: δεν αποφασίζει, εκτός αν καμία δεν έχει μελάνι και το κείμενο είναι γύρω της', () => {
     expect(imageHoldsText(page(false), boxes.slice(0, 5))).toBeNull();
+    // (σελίδα προβλημάτων: εικόνα των διαγραμμάτων από y 100 και κάτω· οι γραμμές των παικτών πάνω της και μέσα της,
+    // ζωγραφισμένες από το PDF)
+    const low = (inked: boolean) => {
+      const fr = { ...page(false), y0: 100, h: 500 };
+      // (ink under the words inside: vertical strokes over the whole column x 200–300)
+      if (inked) for (let y = 0; y < 1200; y++) for (let x = 400; x < 600; x += 6) fr.img.px[y * 800 + x] = 0;
+      return fr;
+    };
+    const above = Array.from({ length: 5 }, (_, i) => [200, 20 + i * 14, 300, 30 + i * 14] as [number, number, number, number]);
+    const inside = boxes.slice(2, 5);
+    expect(imageHoldsText(low(false), [...above, ...inside])).toBe(false);
+    // (μία λέξη με μελάνι μέσα: δεν αποφασίζει· λιγότερο κείμενο γύρω: επίσης)
+    expect(imageHoldsText(low(true), [...above, ...inside])).toBeNull();
+    expect(imageHoldsText(low(false), [...above.slice(0, 3), ...inside])).toBeNull();
     // (έξω από την εικόνα: δεν μετρούν)
     expect(imageHoldsText({ ...page(false), w: 100, h: 100 }, boxes)).toBeNull();
   });

@@ -178,7 +178,8 @@ interface OcrJob {
 /**
  * Does the page image hold the page's PDF text? A scan with hidden OCR text does: there is ink under its words. An
  * "editable" PDF draws its text over a background picture of the page (margins, bars, diagram frames) that has the
- * text taken out: reading that picture alone loses the page's text. `null` when too few words fall on the image.
+ * text taken out: reading that picture alone loses the page's text. `null` when too few words fall on the image, unless
+ * none of them is inked and more of the page's text lies outside the picture.
  */
 export function imageHoldsText(fr: Frame, boxes: ReadonlyArray<readonly [number, number, number, number]>): boolean | null {
   const { img } = fr;
@@ -186,7 +187,11 @@ export function imageHoldsText(fr: Frame, boxes: ReadonlyArray<readonly [number,
   const sy = img.h / fr.h;
   let seen = 0;
   let inked = 0;
+  let outside = 0;
   for (const [x0, y0, x1, y1] of boxes) {
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
+    if (mx < fr.x0 || mx > fr.x0 + fr.w || my < fr.y0 || my > fr.y0 + fr.h) outside++;
     const a = Math.max(0, Math.floor((x0 - fr.x0) * sx));
     const b = Math.min(img.w, Math.ceil((x1 - fr.x0) * sx));
     const c = Math.max(0, Math.floor((y0 - fr.y0) * sy));
@@ -198,7 +203,9 @@ export function imageHoldsText(fr: Frame, boxes: ReadonlyArray<readonly [number,
     // (a word in the picture covers at least a few percent of its box with ink)
     if (n >= 0.04 * (b - a) * (d - c)) inked++;
   }
-  return seen >= 8 ? inked >= 0.5 * seen : null;
+  // (few words on the picture, none of them inked, and the page's text around it: a puzzle page whose players lines
+  // the PDF draws over and above the picture of its boards)
+  return seen >= 8 ? inked >= 0.5 * seen : seen >= 2 && !inked && outside >= 5 ? false : null;
 }
 
 interface Frame {
