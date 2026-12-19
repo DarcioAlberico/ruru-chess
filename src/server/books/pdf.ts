@@ -123,7 +123,7 @@ const OCR_MOVE_RE = /^(?:[\dlIOS]{1,3}\.(?:\.\.?)?)?[^\s\d]{0,5}?[a-h]?x?[a-h][1
 let pdfjs: typeof import('pdfjs-dist/legacy/build/pdf.mjs') | null = null;
 
 /** pdf.js is loaded only when needed; its canvas warnings (we do not need it) are silenced. */
-async function loadPdfjs() {
+export async function loadPdfjs() {
   if (pdfjs) return pdfjs;
   const log = console.log;
   const warn = console.warn;
@@ -171,6 +171,8 @@ interface OcrJob {
   boards?: { items: Item[]; areas: Array<[number, number, number, number]> };
   /** the page's PDF text, boxes in page points (y downward): to tell whether the page image holds it */
   text?: Array<[number, number, number, number]>;
+  /** text drawn visibly over a scanned page's picture (not only its hidden text layer) */
+  drawn?: boolean;
 }
 
 /**
@@ -387,7 +389,7 @@ export function layeredFrame(base: Frame, layers: Array<{ frame: Frame; clip?: C
 }
 
 /** Images on a page (pdf.js) with their transform matrix; images inside forms (XObject) as well. */
-async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnType<Awaited<ReturnType<NonNullable<typeof pdfjs>['getDocument']>['promise']>['getPage']>>): Promise<Array<{ ctm: Mat; get: () => Promise<Gray | null>; clip?: Clip | null }>> {
+export async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnType<Awaited<ReturnType<NonNullable<typeof pdfjs>['getDocument']>['promise']>['getPage']>>, seen?: { text: number }): Promise<Array<{ ctm: Mat; get: () => Promise<Gray | null>; clip?: Clip | null }>> {
   const ops = await page.getOperatorList();
   const { OPS } = lib;
   const out: Array<{ ctm: Mat; get: () => Promise<Gray | null>; clip?: Clip | null }> = [];
@@ -397,6 +399,9 @@ async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnTy
   let clip: Clip | null | undefined;
   const clips: Array<Clip | null | undefined> = [];
   let clipNext: 'nonzero' | 'evenodd' | null = null;
+  // text render mode (3 and 7 draw nothing: the hidden text layer of a scan)
+  let mode = 0;
+  const modes: number[] = [];
   const obj = (id: string) =>
     new Promise<Gray | null>((resolve) => {
       const store = id.startsWith('g_') ? page.commonObjs : page.objs;
@@ -413,10 +418,13 @@ async function pageImages(lib: NonNullable<typeof pdfjs>, page: Awaited<ReturnTy
     if (f === OPS.save) {
       stack.push(ctm);
       clips.push(clip);
+      modes.push(mode);
     } else if (f === OPS.restore) {
       ctm = stack.pop() ?? ctm;
       clip = clips.length ? clips.pop() : clip;
-    } else if (f === OPS.transform) ctm = mul(ctm, a as Mat);
+      mode = modes.length ? modes.pop()! : mode;
+    } else if (f === OPS.setTextRenderingMode) mode = Number(a[0]);
+    else if (seen && (f === OPS.showText || f === OPS.showSpacedText) && mode !== 3 && mode !== 7) seen.text++; else if (f === OPS.transform) ctm = mul(ctm, a as Mat);
     else if (f === OPS.clip || f === OPS.eoClip) clipNext = f === OPS.clip ? 'nonzero' : 'evenodd';
     else if (f === OPS.constructPath) {
       if (clipNext) clip = clip === undefined ? clipPath(a, ctm, clipNext) : null;
@@ -1009,7 +1017,7 @@ function textItems(lib: NonNullable<typeof pdfjs>, tc: { items: unknown[] } | nu
 }
 
 /** Load the PDF in pdf.js offline: character maps, standard fonts, and decoders from its local directory. */
-function openDocument(lib: NonNullable<typeof pdfjs>, file: string) {
+export function openDocument(lib: NonNullable<typeof pdfjs>, file: string) {
   const dir = pdfjsDir();
   const buf = fs.readFileSync(file);
   return lib.getDocument({
@@ -1152,14 +1160,15 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
       // images (pdf.js command list) only where needed: pages without normal text, or the second
       // pass below; otherwise a theory book would be unnecessarily slow
       let imgs: Array<{ ctm: Mat; get: () => Promise<Gray | null> }> = [];
-      if (images && quality !== 'good' && !opts.asScan) imgs = await pageImages(lib, page).catch(() => []);
+      const seen = { text: 0 };
+      if (images && quality !== 'good' && !opts.asScan) imgs = await pageImages(lib, page, seen).catch(() => []);
       // largest image: if it covers the page, the page is scanned
       const area = (m: Mat) => Math.abs(m[0] * m[3] - m[1] * m[2]);
       const big = imgs.length ? imgs.reduce((a, b) => (area(b.ctm) > area(a.ctm) ? b : a)) : null;
       const scanned = big !== null && area(big.ctm) > vp.width * vp.height * 0.5;
       if (images && quality !== 'good' && (scanned || quality === 'garbage')) {
         // OCR later, all together
-        ocrJobs.push({ page: p, view, pw: vp.width, ph: vp.height, scanned, ...(texts.get(p)?.length ? { text: texts.get(p) } : {}), ...(scanned || opts.asScan ? {} : { boards: await pictureBoards(imgs, view, vp.width, vp.height, cells, crops) }) });
+        ocrJobs.push({ page: p, view, pw: vp.width, ph: vp.height, scanned, ...(texts.get(p)?.length ? { text: texts.get(p) } : {}), ...(scanned && seen.text ? { drawn: true } : {}), ...(scanned || opts.asScan ? {} : { boards: await pictureBoards(imgs, view, vp.width, vp.height, cells, crops) }) });
       } else {
         let syms: Item[] = [];
         if (symbolPages !== 'no' && quality === 'good' && rest.length) {
@@ -1295,29 +1304,36 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
           winQueue = r.catch(() => null);
           return r;
         };
-        /** Image of a page and its OCR reading. */
-        const readJob = async (job: OcrJob, reader: PpOcr): Promise<{ frame: Frame | null; res: Awaited<ReturnType<PpOcr['read']>> | null }> => {
+        /** A page as rendered by Windows (2400 px on the short side of a standard page). */
+        const rendered = async (job: OcrJob): Promise<Frame | null> => {
+          const bmp = path.join(tmp, `p${job.page}.bmp`);
+          const width = Math.min(4800, Math.max(2400, Math.round((job.pw / Math.max(1, Math.min(job.pw, job.ph))) * 2400)));
+          const r = await render(job.page, width, bmp).catch(() => null);
+          const frame = r && !r.error && fs.existsSync(bmp) ? { img: readBmp(fs.readFileSync(bmp)), x0: 0, y0: 0, w: job.pw, h: job.ph } : null;
+          fs.rmSync(bmp, { force: true });
+          return frame;
+        };
+        /** Image of a page and its OCR reading (and, for boards only, the page as rendered when it differs). */
+        const readJob = async (job: OcrJob, reader: PpOcr): Promise<{ frame: Frame | null; res: Awaited<ReturnType<PpOcr['read']>> | null; boardFrame?: Frame | null }> => {
             let frame: Frame | null = null;
+            let boardFrame: Frame | null = null;
             if (job.scanned !== false) {
               frame = await scanFrame(job.page);
               // (text page: only if its image covers the whole page, i.e., scanned with hidden text)
               if (frame && job.scanned === 'auto' && frame.w * frame.h < 0.5 * job.pw * job.ph) frame = null;
               // (page image without the text the PDF draws over it: the page as rendered, below)
               if (frame && job.text && imageHoldsText(frame, job.text) === false) frame = null;
+              // (a scan with a hidden text layer that also draws text over its picture, such as a piece of a board in a
+              // chess font: its boards from the page as rendered, which holds both; its text still from the picture,
+              // which reads it better)
+              if (frame && job.drawn && job.text && win) boardFrame = await rendered(job);
               // small image: upscale so letters have enough pixels for glyphs (up to ×3)
               const k = frame ? Math.min(3, (frame.w > frame.h ? 4000 : 2400) / Math.max(frame.img.w, 1)) : 1;
               if (frame && k > 1.15) frame = { ...frame, img: resize(frame.img, Math.round(frame.img.w * k), Math.round(frame.img.h * k)) };
             }
-            if (!frame && win && (job.scanned !== true || job.text)) {
-              // as rendered by Windows (2400 px on the short side of a standard page)
-              const bmp = path.join(tmp, `p${job.page}.bmp`);
-              const width = Math.min(4800, Math.max(2400, Math.round((job.pw / Math.max(1, Math.min(job.pw, job.ph))) * 2400)));
-              const r = await render(job.page, width, bmp).catch(() => null);
-              if (r && !r.error && fs.existsSync(bmp)) frame = { img: readBmp(fs.readFileSync(bmp)), x0: 0, y0: 0, w: job.pw, h: job.ph };
-              fs.rmSync(bmp, { force: true });
-            }
+            if (!frame && win && (job.scanned !== true || job.text)) frame = await rendered(job);
             const res = frame ? await reader.read(job.page, frame.img).catch(() => null) : null;
-            return { frame, res };
+            return { frame, res, boardFrame };
         };
         // each process takes its pages in order; results are processed in page order
         const slots = ocrJobs.map(() => {
@@ -1338,7 +1354,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
           let done = 0;
           for (let i = 0; i < ocrJobs.length; i++) {
             const job = ocrJobs[i];
-            const { frame, res } = await slots[i].p;
+            const { frame, res, boardFrame } = await slots[i].p;
             if (signal?.aborted) throw new Error('aborted');
             if (frame && res) {
               let boards: { items: Item[]; areas: Array<[number, number, number, number]> };
@@ -1349,7 +1365,7 @@ export async function readPdfLines(file: string, opts: ReadOptions = {}): Promis
                   ? { items: [...job.boards.items, ...extra.items], areas: [...job.boards.areas, ...extra.areas] }
                   : job.boards;
               } else {
-                boards = imageBoards(frame, job.ph, cells, job.pw, 1400, true, crops);
+                boards = imageBoards(boardFrame ?? frame, job.ph, cells, job.pw, 1400, true, crops);
               }
               const h: PpHeld = { job, fr: { x0: frame.x0, y0: frame.y0, w: frame.w, h: frame.h }, iw: frame.img.w, ih: frame.img.h, ...(res.cells ? { cells: res.cells } : {}), boards, words: [], ems: [], baseEms: [], figEms: [], bases: [], pending: [] };
               const withCand = new Set(res.cands.map((c) => c.line));
