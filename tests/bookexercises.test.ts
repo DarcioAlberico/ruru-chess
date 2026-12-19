@@ -511,3 +511,28 @@ describe('λύση με κινήσεις σε κεντραρισμένη γρα�
   });
 });
 
+
+describe('κεφαλίδα λύσης «Vasiliev – Burliaev» / «USSR 1974»', () => {
+  it('η χρονιά μένει, και όταν οι κεφαλαίοι της χώρας φεύγουν ως θόρυβος', () => {
+    const res = parseBook(
+      [
+        para('Ex. 1-1', { page: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', turn: 'w' }),
+        para('Ex. 1-2', { page: 1 }),
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', turn: 'b' }),
+        para('Ex. 1-3', { page: 1 }),
+        diagram({ placement: '7k/8/6K1/8/8/8/8/R7', turn: 'w' }),
+        para('Solutions', { heading: true }),
+        para('Ex. 1-1'),
+        para('Vasiliev – Burliaev'),
+        para('USSR 1974'),
+        para('1.Ra8#'),
+        para('Ex. 1-2'),
+        para('1...Ra1#'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    const g = res.games.find((x) => x.headers.Exercise === '1-1')!;
+    expect([g.headers.White, g.headers.Black, g.headers.Date]).toEqual(['Vasiliev', 'Burliaev', '1974.??.??']);
+  });
+});

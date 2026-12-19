@@ -2912,6 +2912,9 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
     if (usualOff !== null && edge(l) && folioOff(l) === usualOff) continue;
     if (edge(l) && l.y >= top.get(l.page)! - 1 && halfHeader(t)) continue;
     if (runningTop(l)) continue;
+    // (an image line a fraction of the text's height, "b ednr noe eea" one point high: the reader's read of a rule or a bar's
+    // edge, not text; it broke the game it fell into)
+    if (scannedLine(l) && l.size > 0 && l.size < 0.2 * base) continue;
     // (in OCR, size is derived from word boxes, so it needs a larger difference; a line without letters
     // from the Latin/Greek/Cyrillic alphabet or a move line mid-game is not treated as a heading by glyph height)
     const scan = scannedLine(l);
@@ -3009,8 +3012,9 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
       gameLine(l) ||
       gameLine(prev) ||
       // image page: an exercise's solution label in bold ("Ex. 2-8"), at the top of the next column or after a result the
-      // reader garbled, starts the solution and does not end the one before it
-      (scan && /^ocr-[bh]/.test(l.segs[0].font) && /^Ex\s?\.?\s?\d{1,2}\s?[-–]\s?\d{1,2}(?!\d)/.test(t)) ||
+      // reader garbled, starts the solution and does not end the one before it (with its spaces: the margin's tab number may
+      // follow it, "Ex. 11-12 20"; a final test's "F-21" alone on its line too)
+      (scan && /^ocr-[bh]/.test(l.segs[0].font) && /^(?:Ex\s?\.?\s?\d{1,2}\s?[-–]\s?\d{1,2}(?!\d)|[A-Z]\s?[-–]\s?\d{1,2}(?!\d)[\s★*]*$)/.test(rowText(l))) ||
       // image page: section with a dotted label ("A. 8.a3", "B1. 11.f4"), and lines of the
       // section index before it ("A. 8.a3 - page 79")
       (ppBold && /^[A-Z]\d{0,2}[a-z]?\.\s*\d{1,3}\.\S/.test(t)) ||

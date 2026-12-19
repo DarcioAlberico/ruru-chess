@@ -4678,7 +4678,8 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
     // (a word or line without lowercase letters and without a year, "TTREE": noise from the black bar of the scanned
     // title)
     t = t.replace(/(?:^|\s)[\p{Lu}\d]{4,}(?=\s|$)/gu, (w) => (/^\s?(?:1[5-9]|20)\d\d$/.test(w) ? w : '')).trim();
-    if (!t || (!/\p{Ll}/u.test(t) && !/(?:1[5-9]|20)\d\d/.test(t)) || (t.match(/\p{L}/gu)?.length ?? 0) < 4) return;
+    // (a year left alone, "USSR 1974" without the capitals, is still the game's year)
+    if (!t || (!/\p{Ll}/u.test(t) && !/(?:1[5-9]|20)\d\d/.test(t)) || ((t.match(/\p{L}/gu)?.length ?? 0) < 4 && !/^(?:1[5-9]|20)\d\d$/.test(t))) return;
     // "A.Name-B.Name Site Year" on one line: a comma after the second player, as when the site is a separate line
     t = t.replace(/(\p{L}[.']?)\s?[–—-]\s?(?=\p{Lu})/u, '$1 – ');
     t = t.replace(/^([^,–]+ – \p{Lu}\.\s?\p{Lu}[\p{L}'’-]+) (?=\p{Lu}[^,]*\b(?:1[5-9]|20)\d\d$)/u, '$1, ');

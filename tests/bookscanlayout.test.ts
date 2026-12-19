@@ -1326,3 +1326,31 @@ describe('σελίδα λύσεων: η ετικέτα «Ex. 2-8» με έντο
     expect(paras).toEqual(['Ex. 2-7 1...b6! Black fianchettos his bishop and then plays 6.dxc5 Bb5年', 'Ex. 2-8 1.f3! Opening the long diagonal']);
   });
 });
+
+describe('σελίδα λύσεων: ετικέτα με τον αριθμό της καρτέλας μετά, ετικέτα τεστ, γραμμή θορύβου', () => {
+  it('«Ex. 11-12 20» και «F-21» με έντονα αρχίζουν τη δική τους παράγραφο', () => {
+    const lines = [
+      row(1, 600, [seg('Ex.', 80, 'ocr-b'), seg('11-11', 98, 'ocr-b')]),
+      row(1, 588, [seg('1.d4', 50), seg('d5', 75)]),
+      row(1, 576, [seg('2.c4', 50), seg('e6', 75)]),
+      row(1, 600, [seg('Ex.', 300, 'ocr-b'), seg('11-12', 318, 'ocr-b'), seg('20', 440, 'ocr-h')]),
+      row(1, 588, [seg('1.e4', 270), seg('e5', 295)]),
+      row(1, 576, [seg('F-21', 300, 'ocr-b')]),
+      row(1, 564, [seg('1.Nf3', 270)]),
+    ];
+    const paras = toParagraphs(lines as never, {}).map((q) => q.text);
+    expect(paras).toEqual(['Ex. 11-11 1.d4 d5 2.c4 e6', 'Ex. 11-12 20 1.e4 e5', 'F-21 1.Nf3']);
+  });
+
+  it('γραμμή εικόνας ένα κλάσμα του ύψους του κειμένου δεν είναι κείμενο: η παρτίδα δεν σπάει', () => {
+    const lines = [
+      ...Array.from({ length: 6 }, (_, k) => row(1, 600 - 12 * k, [seg(`${k + 1}.e4`, 50), seg('e5', 75)])),
+      row(1, 520, [seg('9.Nbd2', 50)]),
+      { ...row(2, 640, [seg('b', 53, 'ocr-h-s'), seg('ednr', 56, 'ocr-h-s'), seg('noe', 127, 'ocr-h-s')]), size: 1 },
+      row(2, 620, [seg('9...Nc6', 50), seg('10.a3', 90)]),
+    ];
+    const paras = toParagraphs(lines as never, {}).map((q) => q.text);
+    expect(paras.some((p) => /ednr/.test(p))).toBe(false);
+    expect(paras.some((p) => /9\.Nbd2 9\.\.\.Nc6/.test(p))).toBe(true);
+  });
+});
