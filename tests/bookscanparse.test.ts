@@ -1867,6 +1867,21 @@ describe('οι παίκτες μιας παρτίδας μένουν στη δι
     expect(header(next)).not.toMatch(/Alpha|Beta|North Town|2010/);
   });
 
+  it('διάγραμμα μετά από ματ: άλλο παράδειγμα, ακόμη κι αν η θέση του θα μπορούσε να ακολουθεί', () => {
+    // (ένα πιόνι λιγότερο από το τέλος: θα μπορούσε να είναι θέση μετά από αυτό, αλλά η παρτίδα τελείωσε με το 1.Rd8#)
+    const later = '6k1/5ppp/8/8/8/8/6PP/3R2K1';
+    const res = parseBook(
+      [...chapter, para('Alpha One – Beta Two', true), para('North Town 2010'), diag(0, end), para('1.Rd8#', true), diag(1, later), para('1.Rd7 h6 2.Rb7', true)],
+      opts,
+    );
+    const gs = games(res.pgn);
+    const first = gs.find((g) => g.includes(`[FEN "${end} w`))!;
+    const next = gs.find((g) => g.includes(`[FEN "${later} w`))!;
+    expect(header(first)).toContain('[White "One, Alpha"]');
+    expect(moves(next)).toMatch(/1\. Rd7 h6 2\. Rb7/);
+    expect(header(next)).not.toMatch(/Alpha|Beta|North Town|2010/);
+  });
+
   it('επικεφαλίδα που είναι γραμμή παικτών: παρτίδα με παίκτες, τόπο και χρονιά, όχι ενότητα για τα επόμενα παραδείγματα', () => {
     for (const [line, white, black] of [
       ['A.Alpha–B.Beta', 'A.Alpha', 'B.Beta'],

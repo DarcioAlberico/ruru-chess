@@ -293,16 +293,23 @@ if (site) {
     path.join(out, 'llms.txt'),
     `# Ruru Chess
 
-> Free, open-source chess desktop application for Windows, macOS (Apple Silicon & Intel), and Linux (x64 & arm64). Combines local chess databases (.pgn, .cbh, .cbv, .si4), Full Game Review with the local Ruru Coach, Stockfish / Leela Chess Zero / Maia analysis, PDF & EPUB chess book study and conversion, an OTB tournament finder, opponent preparation, and live shared analysis.
+> Free, open-source chess desktop application in 10 languages for Windows, macOS (Apple Silicon and Intel), and Linux (x64 and arm64). Combines local chess databases (.pgn, .cbh, .cbv, .si4, .si5), 1-click Lichess study imports, Lichess and Chess.com game sync, offline Full Game Review with Ruru Coach, Stockfish / Leela Chess Zero / Maia analysis, PDF and DRM-free EPUB chess book study and conversion, an OTB tournament finder, opponent preparation, and live shared analysis.
 
 - Website (English): ${site}
 - Website (Greek / Ελληνικά): ${site}el/
 - Latest Release: v${pkg.version} (${lastmod})
-- Platforms: Windows 10 & 11 (64-bit), macOS 12+ (Apple Silicon & Intel), Linux (x64 & arm64, .AppImage & .deb)
-- License: Free & open source (GPL-3.0-or-later, with parts under AGPL-3.0)
+- Interface Languages (10, desktop app and browser guest pages): English, Greek, French, German, Spanish, Russian, Ukrainian, Turkish, Uzbek, Chinese
+- Platforms: Windows 10 and 11 (64-bit), macOS 12+ (Apple Silicon and Intel), Linux (x64 and arm64, .AppImage and .deb)
+- License: Free and open source (GPL-3.0-or-later, with parts under AGPL-3.0)
 - Cost: Free and open source, with no subscriptions, no ads, and no telemetry
 - Live Shared Analysis Server: https://play.ruruchess.com/
+- SourceForge Mirror: https://sourceforge.net/projects/ruru-chess/
 - YouTube Channel (video guides): https://www.youtube.com/@RuruChess
+  - Part 1 (Databases, Opening Reference and Study Tools): https://youtu.be/YMHT8N0o0So
+  - Part 2 (Live Shared Analysis, Play a Friend and Study Teams): https://youtu.be/x8G3wYcd5SQ
+  - Part 3 (Study PDF Chess Books, Snip, EPUB to Database and Merge Games): https://youtu.be/92ygwaQ056g
+  - Part 4 (Opponent Preparation, OTB Tournaments and Chess-Results Scouting): https://youtu.be/kjeWCzy4kdY
+  - Part 5 (Lichess and Chess.com Sync, Offline Game Coach and Lichess Studies): https://youtu.be/e2Clo06JKi4
 ${
   gh
     ? `- GitHub Repository: ${gh}
@@ -317,19 +324,20 @@ ${
 - Linux x64 (.deb): ${links.linuxDeb}
 - Linux arm64 (.AppImage): ${links.linuxArmAppImage}
 - Linux arm64 (.deb): ${links.linuxArmDeb}
+- Optional Page Layout Model (PP-DocLayout-S ONNX, Apache-2.0, 4.7 MB): ${base}pp_doclayout_s.onnx
 - SHA-256 checksums: ${base}SHA256SUMS.txt
-- All releases & release notes: ${links.releases}
+- All releases and release notes: ${links.releases}
 `
     : ''
 }
 ## Key Capabilities
 
-- **Local Chess Databases:** Opens PGN, ChessBase (.cbh, .cbv) and Scid (.si4) files read-only, even inside .7z and .zip archives, without modifying the originals. Millions of games stay on your computer in fast SQLite indexes with configurable position index depth (12 moves up to whole game with live disk-size estimate), position/material/maneuver search, duplicate cleanup, game merging, and a manual Lichess / Chess.com "My Games" sync.
-- **Live Shared Analysis on play.ruruchess.com:** Guests join from any browser with no account. Live moves, variations, arrows and the host's engine lines, encrypted WebRTC voice and camera, synced YouTube plus Twitch and Kick video, and optional Friends & Study Teams (16+).
-- **Book to Database, Side-by-Side Study & Global Desktop Screen Snip:** Turns digital or scanned PDF and DRM-free EPUB chess books you own into playable games with variations, comments and exercises, or keeps the book open next to the board (one click on a diagram sets up its full FEN). Global Desktop Screen Snip captures boards (FEN) or multi-page move lists (up to 8 pages with a floating always-on-top toolbar) from YouTube, Kindle, PDF, Lichess or Chess.com. Reads Greek and German piece notation, includes native macOS Vision OCR and optional local in-app Scan Packs (PP-OCR + ONNX figurine classifier) for Windows, Linux (x64 & arm64), and Apple Silicon macOS. Everything runs 100% locally.
-- **Full Game Review & Ruru Coach:** Two-pass parallel Stockfish pool (up to 4x faster), deterministic Coach explanations checked on the board with no AI language model (so no invented moves), accuracy and ACPL per phase, Game Story, quality badges including the only-move badge, and "Practise my mistakes". Play with Bots: 10 human-like bots plus optional Maia networks.
-- **OTB Tournaments Finder & Opponent Prep:** Live OTB tournament catalog, currently focused on Europe. A local-only profile computes your personal entry fee with early-bird deadlines and an "Offers for me" filter (free stay, hotel discounts, women's prizes), with 79 currencies and .ics calendar export. Load a Chess-Results starting list (.xlsx) locally to scout the field and open Opponent Prep in one click. Always double-check the official tournament brochure before registering or booking travel.
-- **Training, Watch Live, Settings & Themes:** Glicko-2 tactics trainer with millions of offline puzzles, 50 interactive strategy lessons, 36 endgame lessons with live Stockfish drills, Watch Live tournament broadcasts, reorganized 9-category Settings with UI Zoom (90% to 150%), customizable top tabs, notation styling, pattern themes, and a wood board.
+- **Local Chess Databases, Scid 5 and Sync:** Opens PGN, ChessBase (.cbh, .cbv), Scid 4 (.si4), and Scid 5 (.si5) files read-only, even inside .7z and .zip archives, without modifying the originals (users bring their own files; Ruru Chess is independent and not affiliated with ChessBase GmbH). Millions of games stay on your computer in fast SQLite indexes with configurable position index depth (12 moves up to whole game), position/material/maneuver search, 1-click Lichess study import into a local database, Lichess and Chess.com "My Games" sync with custom date-range history import, player/site/event autofill with Today button, duplicate cleanup, game merging, and a bulk Name Editor.
+- **Live Shared Analysis, Play a Friend, Friends and Study Teams (play.ruruchess.com):** Guests join from any browser in 10 languages with no account. Live moves, variations, arrows and the host's engine lines, encrypted WebRTC voice and multiple cameras at once (Grid and Spotlight), Raise Hand queue for group lessons, host toggle to hide notation from viewers, takebacks, Owl Emotes, 1-click saving of friend games to a local database, synced YouTube plus Twitch and Kick video, and optional Friends and Study Teams (16+) with 1-click PGN sharing in chat.
+- **Book to Database, Side-by-Side Study and Global Desktop Screen Snip:** Turns digital or scanned PDF and DRM-free EPUB chess books you own into playable games with variations, comments and exercises, or keeps the book open next to the board (one click on a diagram sets up its full FEN). Includes an optional 4.7 MB PP-DocLayout-S ONNX layout model (Apache-2.0) for cleaner multi-column scans, Header Snip for player names and dates, descriptive and long algebraic improvements, and Global Desktop Screen Snip (up to 8 pages with a floating always-on-top toolbar) from YouTube, Kindle, PDF, Lichess or Chess.com. Reads Greek and German piece notation, includes native macOS Vision OCR and optional local in-app Scan Packs for Windows, Linux (x64 and arm64), and Apple Silicon macOS. Everything runs 100% locally.
+- **Full Game Review and Ruru Coach:** Two-pass parallel Stockfish pool (up to 4x faster), deterministic Coach explanations checked on the board with no AI language model (audited across 314 games in v4.2.0), accuracy and ACPL per phase, Game Story, quality badges including the only-move symbol, a toggle to hide the game header for a larger board, and "Practise my mistakes". Play with Bots: 10 human-like bots plus optional Maia networks.
+- **OTB Tournaments Finder and Opponent Prep:** Live OTB tournament catalog, currently focused on Europe. A local-only profile computes your personal entry fee with early-bird deadlines and an "Offers for me" filter (free stay, hotel discounts, women's prizes), with 79 currencies and .ics calendar export. Load a Chess-Results starting list (.xlsx) locally to scout the field and open Opponent Prep in one click. Always double-check the official tournament brochure before registering or booking travel.
+- **Training, Watch Live, Settings and Themes:** Glicko-2 tactics trainer with millions of offline puzzles, Coordinate Trainer, Opening Trainer, 50 interactive strategy lessons, 36 endgame lessons with live Stockfish drills, Watch Live tournament broadcasts, 10 interface languages, reorganized 9-category Settings with UI Zoom (90% to 150%), customizable top tabs, notation styling, pattern themes, wood board, and quiet background Windows updates on exit.
 
 ## Pages
 

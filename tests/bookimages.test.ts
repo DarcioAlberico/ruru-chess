@@ -195,6 +195,17 @@ describe('διαγράμματα-εικόνες: αριθμός, λεζάντα,
     expect(d.diagram!.label).toBeNull();
   });
 
+  it('σημάδι σειράς δεξιά από τη σκακιέρα: μόνο του, όχι η πρώτη λέξη μιας γραμμής της διπλανής στήλης', () => {
+    // (σημάδι στο πάνω μισό: ο Μαύρος)
+    const d = board(100, 500);
+    annotateDiagrams([d], [text('■', 270, 480)]);
+    expect(d.diagram!.turn).toBe('b');
+    // «In the strictest sense…» στο πάνω μισό, «is» στο κάτω: λέξεις του κειμένου, όχι σημάδια
+    const e = board(100, 500);
+    annotateDiagrams([e], [text('In', 265, 470), text('the', 277, 470), text('strictest', 295, 470), text('is', 265, 340), text('the', 277, 340)]);
+    expect(e.diagram!.turn).toBeNull();
+  });
+
   it('σειρά από το τρίγωνο πάνω από τη δεξιά γωνία: △ ο Λευκός, ▼ ο Μαύρος, και τα δύο ή τίποτα: καμία', () => {
     // τρίγωνο πλάτους 28 και ύψους 25 με κέντρο το x και κορυφή (ή βάση) στο y = 80, πάνω από τη σκακιέρα (100, 150, 400)
     const tri = (img: Gray, x: number, up: boolean, filled: boolean) => {
