@@ -55,6 +55,48 @@ describe('στήλες σε σελίδες από εικόνα', () => {
     expect(order.slice(20)).toEqual(Array.from({ length: 20 }, (_, r) => `${r}R0`));
   });
 
+  it('κοντή γραμμή στοιχισμένη δεξιά, που το κουτί της περνά το κενό ως τη δεξιά στήλη, μοιάζει κεντραρισμένη: δύο στήλες, όχι τίτλος', () => {
+    const items = [];
+    let y = 700;
+    for (let r = 0; r < 20; r++, y -= 12) {
+      if (r === 5) items.push(word('p0', 150, y, 40), word('p1', 195, y, 67), word('q0', 260, y), word('q1', 310, y));
+      else items.push(...colRow(`${r}L`, 50, y), ...colRow(`${r}R`, 260, y));
+    }
+    const order = first(pageLines(items as never, 1));
+    const col = (side: string, at: string) => Array.from({ length: 20 }, (_, r) => (r === 5 ? at : `${r}${side}0`));
+    expect(order).toEqual([...col('L', 'p0'), ...col('R', 'q0')]);
+  });
+
+  it('το ίδιο όταν η αριστερή φτάνει ακριβώς στο κενό και η δεξιά αρχίζει στην άκρη του (σελίδα με πολλές γραμμές σε όλο το πλάτος)', () => {
+    const items = [];
+    let y = 700;
+    for (let r = 0; r < 5; r++, y -= 12) items.push(...fullRow(`f${r}w`, y));
+    for (let r = 0; r < 20; r++, y -= 12) {
+      if (r === 5) items.push(word('p0', 150, y, 40), word('p1', 195, y, 52), word('q0', 260, y), word('q1', 310, y));
+      else items.push(...colRow(`${r}L`, 50, y), ...colRow(`${r}R`, 260, y));
+    }
+    const order = first(pageLines(items as never, 1)).filter((t) => !/^f/.test(t));
+    const col = (side: string, at: string) => Array.from({ length: 20 }, (_, r) => (r === 5 ? at : `${r}${side}0`));
+    expect(order).toEqual([...col('L', 'p0'), ...col('R', 'q0')]);
+  });
+
+  it('λέξη ενωμένη πάνω από το κενό με αριθμό δύο ψηφίων («♕a7–+13...♘d5!»): κόβεται πριν από τον αριθμό, όχι μέσα του', () => {
+    const items = [];
+    let y = 700;
+    for (let r = 0; r < 20; r++, y -= 12) {
+      if (r === 5) items.push(word('5L0', 50, y), word('5L1', 100, y), word('5L2', 150, y), word('a7-+13...d5!', 223, y, 84));
+      else items.push(...colRow(`${r}L`, 50, y), ...colRow(`${r}R`, 260, y));
+    }
+    const text = pageLines(items as never, 1).map((l) => l.segs.map((s) => s.text).join(' '));
+    expect(text).toContain('5L0 5L1 5L2 a7-+');
+    expect(text).toContain('13...d5!');
+    // (a lone digit before the number stays on the left: «3» | «4...fxg4†»)
+    const lone = items.map((it) => (it.str === 'a7-+13...d5!' ? { ...it, str: '34...fxg4', x: 245, w: 50 } : it));
+    const t2 = pageLines(lone as never, 1).map((l) => l.segs.map((s) => s.text).join(' '));
+    expect(t2).toContain('5L0 5L1 5L2 3');
+    expect(t2).toContain('4...fxg4');
+  });
+
   it('λέξη που ο αναγνώστης ένωσε πάνω από το κενό («c512.f5»): κόβεται εκεί που αρχίζει ο αριθμός της κίνησης', () => {
     const items = [];
     let y = 700;
@@ -1190,6 +1232,14 @@ describe('τάβλες ενός τεστ με κωδικό γράμματος α
     const paras = toParagraphs(lines() as never, {});
     expect(paras.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual(['F-1', 'F-4', 'F-2', 'F-5']);
     expect(paras.map((p) => p.text).join(' ')).not.toMatch(/F-\d|★/);
+  });
+
+  it('«F-44» για «►F-4◄» (το βέλος διαβάστηκε ψηφίο): F-4, όταν το τεστ δεν έχει F-4 και έχει τον F-3 ή τον F-5', () => {
+    const paras = toParagraphs(lines((n) => (n === 4 ? 'F-44' : `F-${n}`)) as never, {});
+    expect(paras.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual(['F-1', 'F-4', 'F-2', 'F-5']);
+    // (a real two-digit label stays)
+    const real = toParagraphs(lines((n) => (n === 4 ? 'F-14' : `F-${n}`)) as never, {});
+    expect(real.filter((p) => p.diagram).map((p) => p.diagram!.label)).toEqual(['F-1', 'F-14', 'F-2', 'F-5']);
   });
 
   it('όχι με λιγότερες από 3 τέτοιες τάβλες στο βιβλίο', () => {

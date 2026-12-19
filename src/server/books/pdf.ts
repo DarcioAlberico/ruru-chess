@@ -1932,10 +1932,21 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
       if (d < dist) [at, dist] = [k, d];
     }
     if (at < 0 || dist > 2 * it.size) return [it];
+    // (the whole number, where its first digits follow a sign rather than a square: "♕a7–+|13...♘d5!", not "♕a7–+1|3...";
+    // a lone digit before it stays, "3|4...fxg4†", the rest of a left line)
+    let a0 = at;
+    while (a0 > 0 && /\d/.test(it.str[a0 - 1])) a0--;
+    if (a0 > 0 && a0 < at && !/[\s\da-h]/.test(it.str[a0 - 1])) at = a0;
     const x = it.x + (it.w * at) / n;
+    // (a cut inside the gap of a real right column, one whose lines start at its edge, after more than a digit: each piece
+    // at its column's edge, the two touching there made the row a full-width line on a page whose gutter many lines cross;
+    // not "4|6.♗xf7", a number the reader's box ran into the gap, whose pieces stay on one line)
+    const gap = x >= g.left && x <= g.right && !/^\d+$/.test(it.str.slice(0, at)) && items.filter((o) => !o.diagram && Math.abs(o.x - g.right) <= 2).length >= 3;
+    const end = gap ? g.left : x;
+    const start = gap ? g.right : x;
     return [
-      { ...it, str: it.str.slice(0, at), w: x - it.x },
-      { ...it, str: it.str.slice(at), x, w: it.x + it.w - x },
+      { ...it, str: it.str.slice(0, at), w: end - it.x },
+      { ...it, str: it.str.slice(at), x: start, w: it.x + it.w - start },
     ];
   });
   const nonDiag = items.filter((it) => !it.diagram);
@@ -1968,7 +1979,15 @@ export function pageLines(items: Item[], page: number, depth = 0, hint?: GutterH
     const gap = Math.min(...right.map((o) => o.x)) - Math.max(...left.map((o) => o.x + o.w));
     const x0 = Math.min(...row.map((o) => o.x));
     const x1 = Math.max(...row.map((o) => o.x + o.w));
-    const centered = x0 > pageL + 2 * it.size && x1 < pageR - 2 * it.size && Math.abs((x0 + x1) / 2 - mid) < 3 * it.size;
+    // (not a left word whose box the reader ran over the gutter into the first word of the right column, "point):" over
+    // "2.♘xh5": two column lines, the end of one solution and the middle of the next; as a centred heading both went to
+    // the top band and the second was glued to the first)
+    // (nor two column lines that meet the gutter's edges, the left one ending at its left edge and the right one starting
+    // at its right edge: a score line "(another 1 point)" set flush right, beside a move of the other column)
+    const edge = Math.max(1.5, 0.25 * it.size);
+    const meet = Math.abs(Math.max(...left.map((o) => o.x + o.w)) - g.left) <= edge && Math.abs(Math.min(...right.map((o) => o.x)) - g.right) <= edge;
+    const overshot = !tightOcr && left.every((o) => o.font.startsWith('ocr')) && ((gap < 0 && left.some((o) => o.x + o.w > g.right)) || meet);
+    const centered = !overshot && x0 > pageL + 2 * it.size && x1 < pageR - 2 * it.size && Math.abs((x0 + x1) / 2 - mid) < 3 * it.size;
     // (banded page: a full-width line only has a word space inside the column gutter)
     // (and not wider than a word space, 0.7x font size: when the column gutter is narrow, lines from both
     // columns must not merge)
@@ -2796,8 +2815,18 @@ export function toParagraphs(lines: Line[], roles: Record<string, FontRole>): Pa
     }
     if (found.length >= 3) {
       const drop = new Map<Line, Set<number>>();
-      for (const { d, lab, k } of found) {
-        seq[seq.indexOf(d)] = { ...d, diagram: { ...d.diagram!, label: lab.segs[k].text.trim().replace(/^>|<$/g, '').replace('–', '-') } };
+      const codes = found.map(({ lab, k }) => lab.segs[k].text.trim().replace(/^>|<$/g, '').replace('–', '-'));
+      // (">F-4<" read "F-44", the closing arrow as a digit: a label of two digits whose first one is missing from the
+      // test, which has the label before or after that one, is that one; only past the test's number of boards, so that
+      // "F-10" stays where the reader lost "F-1")
+      codes.forEach((c, i) => {
+        const n = Number(c.slice(2));
+        const one = Math.floor(n / 10);
+        const has = (k: number) => codes.includes(`${c[0]}-${k}`);
+        if (n > codes.length + 2 && !has(one) && (has(one - 1) || has(one + 1))) codes[i] = `${c[0]}-${one}`;
+      });
+      for (const [i, { d, lab, k }] of found.entries()) {
+        seq[seq.indexOf(d)] = { ...d, diagram: { ...d.diagram!, label: codes[i] } };
         const gone = drop.get(lab) ?? new Set<number>();
         // (with the difficulty stars that follow it)
         for (let j = k; j < lab.segs.length && (j === k || /^[★☆*]+$/.test(lab.segs[j].text.trim())); j++) gone.add(j);

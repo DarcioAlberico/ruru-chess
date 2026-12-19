@@ -443,9 +443,12 @@ function imageRepair(s: string): string {
     // "24.0-O", "17...0-O-0": castling with zeros and letters mixed (the model reads each character separately); the
     // parser handles "O-O" and "0-0", not a mix of both, so the line would break there
     .replace(/(^|[\s(.…])([0O])-([0O])(?:-([0O]))?(?![\w-])/g, (m, pre: string, a: string, b: string, c?: string) => (new Set([a, b, c ?? a]).size > 1 ? `${pre}O-O${c ? '-O' : ''}` : m))
+    // "10...f4†t!!": the check sign read twice, as itself and as a "t"; the move was lost and the solution with it
+    .replace(/([a-h][1-8]†)t(?=[!?]|\s|$)/g, '$1')
     // "9.♔h4ʘ 9...e4", "2.g4 g5ʘ 3.♔f6": the zugzwang symbol was read as "0" attached to the move, causing
-    // the move and its variation to be lost; "0" right after a square is never part of a move (castling "♗g20-0" has a hyphen)
-    .replace(/((?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8](?:=(?:[-]|[QRBN]))?[+#†‡]?[!?]{0,2})0(?=[\s,;:.)\]]|$)/g, '$1⨀')
+    // the move and its variation to be lost; "0" right after a square is never part of a move (castling "♗g20-0" has a hyphen);
+    // also read as the letter, or with the evaluation after it ("2.♔f4O+–", "1.♖h6!O gxh6")
+    .replace(/((?:[-]|[KQRBN])?[a-h]?[1-8]?x?[a-h][1-8](?:=(?:[-]|[QRBN]))?[+#†‡]?[!?]{0,2})[0O](?=[\s,;:.)\]]|$|\+[-–−]|[-–−]\+)/g, '$1⨀')
     // "4.cxd5xd5", "5.e4xc3", "4.xc6dxc6", "25 gxh4b6+": a move that lost its piece symbol (only a capture or a
     // square is left) stuck to the move before or after it, and the line stopped there: split them (the bare move
     // becomes a piece move by legality). Not a long-notation pawn capture ("e4xd5": next file and rank), nor in
