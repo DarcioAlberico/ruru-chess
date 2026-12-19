@@ -4830,7 +4830,10 @@ function linkExercises(paras: BookParagraph[], bare: boolean): { solutions: Map<
         // first move is legal there, and players only with a nearby number, swap on the same page: in a tactics
         // book the same players appear repeatedly)
         const fitsAt = (x: number) => firstMoveFits(paras[x].diagram!, sol, bare) === true;
-        const named2 = (image: boolean) => named.find((x) => (paras[x].diagram!.id !== undefined) === image && (image || Math.abs(Number(paras[x].diagram!.label) - Number(m[1])) <= 4) && firstMoveFits(paras[x].diagram!, sol, bare) !== false);
+        // (prose before the moves names squares, "the knight on d4 … 17...♕xf3+!": the first numbered move is the one to
+        // check where the players already name the diagram)
+        const numbered = FIRST_MOVE_RE.exec(sol);
+        const named2 = (image: boolean) => named.find((x) => (paras[x].diagram!.id !== undefined) === image && (image || Math.abs(Number(paras[x].diagram!.label) - Number(m[1])) <= 4) && (firstMoveFits(paras[x].diagram!, sol, bare) !== false || (numbered !== null && firstMoveFits(paras[x].diagram!, sol.slice(numbered.index), bare) === true)));
         // (the code "E3.01" is reliable: match the first exercise with it that has no solution)
         let d = m === code ? ds[0] : named2(true) ?? ds.find(fitsAt) ?? named2(false) ?? ds.find((x) => {
           const fits = firstMoveFits(paras[x].diagram!, sol, bare);

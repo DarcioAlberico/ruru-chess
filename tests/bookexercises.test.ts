@@ -81,6 +81,23 @@ describe('Βιβλία ασκήσεων', () => {
     expect(res.pgn).toContain('30. Ra8# 1-0');
   });
 
+  it('ίδιοι παίκτες, αλλά η πρόζα πριν από τις κινήσεις ονομάζει τετράγωνα: μετράει η πρώτη αριθμημένη κίνηση', () => {
+    const res = parseBook(
+      [
+        diagram({ placement: '6k1/8/8/8/8/8/r4PPP/6K1', label: '1', caption: 'Brown – Green, Paris 1910', turn: 'b', id: 0 }),
+        para('Smith – Jones, London 1900', { page: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', turn: 'w', id: 1 }),
+        diagram({ placement: '6k1/5ppp/8/8/8/8/8/R5K1', label: '3', caption: 'White – Black, Rome 1950', turn: 'w', id: 2 }),
+        para('Solutions', { heading: true }),
+        para('1. Tom Brown – Joe Green, Paris 1910 Black mates on the back rank: 25...Ra1 mate'),
+        para('2. John Smith – Bill Jones, London 1900 The rook on a1 has a free path to the king on g8. 30.Ra8 mate 1–0'),
+      ],
+      { title: 'Test', author: '' },
+    );
+    expect(res.pgn).toContain('[Exercise "2"]');
+    expect(res.pgn).toContain('30. Ra8# 1-0');
+  });
+
   it('κωδικοί ασκήσεων κάτω από το διάγραμμα («W», «E3.01 **/»): οι λύσεις στο τέλος με τον ίδιο κωδικό', () => {
     const ex = (placement: string, code: string, id: number) => [diagram({ placement, id }), para('W', { page: 1 }), para(`${code} **/`, { page: 1 }), para('How does White win?', { page: 1 })];
     const res = parseBook(
